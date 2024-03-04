@@ -7,8 +7,8 @@ import {
   OneToMany,
 } from 'typeorm';
 import { UserEntity } from '../user/user.entity';
-import { AgencyDeveloperEntity } from 'src/modules/agency/agency-developer.entity';
-import { AgencyJobEntity } from 'src/modules/agency/agency-job.entity';
+import { AgencyDeveloperEntity } from './agency-developer.entity';
+import { AgencyJobEntity } from './agency-job.entity';
 import { AgencyTestEntity } from './agency-test.entity';
 import { AgencyTrainingEntity } from './agency-training.entity';
 
