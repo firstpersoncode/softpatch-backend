@@ -10,5 +10,5 @@ export const ORMConfig: TypeOrmModuleOptions = {
   entities: ['dist/**/*.entity{.ts,.js}'],
   migrations: ['dist/**/migrations/*{.ts,.js}'],
   synchronize: false,
-  migrationsRun: false,
+  migrationsRun: true,
 };
