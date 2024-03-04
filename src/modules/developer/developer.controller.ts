@@ -9,13 +9,13 @@ import { DeveloperEntity } from 'src/modules/developer/developer.entity';
 export class DeveloperController {
   constructor(private readonly developerService: DeveloperService) {}
 
-  @Get()
+  @Get('profile')
   @Roles(['developer'])
   async me(@Req() req: Request): Promise<DeveloperEntity> {
     return this.developerService.getProfile(req);
   }
 
-  @Post()
+  @Post('profile')
   @Roles(['developer'])
   async storeProfile(
     @Req() req: Request,

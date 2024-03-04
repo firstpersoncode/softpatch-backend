@@ -9,13 +9,13 @@ import { CustomerService } from './customer.service';
 export class CustomerController {
   constructor(private readonly customerService: CustomerService) {}
 
-  @Get()
+  @Get('profile')
   @Roles(['customer'])
   async me(@Req() req: Request): Promise<CustomerEntity> {
     return this.customerService.getProfile(req);
   }
 
-  @Post()
+  @Post('profile')
   @Roles(['customer'])
   async storeProfile(
     @Req() req: Request,

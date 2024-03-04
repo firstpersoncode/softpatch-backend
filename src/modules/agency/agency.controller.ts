@@ -9,13 +9,13 @@ import { AgencyService } from './agency.service';
 export class AgencyController {
   constructor(private readonly agencyService: AgencyService) {}
 
-  @Get()
+  @Get('profile')
   @Roles(['agency'])
   async me(@Req() req: Request): Promise<AgencyEntity> {
     return this.agencyService.getProfile(req);
   }
 
-  @Post()
+  @Post('profile')
   @Roles(['agency'])
   async storeProfile(
     @Req() req: Request,
