@@ -34,31 +34,22 @@ export class CustomerService {
     profile: ProfileDto,
   ): Promise<CustomerEntity> {
     const user = await this.userService.getUser(req);
-
     const savedProfile = await this.customerRepository.findOne({
       where: { user },
     });
 
-    if (!savedProfile) {
-      try {
-        const newProfile = await this.customerRepository.save({
+    try {
+      if (!savedProfile) {
+        return this.customerRepository.save({
           ...profile,
           user,
         });
-
-        return newProfile;
-      } catch (err) {
-        throw new InternalServerErrorException(err.message);
       }
-    }
 
-    try {
-      const updatedProfile = await this.customerRepository.save({
+      return this.customerRepository.save({
         ...savedProfile,
         ...profile,
       });
-
-      return updatedProfile;
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
