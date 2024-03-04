@@ -1,6 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import ORMConfig from './config/orm.config';
+import ORMConfig from './configs/orm.config';
 import { AppController } from './app.controller';
 import { AppMiddleware } from './app.middleware';
 import { UserModule } from './modules/user/user.module';
