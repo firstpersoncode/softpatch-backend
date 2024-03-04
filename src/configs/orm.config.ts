@@ -1,6 +1,10 @@
-import { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import { registerAs } from '@nestjs/config';
+import { config as dotenvConfig } from 'dotenv';
+import { DataSource, DataSourceOptions } from 'typeorm';
 
-export const ORMConfig: TypeOrmModuleOptions = {
+dotenvConfig({ path: '.env' });
+
+const config = {
   type: 'postgres',
   host: process.env.DB_HOST,
   port: process.env.DB_PORT ? Number(process.env.DB_PORT) : 5432,
@@ -14,3 +18,6 @@ export const ORMConfig: TypeOrmModuleOptions = {
   autoLoadEntities: true,
   synchronize: false,
 };
+
+export default registerAs('typeorm', () => config);
+export const connectionSource = new DataSource(config as DataSourceOptions);

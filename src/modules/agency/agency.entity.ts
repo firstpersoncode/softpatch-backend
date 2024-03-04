@@ -4,8 +4,13 @@ import {
   Column,
   OneToOne,
   JoinColumn,
+  OneToMany,
 } from 'typeorm';
 import { UserEntity } from '../user/user.entity';
+import { AgencyDeveloperEntity } from 'src/modules/agency/agency-developer.entity';
+import { AgencyJobEntity } from 'src/modules/agency/agency-job.entity';
+import { AgencyTestEntity } from './agency-test.entity';
+import { AgencyTrainingEntity } from './agency-training.entity';
 
 @Entity({ name: 'agencies' })
 export class AgencyEntity {
@@ -29,17 +34,20 @@ export class AgencyEntity {
   })
   @JoinColumn()
   user: UserEntity;
+
+  @OneToMany(() => AgencyDeveloperEntity, (developer) => developer.agency)
+  @JoinColumn()
+  developers: AgencyDeveloperEntity[];
+
+  @OneToMany(() => AgencyJobEntity, (job) => job.agency)
+  @JoinColumn()
+  jobs: AgencyJobEntity[];
+
+  @OneToMany(() => AgencyTestEntity, (test) => test.agency)
+  @JoinColumn()
+  tests: AgencyTestEntity[];
+
+  @OneToMany(() => AgencyTrainingEntity, (training) => training.agency)
+  @JoinColumn()
+  trainings: AgencyTrainingEntity[];
 }
-
-// {
-// 	"username": "agency",
-// 	"password": "agency",
-// 	"role": "agency"
-// }
-
-// {
-// 	"name_of_person": "demoagency",
-// 	"agency_currency": "SGD",
-// 	"email_address": "agency@dev.com",
-//   "country": "SG"
-// }
