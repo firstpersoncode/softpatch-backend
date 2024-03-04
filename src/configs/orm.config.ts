@@ -13,8 +13,6 @@ const config = {
   database: process.env.DB_NAME,
   entities: ['dist/**/*.entity{.ts,.js}'],
   migrations: ['dist/migrations/*{.ts,.js}'],
-  migrationsTableName: 'migrations',
-  migrationsRun: true,
   autoLoadEntities: true,
   synchronize: false,
 };
