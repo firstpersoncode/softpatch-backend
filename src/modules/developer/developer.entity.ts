@@ -71,24 +71,3 @@ export class DeveloperEntity {
   @JoinColumn()
   user: UserEntity;
 }
-
-// {
-// 	"username": "developer",
-// 	"password": "developer",
-// 	"role": "developer"
-// }
-
-// {
-// 	"name": "demodeveloper",
-// 	"age": 17,
-// 	"country": "ID",
-// 	"backgrounds": [
-// 		{
-// 			"years_of_experience": 7,
-// 			"location": "ANY",
-// 			"education": "ANY",
-// 			"start_date": "Sun Mar 03 2024 19:45:23 GMT+0700 (Western Indonesia Time)",
-// 			"end_date": "Sun Mar 03 2024 19:45:23 GMT+0700 (Western Indonesia Time)"
-// 		}
-// 	]
-// }

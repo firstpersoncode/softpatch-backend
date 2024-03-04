@@ -34,31 +34,22 @@ export class DeveloperService {
     profile: ProfileDto,
   ): Promise<DeveloperEntity> {
     const user = await this.userService.getUser(req);
-
     const savedProfile = await this.developerRepository.findOne({
       where: { user },
     });
 
-    if (!savedProfile) {
-      try {
-        const newProfile = await this.developerRepository.save({
+    try {
+      if (!savedProfile) {
+        return this.developerRepository.save({
           ...profile,
           user,
         });
-
-        return newProfile;
-      } catch (err) {
-        throw new InternalServerErrorException(err.message);
       }
-    }
 
-    try {
-      const updatedProfile = await this.developerRepository.save({
+      return this.developerRepository.save({
         ...savedProfile,
         ...profile,
       });
-
-      return updatedProfile;
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
