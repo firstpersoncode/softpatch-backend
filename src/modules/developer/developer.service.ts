@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProfileDto } from './developer.dtos';
@@ -18,38 +14,40 @@ export class DeveloperService {
     private readonly userService: UserService,
   ) {}
 
-  async getProfile(req: Request): Promise<DeveloperEntity> {
-    const user = await this.userService.getUser(req);
+  async getProfile(req: Request): Promise<DeveloperEntity & { type: string }> {
+    const { type, ...user } = await this.userService.getUser(req);
     const profile = await this.developerRepository.findOne({
       where: { user },
     });
 
-    if (!profile) throw new NotFoundException('Profile not found');
-
-    return profile;
+    return { ...user, ...profile, type };
   }
 
   async storeProfile(
     req: Request,
     profile: ProfileDto,
-  ): Promise<DeveloperEntity> {
-    const user = await this.userService.getUser(req);
+  ): Promise<DeveloperEntity & { type: string }> {
+    const { type, ...user } = await this.userService.getUser(req);
     const savedProfile = await this.developerRepository.findOne({
       where: { user },
     });
 
     try {
       if (!savedProfile) {
-        return this.developerRepository.save({
+        const updatedProfile = await this.developerRepository.save({
           ...profile,
           user,
         });
+
+        return { ...user, ...updatedProfile, type };
       }
 
-      return this.developerRepository.save({
+      const newProfile = await this.developerRepository.save({
         ...savedProfile,
         ...profile,
       });
+
+      return { ...user, ...newProfile, type };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }

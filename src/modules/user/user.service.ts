@@ -12,6 +12,7 @@ import { createToken, decodeToken } from 'src/utils/jwt';
 import { Request, Response } from 'express';
 import { AVAILABLE_ROLES } from 'src/utils/const';
 import { UserEntity } from 'src/modules/user/user.entity';
+import { validateEmail, validatePassword } from 'src/utils/helper';
 
 @Injectable()
 export class UserService {
@@ -22,15 +23,19 @@ export class UserService {
 
   async signUp(body: UserDto, res: Response): Promise<string> {
     if (!body.role || !AVAILABLE_ROLES.includes(body.role))
-      throw new ForbiddenException('Unallowed role.');
-    if (!body.username || body.username.length < 6)
-      throw new ForbiddenException(
-        'Invalid username format minimum of 6 characters.',
-      );
-    if (!body.password || body.password.length < 6)
-      throw new ForbiddenException(
-        'Invalid password format minimum of 6 characters.',
-      );
+      throw new ForbiddenException('Invalid role.');
+    if (
+      !body.username ||
+      body.username.length < 6 ||
+      !validateEmail(body.username)
+    )
+      throw new ForbiddenException('Invalid email');
+    if (
+      !body.password ||
+      body.password.length < 6 ||
+      !validatePassword(body.password)
+    )
+      throw new ForbiddenException('Invalid password.');
 
     const currUser = await this.getUserByNameAndRole({
       username: body.username,
@@ -46,6 +51,7 @@ export class UserService {
         payload: {
           id: newUser.id,
           role: newUser.role,
+          type: 'signup',
         },
       });
 
@@ -61,10 +67,10 @@ export class UserService {
   }
 
   async signIn(body: UserDto, res: Response): Promise<string> {
-    if (!body.role || !AVAILABLE_ROLES.includes(body.role))
-      throw new ForbiddenException('Unallowed role.');
-    if (!body.username) throw new ForbiddenException('Username is required.');
-    if (!body.password) throw new ForbiddenException('Password is required.');
+    if (!body.username || !validateEmail(body.username))
+      throw new ForbiddenException('Invalid email.');
+    if (!body.password || !validatePassword(body.password))
+      throw new ForbiddenException('Invalid password.');
 
     const currUser = await this.getUserByNameAndRole({
       username: body.username,
@@ -84,6 +90,7 @@ export class UserService {
       payload: {
         id: currUser.id,
         role: currUser.role,
+        type: 'signin',
       },
     });
 
@@ -95,11 +102,11 @@ export class UserService {
     return token;
   }
 
-  async getUser(req: Request): Promise<UserEntity> {
+  async getUser(req: Request): Promise<UserEntity & { type: string }> {
     const token = req.cookies.session;
     const decodedToken = decodeToken(token);
 
-    return this.userRepository.findOne({
+    const user = await this.userRepository.findOne({
       where: { id: decodedToken.payload.id },
       select: {
         id: true,
@@ -107,6 +114,8 @@ export class UserService {
         role: true,
       },
     });
+
+    return { ...user, type: decodedToken.payload.type };
   }
 
   async getUserByNameAndRole(user: UserNameRoleDto): Promise<UserEntity> {

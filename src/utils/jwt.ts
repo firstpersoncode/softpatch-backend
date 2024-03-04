@@ -5,7 +5,15 @@ export function createToken(payload: any): string {
   return token;
 }
 
-export function decodeToken(token: string): any {
-  const decoded = jwt.verify(token, process.env.JWT_SECRET);
+export interface TokenPaylod extends jwt.JwtPayload {
+  payload: {
+    id: number;
+    role: string;
+    type: string;
+  };
+}
+
+export function decodeToken(token: string): TokenPaylod {
+  const decoded = jwt.verify(token, process.env.JWT_SECRET) as TokenPaylod;
   return decoded;
 }

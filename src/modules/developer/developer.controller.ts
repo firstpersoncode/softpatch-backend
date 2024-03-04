@@ -11,7 +11,7 @@ export class DeveloperController {
 
   @Get('profile')
   @Roles(['developer'])
-  async me(@Req() req: Request): Promise<DeveloperEntity> {
+  async me(@Req() req: Request): Promise<DeveloperEntity & { type: string }> {
     return this.developerService.getProfile(req);
   }
 
@@ -20,7 +20,7 @@ export class DeveloperController {
   async storeProfile(
     @Req() req: Request,
     @Body() body: ProfileDto,
-  ): Promise<DeveloperEntity> {
+  ): Promise<DeveloperEntity & { type: string }> {
     return this.developerService.storeProfile(req, body);
   }
 }
