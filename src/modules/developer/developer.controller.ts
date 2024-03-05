@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
-import { Request } from 'express';
+import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { Roles } from 'src/decorators/roles.decorator';
 import { ProfileDto } from './developer.dtos';
 import { DeveloperService } from './developer.service';
@@ -19,8 +19,9 @@ export class DeveloperController {
   @Roles(['developer'])
   async storeProfile(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Body() body: ProfileDto,
   ): Promise<DeveloperEntity & { type: string }> {
-    return this.developerService.storeProfile(req, body);
+    return this.developerService.storeProfile(req, res, body);
   }
 }

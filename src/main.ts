@@ -10,9 +10,23 @@ async function bootstrap() {
 
   app.use(cookieParser());
   app.enableCors({
+    origin: (origin, callback) => {
+      const allowedOrigins = [
+        'http://localhost:3000',
+        // 'http://my.ip.address:5173',
+        // 'http://my.online.app.url:5173',
+        // 'http://my.online.app.url:5173',
+      ];
+
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, origin);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    allowedHeaders: ['content-type'],
     credentials: true,
-    origin: 'http://localhost:3000',
-    allowedHeaders: 'Content-Type, Accept',
   });
 
   await app.listen(process.env.APP_PORT || 8000);

@@ -8,6 +8,8 @@ export class ProfileDto {
   name: string;
   age: number;
   country: string;
+  years_of_experience: number;
+  location: string;
   about?: string;
   backgrounds: BackgroundField[];
   certifications: CertificationField[];

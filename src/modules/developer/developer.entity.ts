@@ -8,8 +8,6 @@ import {
 import { UserEntity } from '../user/user.entity';
 
 export class BackgroundField {
-  years_of_experience: number;
-  location: string;
   education: string;
   start_date: Date;
   end_date: Date;
@@ -18,13 +16,13 @@ export class BackgroundField {
 export class CertificationField {
   name: string;
   company: string;
-  year: number;
+  year: string;
 }
 
 export class ExperienceField {
   title: string;
   company: string;
-  year: number;
+  year: string;
 }
 
 @Entity({ name: 'developers' })
@@ -40,6 +38,12 @@ export class DeveloperEntity {
 
   @Column()
   country: string;
+
+  @Column()
+  years_of_experience: number;
+
+  @Column()
+  location: string;
 
   @Column({ nullable: true })
   about?: string;

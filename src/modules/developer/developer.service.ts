@@ -4,7 +4,8 @@ import { Repository } from 'typeorm';
 import { ProfileDto } from './developer.dtos';
 import { DeveloperEntity } from 'src/modules/developer/developer.entity';
 import { UserService } from '../user/user.service';
-import { Request } from 'express';
+import { Request, Response } from 'express';
+import { createToken } from 'src/utils/jwt';
 
 @Injectable()
 export class DeveloperService {
@@ -25,6 +26,7 @@ export class DeveloperService {
 
   async storeProfile(
     req: Request,
+    res: Response,
     profile: ProfileDto,
   ): Promise<DeveloperEntity & { type: string }> {
     const { type, ...user } = await this.userService.getUser(req);
@@ -37,6 +39,19 @@ export class DeveloperService {
         const updatedProfile = await this.developerRepository.save({
           ...profile,
           user,
+        });
+
+        const token = createToken({
+          payload: {
+            id: user.id,
+            role: user.role,
+            type: 'signin',
+          },
+        });
+
+        res.cookie('session', token, {
+          httpOnly: true,
+          maxAge: 1 * 60 * 60 * 1000,
         });
 
         return { ...user, ...updatedProfile, type };
