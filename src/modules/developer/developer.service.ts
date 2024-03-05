@@ -53,6 +53,7 @@ export class DeveloperService {
           httpOnly: true,
           sameSite: 'none',
           // secure: true,
+          domain: '*',
           maxAge: 1 * 60 * 60 * 1000,
         });
 
