@@ -7,9 +7,4 @@ deploy:
         SECURE_FILES_DOWNLOAD_PATH: './kp'
     script:
         - curl --silent "https://gitlab.com/gitlab-org/incubation-engineering/mobile-devops/download-secure-files/-/raw/main/installer" | bash
-        - cd kp && cat kp.pem && ssh -tt -i kp.pem ec2-user@$EC2_PUBLIC_IPV4 << EOF
-            cd softpatch-backend
-            git pull origin develop
-            docker compose build
-            docker compose up -d
-            EOF
+        - cd kp && ssh -tt -i kp.pem ec2-user@$EC2_PUBLIC_IPV4 "cd softpatch-backend && git pull origin develop && docker compose build && docker compose up -d"
