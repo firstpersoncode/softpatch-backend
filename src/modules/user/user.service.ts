@@ -57,6 +57,8 @@ export class UserService {
 
       res.cookie('session', token, {
         httpOnly: true,
+        sameSite: 'none',
+        // secure: true,
         maxAge: 1 * 60 * 60 * 1000,
       });
 
@@ -96,6 +98,8 @@ export class UserService {
 
     res.cookie('session', token, {
       httpOnly: true,
+      sameSite: 'none',
+      // secure: true,
       maxAge: 1 * 60 * 60 * 1000,
     });
 
