@@ -1,8 +1,9 @@
-import { Controller, Post, Body, Res, Get } from '@nestjs/common';
+import { Controller, Post, Body, Res, Get, Delete, Req } from '@nestjs/common';
 import { TokenDto, UserDto } from './user.dtos';
 import { UserService } from './user.service';
-import { Response } from 'express';
+import { Response, Request } from 'express';
 import { MessageDto } from 'src/dtos/response.dtos';
+import { Roles } from 'src/decorators/roles.decorator';
 
 @Controller('api/user')
 export class UserController {
@@ -32,5 +33,15 @@ export class UserController {
   ): Promise<MessageDto> {
     res.clearCookie('session');
     return { message: 'Logged out successfully' };
+  }
+
+  @Delete('deactivate-user')
+  @Roles([])
+  async deactivateUser(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    await this.userService.deactivateUser(req, res);
+    return { message: 'Close account successfully' };
   }
 }

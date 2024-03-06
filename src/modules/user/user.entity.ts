@@ -13,4 +13,7 @@ export class UserEntity {
 
   @Column()
   role: string;
+
+  @Column({ default: true })
+  active: boolean;
 }

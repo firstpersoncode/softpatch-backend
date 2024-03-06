@@ -137,4 +137,14 @@ export class UserService {
       role: user.role,
     });
   }
+
+  async deactivateUser(req: Request, res: Response): Promise<void> {
+    const token = req.cookies.session;
+    const decodedToken = decodeToken(token);
+    res.clearCookie('session');
+    await this.userRepository.save({
+      id: decodedToken.payload.id,
+      active: false,
+    });
+  }
 }

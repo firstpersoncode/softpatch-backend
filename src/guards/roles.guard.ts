@@ -14,13 +14,14 @@ export class RolesGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const roles = this.reflector.get(Roles, context.getHandler());
-    if (!roles) {
-      return true;
-    }
     const request: Request = context.switchToHttp().getRequest();
     if (!request.cookies?.session)
       throw new ForbiddenException('Session not found');
+
+    const roles = this.reflector.get(Roles, context.getHandler());
+    if (!roles?.length) {
+      return true;
+    }
 
     const session = request.cookies.session;
 
