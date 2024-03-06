@@ -11,12 +11,7 @@ async function bootstrap() {
   app.use(cookieParser());
   app.enableCors({
     origin: (origin, callback) => {
-      const allowedOrigins = [
-        'http://localhost:3000',
-        // 'http://my.ip.address:5173',
-        // 'http://my.online.app.url:5173',
-        // 'http://my.online.app.url:5173',
-      ];
+      const allowedOrigins = [process.env.FRONTEND_DEVELOPER_URI];
 
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, origin);
