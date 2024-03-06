@@ -9,8 +9,8 @@ import { UserEntity } from '../user/user.entity';
 
 export class BackgroundField {
   education: string;
-  start_date: Date;
-  end_date: Date;
+  start_year: string;
+  end_year: string;
 }
 
 export class CertificationField {
