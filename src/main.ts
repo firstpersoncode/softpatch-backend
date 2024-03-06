@@ -11,7 +11,11 @@ async function bootstrap() {
   app.use(cookieParser());
   app.enableCors({
     origin: (origin, callback) => {
-      const allowedOrigins = [process.env.FRONTEND_DEVELOPER_URI];
+      const allowedOrigins = [
+        'https://softpatch-frontend-developer.shadowghosts.xyz',
+        'https://d33469yz2otoij.cloudfront.net',
+        'http://softpatch-frontend-developer.shadowghosts.xyz.s3-website-ap-southeast-1.amazonaws.com',
+      ];
 
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, origin);
