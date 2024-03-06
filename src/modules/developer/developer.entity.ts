@@ -45,16 +45,16 @@ export class DeveloperEntity {
   @Column()
   location: string;
 
-  @Column()
+  @Column({ nullable: true })
   visibility?: string;
 
-  @Column()
+  @Column({ nullable: true })
   preferences?: string;
 
-  @Column()
+  @Column({ nullable: true })
   phonenumber?: string;
 
-  @Column()
+  @Column({ nullable: true })
   linkedin?: string;
 
   @Column({ nullable: true })
