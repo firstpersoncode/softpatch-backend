@@ -45,6 +45,18 @@ export class DeveloperEntity {
   @Column()
   location: string;
 
+  @Column()
+  visibility?: string;
+
+  @Column()
+  preferences?: string;
+
+  @Column()
+  phonenumber?: string;
+
+  @Column()
+  linkedin?: string;
+
   @Column({ nullable: true })
   about?: string;
 

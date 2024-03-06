@@ -10,6 +10,10 @@ export class ProfileDto {
   country: string;
   years_of_experience: number;
   location: string;
+  visibility?: string;
+  preferences?: string;
+  phonenumbers?: string;
+  linkedin?: string;
   about?: string;
   backgrounds: BackgroundField[];
   certifications: CertificationField[];
