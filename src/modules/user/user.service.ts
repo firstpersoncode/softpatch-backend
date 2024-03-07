@@ -120,6 +120,7 @@ export class UserService {
         id: true,
         username: true,
         role: true,
+        active: true,
       },
     });
 
@@ -143,6 +144,7 @@ export class UserService {
       username: user.username,
       password: encryptedPassword,
       role: user.role,
+      active: true,
     });
   }
 
