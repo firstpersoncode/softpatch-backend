@@ -24,7 +24,7 @@ export class AgencyEntity {
   agency_currency: string;
 
   @Column()
-  email_address: string;
+  company_email: string;
 
   @Column()
   country: string;

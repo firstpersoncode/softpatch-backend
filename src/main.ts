@@ -17,6 +17,9 @@ async function bootstrap() {
         'http://softpatch-frontend-developer.shadowghosts.xyz.s3-website-ap-southeast-1.amazonaws.com',
       ];
 
+      if (!['prod', 'production'].includes(process.env.NODE_ENV))
+        allowedOrigins.push('http://localhost:3000');
+
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, origin);
       } else {

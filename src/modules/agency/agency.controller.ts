@@ -6,9 +6,10 @@ import {
   Param,
   Post,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { Roles } from 'src/decorators/roles.decorator';
 import {
   DeveloperDto,
@@ -33,16 +34,17 @@ export class AgencyController {
   constructor(private readonly agencyService: AgencyService) {}
 
   @Get('profile')
-  async me(@Req() req: Request): Promise<AgencyEntity> {
+  async me(@Req() req: Request): Promise<AgencyEntity & { type: string }> {
     return this.agencyService.getProfile(req);
   }
 
   @Post('profile')
   async storeProfile(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Body() body: ProfileDto,
-  ): Promise<AgencyEntity> {
-    return this.agencyService.storeProfile(req, body);
+  ): Promise<AgencyEntity & { type: string }> {
+    return this.agencyService.storeProfile(req, res, body);
   }
 
   @Post('developer')
