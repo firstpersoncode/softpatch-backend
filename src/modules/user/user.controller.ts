@@ -1,9 +1,18 @@
-import { Controller, Post, Body, Res, Get, Delete, Req } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Res,
+  Get,
+  Delete,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { TokenDto, UserDto } from './user.dtos';
 import { UserService } from './user.service';
 import { Response, Request } from 'express';
 import { MessageDto } from 'src/dtos/response.dtos';
-import { Roles } from 'src/decorators/roles.decorator';
+import { ProtectedGuard } from 'src/guards/protected.guard';
 
 @Controller('api/user')
 export class UserController {
@@ -36,7 +45,7 @@ export class UserController {
   }
 
   @Delete('deactivate-user')
-  @Roles([])
+  @UseGuards(ProtectedGuard)
   async deactivateUser(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,

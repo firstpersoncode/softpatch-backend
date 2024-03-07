@@ -7,10 +7,12 @@ import { UserModule } from './modules/user/user.module';
 import { AgencyModule } from './modules/agency/agency.module';
 import { CustomerModule } from './modules/customer/customer.module';
 import { DeveloperModule } from './modules/developer/developer.module';
+import { UserEntity } from './modules/user/user.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot(ORMConfig),
+    TypeOrmModule.forFeature([UserEntity]),
     UserModule,
     AgencyModule,
     CustomerModule,

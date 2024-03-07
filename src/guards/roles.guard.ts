@@ -15,8 +15,6 @@ export class RolesGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const request: Request = context.switchToHttp().getRequest();
-    if (!request.cookies?.session)
-      throw new ForbiddenException('Session not found');
 
     const roles = this.reflector.get(Roles, context.getHandler());
     if (!roles?.length) {

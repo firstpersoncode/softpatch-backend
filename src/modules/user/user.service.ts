@@ -42,7 +42,9 @@ export class UserService {
       role: body.role,
     });
 
-    if (currUser) throw new ForbiddenException('User already exists.');
+    if (currUser)
+      if (currUser.active) throw new ForbiddenException('User already exists.');
+      else throw new ForbiddenException('Account is closed');
 
     try {
       const newUser = await this.createUser(body);
@@ -87,6 +89,8 @@ export class UserService {
     );
 
     if (!isValidPassword) throw new ForbiddenException('Invalid password.');
+    else if (!currUser.active)
+      throw new ForbiddenException('Account is closed');
 
     const token = createToken({
       payload: {
@@ -118,6 +122,10 @@ export class UserService {
         role: true,
       },
     });
+
+    if (!user?.active) {
+      throw new ForbiddenException('Account is closed');
+    }
 
     return { ...user, type: decodedToken.payload.type };
   }

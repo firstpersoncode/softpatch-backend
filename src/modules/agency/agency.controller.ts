@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { Roles } from 'src/decorators/roles.decorator';
@@ -22,19 +23,21 @@ import { AgencyDeveloperEntity } from './agency-developer.entity';
 import { AgencyJobEntity } from './agency-job.entity';
 import { AgencyTestEntity } from './agency-test.entity';
 import { AgencyTrainingEntity } from './agency-training.entity';
+import { ProtectedGuard } from 'src/guards/protected.guard';
+import { RolesGuard } from 'src/guards/roles.guard';
 
 @Controller('api/agency')
+@Roles(['agency'])
+@UseGuards(ProtectedGuard, RolesGuard)
 export class AgencyController {
   constructor(private readonly agencyService: AgencyService) {}
 
   @Get('profile')
-  @Roles(['agency'])
   async me(@Req() req: Request): Promise<AgencyEntity> {
     return this.agencyService.getProfile(req);
   }
 
   @Post('profile')
-  @Roles(['agency'])
   async storeProfile(
     @Req() req: Request,
     @Body() body: ProfileDto,
@@ -43,7 +46,6 @@ export class AgencyController {
   }
 
   @Post('developer')
-  @Roles(['agency'])
   async storeDeveloper(
     @Req() req: Request,
     @Body() body: DeveloperDto,
@@ -52,7 +54,6 @@ export class AgencyController {
   }
 
   @Delete('developer/:id')
-  @Roles(['agency'])
   async deleteDeveloper(
     @Req() req: Request,
     @Param() params: any,
@@ -61,7 +62,6 @@ export class AgencyController {
   }
 
   @Post('job')
-  @Roles(['agency'])
   async storeJob(
     @Req() req: Request,
     @Body() body: JobDto,
@@ -70,13 +70,11 @@ export class AgencyController {
   }
 
   @Delete('job/:id')
-  @Roles(['agency'])
   async deleteJob(@Req() req: Request, @Param() params: any): Promise<void> {
     return this.agencyService.deleteJob(req, params.id);
   }
 
   @Post('test')
-  @Roles(['agency'])
   async storeTest(
     @Req() req: Request,
     @Body() body: TestDto,
@@ -85,13 +83,11 @@ export class AgencyController {
   }
 
   @Delete('test/:id')
-  @Roles(['agency'])
   async deleteTest(@Req() req: Request, @Param() params: any): Promise<void> {
     return this.agencyService.deleteTest(req, params.id);
   }
 
   @Post('training')
-  @Roles(['agency'])
   async storeTraining(
     @Req() req: Request,
     @Body() body: TrainingDto,
@@ -100,7 +96,6 @@ export class AgencyController {
   }
 
   @Delete('training/:id')
-  @Roles(['agency'])
   async deleteTraining(
     @Req() req: Request,
     @Param() params: any,
