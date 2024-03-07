@@ -14,12 +14,13 @@ import {
   TrainingDto,
 } from './agency.dtos';
 import { UserService } from '../user/user.service';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { AgencyEntity } from './agency.entity';
 import { AgencyDeveloperEntity } from './agency-developer.entity';
 import { AgencyJobEntity } from './agency-job.entity';
 import { AgencyTestEntity } from './agency-test.entity';
 import { AgencyTrainingEntity } from './agency-training.entity';
+import { createToken } from 'src/utils/jwt';
 
 @Injectable()
 export class AgencyService {
@@ -37,8 +38,8 @@ export class AgencyService {
     private readonly userService: UserService,
   ) {}
 
-  async getProfile(req: Request): Promise<AgencyEntity> {
-    const user = await this.userService.getUser(req);
+  async getProfile(req: Request): Promise<AgencyEntity & { type: string }> {
+    const { type, ...user } = await this.userService.getUser(req);
     const profile = await this.agencyRepository.findOne({
       where: { user },
       relations: {
@@ -49,29 +50,50 @@ export class AgencyService {
       },
     });
 
-    if (!profile) throw new NotFoundException('Profile not found');
-
-    return profile;
+    return { ...user, ...profile, type };
   }
 
-  async storeProfile(req: Request, profile: ProfileDto): Promise<AgencyEntity> {
-    const user = await this.userService.getUser(req);
+  async storeProfile(
+    req: Request,
+    res: Response,
+    profile: ProfileDto,
+  ): Promise<AgencyEntity & { type: string }> {
+    const { type, ...user } = await this.userService.getUser(req);
     const savedProfile = await this.agencyRepository.findOne({
       where: { user },
     });
 
     try {
       if (!savedProfile) {
-        return this.agencyRepository.save({
+        const updatedProfile = await this.agencyRepository.save({
           ...profile,
           user,
         });
+
+        const token = createToken({
+          payload: {
+            id: user.id,
+            role: user.role,
+            type: 'signin',
+          },
+        });
+
+        res.cookie('session', token, {
+          httpOnly: true,
+          sameSite: 'none',
+          secure: true,
+          maxAge: 1 * 60 * 60 * 1000,
+        });
+
+        return { ...user, ...updatedProfile, type };
       }
 
-      return this.agencyRepository.save({
+      const newProfile = await this.agencyRepository.save({
         ...savedProfile,
         ...profile,
       });
+
+      return { ...user, ...newProfile, type };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
