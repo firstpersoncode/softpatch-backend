@@ -123,10 +123,6 @@ export class UserService {
       },
     });
 
-    if (!user?.active) {
-      throw new ForbiddenException('Account is closed');
-    }
-
     return { ...user, type: decodedToken.payload.type };
   }
 
