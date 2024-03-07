@@ -1,0 +1,29 @@
+services:
+  softpatch-db:
+    container_name: softpatch-db
+    image: postgres:13
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - ${DB_PORT}:${DB_PORT}
+    volumes:
+      - softpatch-db-data:/var/lib/postgresql/data
+
+  softpatch-backend:
+    container_name: softpatch-backend
+    image: softpatch-backend:1.0.0
+    build:
+      context: ./
+      dockerfile: Dockerfile
+    ports:
+      - ${APP_PORT}:${APP_PORT}
+    depends_on:
+      - softpatch-db
+
+volumes:
+  softpatch-db-data:
+    driver: local
+  
