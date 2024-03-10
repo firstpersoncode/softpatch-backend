@@ -18,7 +18,7 @@ async function bootstrap() {
       ];
 
       if (!['prod', 'production'].includes(process.env.NODE_ENV))
-        allowedOrigins.push('http://localhost:3000');
+        allowedOrigins.push('http://localhost:3000', 'http://localhost:3001');
 
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, origin);

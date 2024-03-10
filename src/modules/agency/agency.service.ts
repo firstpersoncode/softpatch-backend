@@ -7,26 +7,31 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
+  AgencyDto,
   DeveloperDto,
   JobDto,
-  ProfileDto,
   TestDto,
   TrainingDto,
 } from './agency.dtos';
-import { UserService } from '../user/user.service';
 import { Request, Response } from 'express';
-import { AgencyEntity } from './agency.entity';
-import { AgencyDeveloperEntity } from './agency-developer.entity';
-import { AgencyJobEntity } from './agency-job.entity';
-import { AgencyTestEntity } from './agency-test.entity';
-import { AgencyTrainingEntity } from './agency-training.entity';
-import { createToken } from 'src/utils/jwt';
+import { createToken, decodeToken } from 'src/utils/jwt';
+import { UserDto } from 'src/dtos/auth.dtos';
+import { validateEmail, validatePassword } from 'src/utils/helper';
+import { comparePassword, encodePassword } from 'src/utils/bcrypt';
+import { AgencyEntity } from 'src/entities/agency.entity';
+import { AgencyDeveloperEntity } from 'src/entities/agency_developer.entity';
+import { AgencyJobEntity } from 'src/entities/agency_job.entity';
+import { AgencyTestEntity } from 'src/entities/agency_test.entity';
+import { AgencyTrainingEntity } from 'src/entities/agency_training.entity';
+import { AgencyProfileEntity } from 'src/entities/agency_profile.entity';
 
 @Injectable()
 export class AgencyService {
   constructor(
     @InjectRepository(AgencyEntity)
     private readonly agencyRepository: Repository<AgencyEntity>,
+    @InjectRepository(AgencyProfileEntity)
+    private readonly agencyProfileRepository: Repository<AgencyProfileEntity>,
     @InjectRepository(AgencyDeveloperEntity)
     private readonly agencyDeveloperRepository: Repository<AgencyDeveloperEntity>,
     @InjectRepository(AgencyJobEntity)
@@ -35,247 +40,297 @@ export class AgencyService {
     private readonly agencyTestRepository: Repository<AgencyTestEntity>,
     @InjectRepository(AgencyTrainingEntity)
     private readonly agencyTrainingRepository: Repository<AgencyTrainingEntity>,
-    private readonly userService: UserService,
   ) {}
 
-  async getProfile(req: Request): Promise<AgencyEntity & { type: string }> {
-    const { type, ...user } = await this.userService.getUser(req);
-    const profile = await this.agencyRepository.findOne({
-      where: { user },
+  async signUp(
+    body: UserDto,
+    res: Response,
+  ): Promise<AgencyEntity & { type: string }> {
+    if (
+      !body.username ||
+      body.username.length < 6 ||
+      !validateEmail(body.username)
+    )
+      throw new ForbiddenException('Invalid email');
+    if (!body.password || !validatePassword(body.password))
+      throw new ForbiddenException('Invalid password.');
+
+    const currUser = await this.agencyRepository.findOne({
+      where: { username: body.username },
+    });
+
+    if (currUser) throw new ForbiddenException('User already exists.');
+
+    try {
+      const newUser = await this.createUser(body);
+
+      const token = createToken({
+        payload: {
+          id: newUser.id,
+          role: 'agency',
+          type: 'signup',
+        },
+      });
+
+      res.cookie('session', token, {
+        httpOnly: true,
+        sameSite: 'none',
+        secure: true,
+        maxAge: 1 * 60 * 60 * 1000,
+      });
+
+      return { ...newUser, profile: null, type: 'signup' };
+    } catch (err) {
+      throw new InternalServerErrorException(err.message);
+    }
+  }
+
+  async signIn(
+    body: UserDto,
+    res: Response,
+  ): Promise<AgencyEntity & { type: string }> {
+    if (!body.username || !validateEmail(body.username))
+      throw new ForbiddenException('Invalid email.');
+    if (!body.password || !validatePassword(body.password))
+      throw new ForbiddenException('Invalid password.');
+
+    const currUser = await this.agencyRepository.findOne({
+      where: { username: body.username },
+      select: {
+        id: true,
+        username: true,
+        password: true,
+      },
       relations: {
-        developers: true,
+        profile: true,
+        developers: {
+          frameworks: true,
+        },
         jobs: true,
         tests: true,
         trainings: true,
       },
+      order: {
+        developers: {
+          id: 'ASC',
+        },
+        jobs: {
+          id: 'ASC',
+        },
+        tests: {
+          id: 'ASC',
+        },
+        trainings: {
+          id: 'ASC',
+        },
+      },
     });
 
-    return { ...user, ...profile, type };
+    if (!currUser) throw new NotFoundException('User not found.');
+
+    const isValidPassword = await comparePassword(
+      body.password,
+      currUser.password,
+    );
+
+    if (!isValidPassword) throw new ForbiddenException('Invalid password.');
+
+    const token = createToken({
+      payload: {
+        id: currUser.id,
+        role: 'agency',
+        type: 'signin',
+      },
+    });
+
+    res.cookie('session', token, {
+      httpOnly: true,
+      sameSite: 'none',
+      secure: true,
+      maxAge: 1 * 60 * 60 * 1000,
+    });
+
+    delete currUser.password;
+
+    return { ...currUser, type: 'signin' };
   }
 
-  async storeProfile(
+  async getUser(req: Request): Promise<AgencyEntity & { type: string }> {
+    const token = req.cookies.session;
+    const decodedToken = decodeToken(token);
+
+    const user = await this.agencyRepository.findOne({
+      where: { id: decodedToken.payload.id },
+      select: {
+        id: true,
+        username: true,
+      },
+      relations: {
+        profile: true,
+        developers: {
+          frameworks: true,
+        },
+        jobs: true,
+        tests: true,
+        trainings: true,
+      },
+      order: {
+        developers: {
+          id: 'ASC',
+        },
+        jobs: {
+          id: 'ASC',
+        },
+        tests: {
+          id: 'ASC',
+        },
+        trainings: {
+          id: 'ASC',
+        },
+      },
+    });
+
+    return { ...user, type: decodedToken.payload.type };
+  }
+
+  async createUser(user: UserDto): Promise<AgencyEntity> {
+    const encryptedPassword = await encodePassword(user.password);
+
+    return this.agencyRepository.save({
+      username: user.username,
+      password: encryptedPassword,
+    });
+  }
+
+  async saveProfile(
     req: Request,
     res: Response,
-    profile: ProfileDto,
+    agency: AgencyDto,
   ): Promise<AgencyEntity & { type: string }> {
-    const { type, ...user } = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
+    const { type, ...user } = await this.getUser(req);
 
     try {
-      if (!savedProfile) {
-        const updatedProfile = await this.agencyRepository.save({
-          ...profile,
-          user,
-        });
-
-        const token = createToken({
-          payload: {
-            id: user.id,
-            role: user.role,
-            type: 'signin',
-          },
-        });
-
-        res.cookie('session', token, {
-          httpOnly: true,
-          sameSite: 'none',
-          secure: true,
-          maxAge: 1 * 60 * 60 * 1000,
-        });
-
-        return { ...user, ...updatedProfile, type };
-      }
-
-      const newProfile = await this.agencyRepository.save({
-        ...savedProfile,
-        ...profile,
+      const savedProfile = await this.agencyProfileRepository.save({
+        ...agency.profile,
+        agency: user,
       });
 
-      return { ...user, ...newProfile, type };
+      const token = createToken({
+        payload: {
+          id: user.id,
+          role: 'agency',
+          type: type !== 'signin' ? 'signin' : type,
+        },
+      });
+
+      res.cookie('session', token, {
+        httpOnly: true,
+        sameSite: 'none',
+        secure: true,
+        maxAge: 1 * 60 * 60 * 1000,
+      });
+
+      return {
+        ...user,
+        profile: savedProfile,
+        type: type !== 'signin' ? 'signin' : type,
+      };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
   }
 
-  async storeDeveloper(
+  async saveDeveloper(
     req: Request,
     developer: DeveloperDto,
-  ): Promise<AgencyDeveloperEntity> {
-    const user = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
-
-    if (!savedProfile) throw new NotFoundException('Profile not found');
-
+  ): Promise<AgencyEntity & { type: string }> {
     try {
-      if (developer.id) {
-        return this.agencyDeveloperRepository.save({
-          id: developer.id,
-          ...developer,
-        });
-      }
-
-      return this.agencyDeveloperRepository.save({
-        agency: savedProfile,
+      const { type, ...user } = await this.getUser(req);
+      let savedDevelopers = user.developers;
+      const savedDeveloper = await this.agencyDeveloperRepository.save({
         ...developer,
+        agency: user,
       });
+
+      savedDevelopers = savedDevelopers.map((d) => {
+        const selectedDeveloper = d.id === savedDeveloper.id;
+        if (selectedDeveloper) return { ...d, ...savedDeveloper };
+        return d;
+      });
+
+      return { ...user, developers: savedDevelopers, type };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
   }
 
-  async deleteDeveloper(req: Request, developerId: number): Promise<void> {
-    if (!developerId) throw new ForbiddenException('Invalid id');
-
-    const user = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
-
-    if (!savedProfile) throw new NotFoundException('Profile not found');
-
+  async saveJob(
+    req: Request,
+    job: JobDto,
+  ): Promise<AgencyEntity & { type: string }> {
     try {
-      await this.agencyDeveloperRepository.delete({
-        id: developerId,
-      });
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-  }
-
-  async storeJob(req: Request, job: JobDto): Promise<AgencyJobEntity> {
-    const user = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
-
-    if (!savedProfile) throw new NotFoundException('Profile not found');
-
-    try {
-      if (job.id) {
-        return this.agencyJobRepository.save({
-          id: job.id,
-          ...job,
-        });
-      }
-
-      return this.agencyJobRepository.save({
-        agency: savedProfile,
+      const { type, ...user } = await this.getUser(req);
+      let savedJobs = user.jobs;
+      const savedJob = await this.agencyJobRepository.save({
         ...job,
+        agency: user,
       });
+
+      savedJobs = savedJobs.map((d) => {
+        const selectedJob = d.id === savedJob.id;
+        if (selectedJob) return { ...d, ...savedJob };
+        return d;
+      });
+
+      return { ...user, jobs: savedJobs, type };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
   }
 
-  async deleteJob(req: Request, jobId: number): Promise<void> {
-    if (!jobId) throw new ForbiddenException('Invalid id');
-
-    const user = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
-
-    if (!savedProfile) throw new NotFoundException('Profile not found');
-
+  async saveTest(
+    req: Request,
+    test: TestDto,
+  ): Promise<AgencyEntity & { type: string }> {
     try {
-      await this.agencyJobRepository.delete({
-        id: jobId,
-      });
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-  }
-
-  async storeTest(req: Request, test: TestDto): Promise<AgencyTestEntity> {
-    const user = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
-
-    if (!savedProfile) throw new NotFoundException('Profile not found');
-
-    try {
-      if (test.id) {
-        return this.agencyTestRepository.save({
-          id: test.id,
-          ...test,
-        });
-      }
-
-      return this.agencyTestRepository.save({
-        agency: savedProfile,
+      const { type, ...user } = await this.getUser(req);
+      let savedTests = user.tests;
+      const savedTest = await this.agencyTestRepository.save({
         ...test,
+        agency: user,
       });
+
+      savedTests = savedTests.map((d) => {
+        const selectedTest = d.id === savedTest.id;
+        if (selectedTest) return { ...d, ...savedTest };
+        return d;
+      });
+
+      return { ...user, tests: savedTests, type };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
   }
 
-  async deleteTest(req: Request, testId: number): Promise<void> {
-    if (!testId) throw new ForbiddenException('Invalid id');
-
-    const user = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
-
-    if (!savedProfile) throw new NotFoundException('Profile not found');
-
-    try {
-      await this.agencyTestRepository.delete({
-        id: testId,
-      });
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-  }
-
-  async storeTraining(
+  async saveTraining(
     req: Request,
     training: TrainingDto,
-  ): Promise<AgencyTrainingEntity> {
-    const user = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
-
-    if (!savedProfile) throw new NotFoundException('Profile not found');
-
+  ): Promise<AgencyEntity & { type: string }> {
     try {
-      if (training.id) {
-        return this.agencyTrainingRepository.save({
-          id: training.id,
-          ...training,
-        });
-      }
-
-      return this.agencyTrainingRepository.save({
-        agency: savedProfile,
+      const { type, ...user } = await this.getUser(req);
+      let savedTrainings = user.trainings;
+      const savedTraining = await this.agencyTrainingRepository.save({
         ...training,
+        agency: user,
       });
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-  }
 
-  async deleteTraining(req: Request, trainingId: number): Promise<void> {
-    if (!trainingId) throw new ForbiddenException('Invalid id');
-
-    const user = await this.userService.getUser(req);
-    const savedProfile = await this.agencyRepository.findOne({
-      where: { user },
-    });
-
-    if (!savedProfile) throw new NotFoundException('Profile not found');
-
-    try {
-      await this.agencyTrainingRepository.delete({
-        id: trainingId,
+      savedTrainings = savedTrainings.map((d) => {
+        const selectedTraining = d.id === savedTraining.id;
+        if (selectedTraining) return { ...d, ...savedTraining };
+        return d;
       });
+
+      return { ...user, trainings: savedTrainings, type };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
