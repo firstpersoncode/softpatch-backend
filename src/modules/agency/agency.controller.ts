@@ -1,9 +1,7 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  Param,
   Post,
   Req,
   Res,
@@ -11,97 +9,106 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { Roles } from 'src/decorators/roles.decorator';
+import { AgencyService } from './agency.service';
+import { AgencyEntity } from 'src/entities/agency.entity';
+import { RolesGuard } from 'src/guards/roles.guard';
+import { ProtectedGuard } from 'src/guards/protected.guard';
+import { UserDto } from 'src/dtos/auth.dtos';
+import { MessageDto } from 'src/dtos/response.dtos';
+
 import {
+  AgencyDto,
   DeveloperDto,
   JobDto,
-  ProfileDto,
   TestDto,
   TrainingDto,
 } from './agency.dtos';
-import { AgencyEntity } from './agency.entity';
-import { AgencyService } from './agency.service';
-import { AgencyDeveloperEntity } from './agency-developer.entity';
-import { AgencyJobEntity } from './agency-job.entity';
-import { AgencyTestEntity } from './agency-test.entity';
-import { AgencyTrainingEntity } from './agency-training.entity';
-import { ProtectedGuard } from 'src/guards/protected.guard';
-import { RolesGuard } from 'src/guards/roles.guard';
 
 @Controller('api/agency')
-@Roles(['agency'])
-@UseGuards(ProtectedGuard, RolesGuard)
 export class AgencyController {
   constructor(private readonly agencyService: AgencyService) {}
 
-  @Get('profile')
-  async me(@Req() req: Request): Promise<AgencyEntity & { type: string }> {
-    return this.agencyService.getProfile(req);
+  @Post('signup')
+  async signUp(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AgencyEntity & { type: string }> {
+    return this.agencyService.signUp(body, res);
   }
 
+  @Post('signin')
+  async signIn(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AgencyEntity & { type: string }> {
+    return this.agencyService.signIn(body, res);
+  }
+
+  @Get('signout')
+  async signOut(
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    res.clearCookie('session');
+    return { message: 'Logged out successfully' };
+  }
+
+  @Roles(['agency'])
+  @UseGuards(ProtectedGuard, RolesGuard)
+  @Get('profile')
+  async getProfile(
+    @Req() req: Request,
+  ): Promise<AgencyEntity & { type: string }> {
+    return this.agencyService.getUser(req);
+  }
+
+  @Roles(['agency'])
+  @UseGuards(ProtectedGuard, RolesGuard)
   @Post('profile')
-  async storeProfile(
+  async saveProfile(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-    @Body() body: ProfileDto,
+    @Body() body: AgencyDto,
   ): Promise<AgencyEntity & { type: string }> {
-    return this.agencyService.storeProfile(req, res, body);
+    return this.agencyService.saveProfile(req, res, body);
   }
 
+  @Roles(['agency'])
+  @UseGuards(ProtectedGuard, RolesGuard)
   @Post('developer')
-  async storeDeveloper(
+  async saveDeveloper(
     @Req() req: Request,
     @Body() body: DeveloperDto,
-  ): Promise<AgencyDeveloperEntity> {
-    return this.agencyService.storeDeveloper(req, body);
+  ): Promise<AgencyEntity & { type: string }> {
+    return this.agencyService.saveDeveloper(req, body);
   }
 
-  @Delete('developer/:id')
-  async deleteDeveloper(
-    @Req() req: Request,
-    @Param() params: any,
-  ): Promise<void> {
-    return this.agencyService.deleteDeveloper(req, params.id);
-  }
-
+  @Roles(['agency'])
+  @UseGuards(ProtectedGuard, RolesGuard)
   @Post('job')
-  async storeJob(
+  async saveJob(
     @Req() req: Request,
     @Body() body: JobDto,
-  ): Promise<AgencyJobEntity> {
-    return this.agencyService.storeJob(req, body);
+  ): Promise<AgencyEntity & { type: string }> {
+    return this.agencyService.saveJob(req, body);
   }
 
-  @Delete('job/:id')
-  async deleteJob(@Req() req: Request, @Param() params: any): Promise<void> {
-    return this.agencyService.deleteJob(req, params.id);
-  }
-
+  @Roles(['agency'])
+  @UseGuards(ProtectedGuard, RolesGuard)
   @Post('test')
-  async storeTest(
+  async saveTest(
     @Req() req: Request,
     @Body() body: TestDto,
-  ): Promise<AgencyTestEntity> {
-    return this.agencyService.storeTest(req, body);
+  ): Promise<AgencyEntity & { type: string }> {
+    return this.agencyService.saveTest(req, body);
   }
 
-  @Delete('test/:id')
-  async deleteTest(@Req() req: Request, @Param() params: any): Promise<void> {
-    return this.agencyService.deleteTest(req, params.id);
-  }
-
+  @Roles(['agency'])
+  @UseGuards(ProtectedGuard, RolesGuard)
   @Post('training')
-  async storeTraining(
+  async saveTraining(
     @Req() req: Request,
     @Body() body: TrainingDto,
-  ): Promise<AgencyTrainingEntity> {
-    return this.agencyService.storeTraining(req, body);
-  }
-
-  @Delete('training/:id')
-  async deleteTraining(
-    @Req() req: Request,
-    @Param() params: any,
-  ): Promise<void> {
-    return this.agencyService.deleteTraining(req, params.id);
+  ): Promise<AgencyEntity & { type: string }> {
+    return this.agencyService.saveTraining(req, body);
   }
 }

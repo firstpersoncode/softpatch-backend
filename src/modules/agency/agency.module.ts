@@ -1,27 +1,34 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UserService } from '../user/user.service';
 import { AgencyController } from './agency.controller';
-import { UserEntity } from 'src/modules/user/user.entity';
-import { AgencyEntity } from './agency.entity';
 import { AgencyService } from './agency.service';
-import { AgencyDeveloperEntity } from './agency-developer.entity';
-import { AgencyJobEntity } from './agency-job.entity';
-import { AgencyTestEntity } from './agency-test.entity';
-import { AgencyTrainingEntity } from './agency-training.entity';
+import { AgencyJobEntity } from 'src/entities/agency_job.entity';
+import { AgencyDeveloperEntity } from 'src/entities/agency_developer.entity';
+import { AgencyTestEntity } from 'src/entities/agency_test.entity';
+import { AgencyTrainingEntity } from 'src/entities/agency_training.entity';
+import { AgencyEntity } from 'src/entities/agency.entity';
+import { FrameworkEntity } from 'src/entities/framework.entity';
+import { AgencyProfileEntity } from 'src/entities/agency_profile.entity';
+import { CategoryEntity } from 'src/entities/category.entity';
+import { JobEntity } from 'src/entities/job.entity';
+import { FileEntity } from 'src/entities/file.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       AgencyEntity,
-      UserEntity,
-      AgencyDeveloperEntity,
+      AgencyProfileEntity,
       AgencyJobEntity,
+      AgencyDeveloperEntity,
       AgencyTestEntity,
       AgencyTrainingEntity,
+      FrameworkEntity,
+      CategoryEntity,
+      JobEntity,
+      FileEntity,
     ]),
   ],
   controllers: [AgencyController],
-  providers: [AgencyService, UserService],
+  providers: [AgencyService],
 })
 export class AgencyModule {}

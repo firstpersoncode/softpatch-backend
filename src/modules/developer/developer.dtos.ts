@@ -1,10 +1,34 @@
-import {
-  BackgroundField,
-  CertificationField,
-  ExperienceField,
-} from './developer.entity';
+import { FrameworkDto } from 'src/dtos/framework.dtos';
+
+export class EducationDto {
+  id?: number;
+  name: string;
+  start_year: string;
+  end_year: string;
+}
+
+export class CertificationDto {
+  id?: number;
+  name: string;
+  company: string;
+  year: string;
+}
+
+export class ExperienceDto {
+  id?: number;
+  title: string;
+  company: string;
+  year: string;
+}
+
+export class ProjectDto {
+  id?: number;
+  name: string;
+  frameworks: FrameworkDto[];
+}
 
 export class ProfileDto {
+  id?: number;
   name: string;
   age: number;
   country: string;
@@ -15,7 +39,12 @@ export class ProfileDto {
   phonenumbers?: string;
   linkedin?: string;
   about?: string;
-  backgrounds: BackgroundField[];
-  certifications: CertificationField[];
-  experiences: ExperienceField[];
+}
+
+export class DeveloperDto {
+  profile?: ProfileDto;
+  educations?: EducationDto[];
+  certifications?: CertificationDto[];
+  experiences?: ExperienceDto[];
+  projects?: ProjectDto[];
 }

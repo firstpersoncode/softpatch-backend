@@ -1,39 +1,45 @@
 export class ProfileDto {
+  id?: number;
   name_of_person: string;
-  agency_currency: string;
+  currency: string;
   company_email: string;
   country: string;
 }
 
+export class AgencyDto {
+  profile?: ProfileDto;
+}
+
 export class DeveloperDto {
   id?: number;
-  name_of_developer: string;
-  dev_email_address: string;
+  employment_status: string;
+  work_setup: string;
+  work_hours: string;
+  start_date: Date;
 }
 
 export class JobDto {
   id?: number;
-  job_title: string;
-  job_description: string;
+  title: string;
+  description: string;
   salary_range: string;
-  years_experience: number;
+  years_of_experience: number;
   status: string;
 }
 
 export class TestDto {
   id?: number;
-  skilltest_title: string;
-  category: string;
-  test_link: string;
-  assigned_developer: string;
+  title: string;
+  link: string;
+  duration: string;
+  passing_score: string;
   status: string;
 }
 
 export class TrainingDto {
   id?: number;
-  training_title: string;
-  category: string;
-  training_link: string;
-  assigned_developer: string;
+  title: string;
+  link: string;
+  duration: string;
   status: string;
 }
