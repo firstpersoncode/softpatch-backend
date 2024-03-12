@@ -247,16 +247,19 @@ export class AgencyService {
     try {
       const { type, ...user } = await this.getUser(req);
       let savedDevelopers = user.developers;
+
       const savedDeveloper = await this.agencyDeveloperRepository.save({
         ...developer,
         agency: user,
       });
 
-      savedDevelopers = savedDevelopers.map((d) => {
-        const selectedDeveloper = d.id === savedDeveloper.id;
-        if (selectedDeveloper) return { ...d, ...savedDeveloper };
-        return d;
-      });
+      if (!developer.id) savedDevelopers.push(savedDeveloper);
+      else
+        savedDevelopers = savedDevelopers.map((d) => {
+          const selectedDeveloper = d.id === savedDeveloper.id;
+          if (selectedDeveloper) return { ...d, ...savedDeveloper };
+          return d;
+        });
 
       return { ...user, developers: savedDevelopers, type };
     } catch (err) {
@@ -271,16 +274,19 @@ export class AgencyService {
     try {
       const { type, ...user } = await this.getUser(req);
       let savedJobs = user.jobs;
-      const savedJob = await this.agencyJobRepository.save({
+
+      const savedAgencyJob = await this.agencyJobRepository.save({
         ...job,
         agency: user,
       });
 
-      savedJobs = savedJobs.map((d) => {
-        const selectedJob = d.id === savedJob.id;
-        if (selectedJob) return { ...d, ...savedJob };
-        return d;
-      });
+      if (!job.id) savedJobs.push(savedAgencyJob);
+      else
+        savedJobs = savedJobs.map((d) => {
+          const selectedJob = d.id === savedAgencyJob.id;
+          if (selectedJob) return { ...d, ...savedAgencyJob };
+          return d;
+        });
 
       return { ...user, jobs: savedJobs, type };
     } catch (err) {
@@ -295,16 +301,19 @@ export class AgencyService {
     try {
       const { type, ...user } = await this.getUser(req);
       let savedTests = user.tests;
+
       const savedTest = await this.agencyTestRepository.save({
         ...test,
         agency: user,
       });
 
-      savedTests = savedTests.map((d) => {
-        const selectedTest = d.id === savedTest.id;
-        if (selectedTest) return { ...d, ...savedTest };
-        return d;
-      });
+      if (!test.id) savedTests.push(savedTest);
+      else
+        savedTests = savedTests.map((d) => {
+          const selectedTest = d.id === savedTest.id;
+          if (selectedTest) return { ...d, ...savedTest };
+          return d;
+        });
 
       return { ...user, tests: savedTests, type };
     } catch (err) {
@@ -319,16 +328,19 @@ export class AgencyService {
     try {
       const { type, ...user } = await this.getUser(req);
       let savedTrainings = user.trainings;
+
       const savedTraining = await this.agencyTrainingRepository.save({
         ...training,
         agency: user,
       });
 
-      savedTrainings = savedTrainings.map((d) => {
-        const selectedTraining = d.id === savedTraining.id;
-        if (selectedTraining) return { ...d, ...savedTraining };
-        return d;
-      });
+      if (!training.id) savedTrainings.push(savedTraining);
+      else
+        savedTrainings = savedTrainings.map((d) => {
+          const selectedTraining = d.id === savedTraining.id;
+          if (selectedTraining) return { ...d, ...savedTraining };
+          return d;
+        });
 
       return { ...user, trainings: savedTrainings, type };
     } catch (err) {
