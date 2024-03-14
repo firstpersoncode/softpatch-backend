@@ -10,7 +10,6 @@ import { AgencyEntity } from 'src/entities/agency.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { AgencyProfileEntity } from 'src/entities/agency_profile.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
-import { JobEntity } from 'src/entities/job.entity';
 import { FileEntity } from 'src/entities/file.entity';
 
 @Module({
@@ -24,7 +23,6 @@ import { FileEntity } from 'src/entities/file.entity';
       AgencyTrainingEntity,
       FrameworkEntity,
       CategoryEntity,
-      JobEntity,
       FileEntity,
     ]),
   ],

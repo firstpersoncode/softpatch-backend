@@ -1,0 +1,55 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { Request, Response } from 'express';
+import { AdminService } from './admin.service';
+import { AdminEntity } from 'src/entities/admin.entity';
+import { UserDto } from 'src/dtos/auth.dtos';
+import { MessageDto } from 'src/dtos/response.dtos';
+import { Roles } from 'src/decorators/roles.decorator';
+import { ProtectedGuard } from 'src/guards/protected.guard';
+import { RolesGuard } from 'src/guards/roles.guard';
+
+@Controller('api/admin')
+export class AdminController {
+  constructor(private readonly adminService: AdminService) {}
+
+  @Post('signup')
+  async signUp(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AdminEntity & { type: string }> {
+    return this.adminService.signUp(body, res);
+  }
+
+  @Post('signin')
+  async signIn(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AdminEntity & { type: string }> {
+    return this.adminService.signIn(body, res);
+  }
+
+  @Get('signout')
+  async signOut(
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    res.clearCookie('session');
+    return { message: 'Logged out successfully' };
+  }
+
+  @Roles(['admin'])
+  @UseGuards(ProtectedGuard, RolesGuard)
+  @Get('admin')
+  async getProfile(
+    @Req() req: Request,
+  ): Promise<AdminEntity & { type: string }> {
+    return this.adminService.getUser(req);
+  }
+}

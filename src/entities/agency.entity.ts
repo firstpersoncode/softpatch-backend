@@ -23,29 +23,19 @@ export class AgencyEntity {
   @Column()
   password: string;
 
-  @OneToOne(() => AgencyProfileEntity, (profile) => profile.agency, {
-    cascade: true,
-  })
+  @OneToOne(() => AgencyProfileEntity, (profile) => profile.agency)
   @JoinColumn()
   profile: AgencyProfileEntity;
 
-  @OneToMany(() => AgencyDeveloperEntity, (developer) => developer.agency, {
-    cascade: true,
-  })
+  @OneToMany(() => AgencyDeveloperEntity, (developer) => developer.agency)
   developers: AgencyDeveloperEntity[];
 
-  @OneToMany(() => AgencyJobEntity, (job) => job.agency, {
-    cascade: true,
-  })
+  @OneToMany(() => AgencyJobEntity, (job) => job.agency)
   jobs: AgencyJobEntity[];
 
-  @OneToMany(() => AgencyTestEntity, (test) => test.agency, {
-    cascade: true,
-  })
+  @OneToMany(() => AgencyTestEntity, (test) => test.agency)
   tests: AgencyTestEntity[];
 
-  @OneToMany(() => AgencyTrainingEntity, (training) => training.agency, {
-    cascade: true,
-  })
+  @OneToMany(() => AgencyTrainingEntity, (training) => training.agency)
   trainings: AgencyTrainingEntity[];
 }
