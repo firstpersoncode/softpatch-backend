@@ -9,8 +9,8 @@ import { Repository } from 'typeorm';
 import { AdminEntity } from 'src/entities/admin.entity';
 import { Request, Response } from 'express';
 import { createToken, decodeToken } from 'src/utils/jwt';
-import { UserDto } from 'src/dtos/auth.dtos';
-import { validateEmail, validatePassword } from 'src/utils/helper';
+import { UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
+import { generateOTP, validateEmail, validatePassword } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 
 @Injectable()
@@ -131,6 +131,46 @@ export class AdminService {
     return this.adminRepository.save({
       username: user.username,
       password: encryptedPassword,
+    });
+  }
+
+  async requestPassword(body: UserEmailDto, res: Response): Promise<void> {
+    if (
+      !body.username ||
+      body.username.length < 6 ||
+      !validateEmail(body.username)
+    )
+      throw new ForbiddenException('Invalid email');
+
+    const user = await this.adminRepository.findOne({
+      where: { username: body.username },
+      select: {
+        id: true,
+        username: true,
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    // should send otp to user's email
+    const otp = generateOTP();
+    console.log(user.username, otp.join(' '));
+
+    // set session for validation on next otp submission
+    const token = createToken({
+      payload: {
+        id: user.id,
+        role: 'admin',
+        type: 'request-password',
+        otp,
+      },
+    });
+
+    res.cookie('session', token, {
+      httpOnly: true,
+      sameSite: 'none',
+      secure: true,
+      maxAge: 1 * 60 * 60 * 1000,
     });
   }
 }

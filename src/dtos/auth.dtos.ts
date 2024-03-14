@@ -3,6 +3,10 @@ export class UserDto {
   password: string;
 }
 
+export class UserEmailDto {
+  username: string;
+}
+
 export class TokenDto {
   token: string;
 }

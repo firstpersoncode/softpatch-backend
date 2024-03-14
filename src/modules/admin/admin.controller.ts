@@ -10,7 +10,7 @@ import {
 import { Request, Response } from 'express';
 import { AdminService } from './admin.service';
 import { AdminEntity } from 'src/entities/admin.entity';
-import { UserDto } from 'src/dtos/auth.dtos';
+import { UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
 import { MessageDto } from 'src/dtos/response.dtos';
 import { Roles } from 'src/decorators/roles.decorator';
 import { ProtectedGuard } from 'src/guards/protected.guard';
@@ -44,9 +44,18 @@ export class AdminController {
     return { message: 'Logged out successfully' };
   }
 
+  @Post('request-password')
+  async requestPassword(
+    @Body() body: UserEmailDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    await this.adminService.requestPassword(body, res);
+    return { message: 'Request password successfully' };
+  }
+
   @Roles(['admin'])
   @UseGuards(ProtectedGuard, RolesGuard)
-  @Get('admin')
+  @Get('profile')
   async getProfile(
     @Req() req: Request,
   ): Promise<AdminEntity & { type: string }> {
