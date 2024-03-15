@@ -12,12 +12,15 @@ import { createToken, decodeToken } from 'src/utils/jwt';
 import { UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
 import { generateOTP, validateEmail, validatePassword } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
+import { SendgridService } from 'src/services/sendgrid.service';
+import * as SendGrid from '@sendgrid/mail';
 
 @Injectable()
 export class AdminService {
   constructor(
     @InjectRepository(AdminEntity)
     private readonly adminRepository: Repository<AdminEntity>,
+    private readonly sendgridService: SendgridService,
   ) {}
 
   async signUp(
@@ -155,6 +158,15 @@ export class AdminService {
     // should send otp to user's email
     const otp = generateOTP();
     console.log(user.username, otp.join(' '));
+    const emailTemplate: any = {
+      to: 'shivam.misra@ut.services',
+      cc: 'nasser.maronie@ut.services',
+      html: `
+      <p>${otp}</p>
+      `
+    };
+
+    await this.sendgridService.send(emailTemplate);
 
     // set session for validation on next otp submission
     const token = createToken({
