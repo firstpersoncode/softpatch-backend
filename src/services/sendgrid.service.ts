@@ -7,13 +7,8 @@ export class SendgridService {
     SendGrid.setApiKey(process.env.SENDGRID_API_KEY);
   }
 
-  async send(mail: SendGrid.MailDataRequired): Promise<void> {
-    try {
-      await SendGrid.send(mail);
-      console.log(`Email successfully dispatched to ${mail.to as string}`);
-    } catch (error) {
-      console.error('Error while sending email', error);
-      throw error;
-    }
+  async send(mail: SendGrid.MailDataRequired): Promise<any> {
+    const transport = await SendGrid.send(mail);
+    return transport;
   }
 }
