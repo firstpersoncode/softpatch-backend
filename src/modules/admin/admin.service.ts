@@ -12,12 +12,14 @@ import { createToken, decodeToken } from 'src/utils/jwt';
 import { UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
 import { generateOTP, validateEmail, validatePassword } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
-
+import { SendgridService } from 'src/services/sendgrid.service';
+import { MailDataRequired } from '@sendgrid/mail';
 @Injectable()
 export class AdminService {
   constructor(
     @InjectRepository(AdminEntity)
     private readonly adminRepository: Repository<AdminEntity>,
+    private readonly sendgridService: SendgridService,
   ) {}
 
   async signUp(
@@ -152,25 +154,42 @@ export class AdminService {
 
     if (!user) throw new NotFoundException('User not found');
 
-    // should send otp to user's email
-    const otp = generateOTP();
-    console.log(user.username, otp.join(' '));
+    try {
+      const otp = generateOTP();
+      const emailTemplate: MailDataRequired = {
+        from: 'nasser.maronie@ut.services',
+        subject: 'Request new password',
+        to: user.username,
+        html: `
+        <p style="text-align:center;font-size:24px;font-weight:600;">Forgot your password?</p>
+        <p style="text-align:center;">Here’s your verification code to reset your password.</p>
+        <p style="text-align:center;font-size:32px;font-weight:600;">${otp.join(' ')}</p>
+        `,
+      };
 
-    // set session for validation on next otp submission
-    const token = createToken({
-      payload: {
-        id: user.id,
-        role: 'admin',
-        type: 'request-password',
-        otp,
-      },
-    });
+      await this.sendgridService.send(emailTemplate);
 
-    res.cookie('session', token, {
-      httpOnly: true,
-      sameSite: 'none',
-      secure: true,
-      maxAge: 1 * 60 * 60 * 1000,
-    });
+      const token = createToken({
+        payload: {
+          id: user.id,
+          role: 'admin',
+          type: 'request-password',
+          otp,
+        },
+      });
+
+      res.cookie('session', token, {
+        httpOnly: true,
+        sameSite: 'none',
+        secure: true,
+        maxAge: 1 * 60 * 60 * 1000,
+      });
+
+      console.log(
+        `Email successfully dispatched to ${emailTemplate.to as string}`,
+      );
+    } catch (err) {
+      throw new InternalServerErrorException(err.message);
+    }
   }
 }
