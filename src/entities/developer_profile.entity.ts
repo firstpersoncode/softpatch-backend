@@ -22,19 +22,19 @@ export class DeveloperProfileEntity {
   location: string;
 
   @Column({ nullable: true })
-  visibility?: string;
+  visibility: string;
 
   @Column({ nullable: true })
-  preferences?: string;
+  preferences: string;
 
   @Column({ nullable: true })
-  phonenumber?: string;
+  phonenumber: string;
 
   @Column({ nullable: true })
-  linkedin?: string;
+  linkedin: string;
 
   @Column({ nullable: true })
-  about?: string;
+  about: string;
 
   @OneToOne(() => DeveloperEntity, (developer) => developer.profile, {
     onDelete: 'CASCADE',
