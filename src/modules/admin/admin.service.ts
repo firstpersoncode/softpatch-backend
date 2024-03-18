@@ -8,8 +8,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AdminEntity } from 'src/entities/admin.entity';
 import { Request, Response } from 'express';
-import { createToken, decodeToken } from 'src/utils/jwt';
-import { UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
+import {
+  TokenOTP,
+  TokenSession,
+  createToken,
+  decodeToken,
+} from 'src/utils/jwt';
+import { OTPDto, UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
 import { generateOTP, validateEmail, validatePassword } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
@@ -114,7 +119,7 @@ export class AdminService {
 
   async getUser(req: Request): Promise<AdminEntity & { type: string }> {
     const token = req.cookies.session;
-    const decodedToken = decodeToken(token);
+    const decodedToken = decodeToken<TokenSession>(token);
 
     const user = await this.adminRepository.findOne({
       where: { id: decodedToken.payload.id },
@@ -136,7 +141,10 @@ export class AdminService {
     });
   }
 
-  async requestPassword(body: UserEmailDto, res: Response): Promise<void> {
+  async requestPassword(
+    body: UserEmailDto,
+    res: Response,
+  ): Promise<AdminEntity & { type: string }> {
     if (
       !body.username ||
       body.username.length < 6 ||
@@ -149,6 +157,7 @@ export class AdminService {
       select: {
         id: true,
         username: true,
+        password: true,
       },
     });
 
@@ -169,27 +178,97 @@ export class AdminService {
 
       await this.sendgridService.send(emailTemplate);
 
-      const token = createToken({
+      console.log(
+        `Email successfully dispatched to ${emailTemplate.to as string}`,
+      );
+
+      const tokenSession = createToken({
         payload: {
           id: user.id,
           role: 'admin',
           type: 'request-password',
-          otp,
         },
       });
 
-      res.cookie('session', token, {
+      res.cookie('session', tokenSession, {
         httpOnly: true,
         sameSite: 'none',
         secure: true,
         maxAge: 1 * 60 * 60 * 1000,
       });
 
-      console.log(
-        `Email successfully dispatched to ${emailTemplate.to as string}`,
+      const tokenRequestPassword = createToken(
+        {
+          payload: {
+            otp: otp.join(''),
+          },
+        },
+        user.password,
       );
+
+      res.cookie('__rp', tokenRequestPassword, {
+        httpOnly: true,
+        sameSite: 'none',
+        secure: true,
+        maxAge: 1 * 60 * 1000,
+      });
+
+      delete user.password;
+      return { ...user, type: 'request-password' };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
+  }
+
+  async verifyOtp(
+    req: Request,
+    res: Response,
+    body: OTPDto,
+  ): Promise<AdminEntity & { type: string }> {
+    if (!body.otp) throw new ForbiddenException('OTP required');
+
+    const tokenSession = req.cookies.session;
+    const decodedTokenSession = decodeToken<TokenSession>(tokenSession);
+
+    const user = await this.adminRepository.findOne({
+      where: { id: decodedTokenSession.payload.id },
+      select: {
+        id: true,
+        username: true,
+        password: true,
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    const tokenRequestPassword = req.cookies.__rp;
+    const decodedTokenRequestPassword = decodeToken<TokenOTP>(
+      tokenRequestPassword,
+      user.password,
+    );
+
+    if (!decodedTokenRequestPassword.payload?.otp)
+      throw new NotFoundException('Token OTP not found');
+
+    if (body.otp !== decodedTokenRequestPassword.payload.otp)
+      throw new ForbiddenException('Invalid OTP');
+
+    const tokenSessionNewPassword = createToken({
+      payload: {
+        id: user.id,
+        role: 'admin',
+        type: 'new-password',
+      },
+    });
+
+    res.cookie('session', tokenSessionNewPassword, {
+      httpOnly: true,
+      sameSite: 'none',
+      secure: true,
+      maxAge: 1 * 60 * 60 * 1000,
+    });
+
+    delete user.password;
+    return { ...user, type: 'new-password' };
   }
 }
