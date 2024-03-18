@@ -1,4 +1,9 @@
-import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+} from 'typeorm';
 
 @Entity({ name: 'categories' })
 export class CategoryEntity {
@@ -7,4 +12,7 @@ export class CategoryEntity {
 
   @Column()
   name: string;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 }

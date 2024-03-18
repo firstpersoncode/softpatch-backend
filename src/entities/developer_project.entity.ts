@@ -5,6 +5,7 @@ import {
   ManyToMany,
   ManyToOne,
   JoinTable,
+  CreateDateColumn,
 } from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
 import { FrameworkEntity } from './framework.entity';
@@ -16,6 +17,9 @@ export class DeveloperProjectEntity {
 
   @Column()
   name: string;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @ManyToMany(() => FrameworkEntity)
   @JoinTable()

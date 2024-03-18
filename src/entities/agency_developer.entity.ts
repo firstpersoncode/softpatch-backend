@@ -5,6 +5,7 @@ import {
   ManyToOne,
   ManyToMany,
   JoinTable,
+  CreateDateColumn,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
 import { AgencyTestEntity } from './agency_test.entity';
@@ -30,6 +31,9 @@ export class AgencyDeveloperEntity {
 
   @Column()
   start_date: Date;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @ManyToOne(() => AgencyEntity, (agency) => agency.developers, {
     onDelete: 'CASCADE',

@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToOne,
+  CreateDateColumn,
+} from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
 
 @Entity({ name: 'developer_profiles' })
@@ -35,6 +41,9 @@ export class DeveloperProfileEntity {
 
   @Column({ nullable: true })
   about: string;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @OneToOne(() => DeveloperEntity, (developer) => developer.profile, {
     onDelete: 'CASCADE',
