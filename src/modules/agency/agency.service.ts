@@ -14,7 +14,7 @@ import {
   TrainingDto,
 } from './agency.dtos';
 import { Request, Response } from 'express';
-import { createToken, decodeToken } from 'src/utils/jwt';
+import { TokenSession, createToken, decodeToken } from 'src/utils/jwt';
 import { UserDto } from 'src/dtos/auth.dtos';
 import { validateEmail, validatePassword } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
@@ -157,7 +157,7 @@ export class AgencyService {
 
   async getUser(req: Request): Promise<AgencyEntity & { type: string }> {
     const token = req.cookies.session;
-    const decodedToken = decodeToken(token);
+    const decodedToken = decodeToken<TokenSession>(token);
 
     const user = await this.agencyRepository.findOne({
       where: { id: decodedToken.payload.id },
