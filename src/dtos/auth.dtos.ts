@@ -7,6 +7,10 @@ export class UserEmailDto {
   username: string;
 }
 
+export class UserPasswordDto {
+  password: string;
+}
+
 export class OTPDto {
   otp: string;
 }

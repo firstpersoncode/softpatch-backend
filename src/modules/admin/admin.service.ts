@@ -14,7 +14,12 @@ import {
   createToken,
   decodeToken,
 } from 'src/utils/jwt';
-import { OTPDto, UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
+import {
+  OTPDto,
+  UserDto,
+  UserEmailDto,
+  UserPasswordDto,
+} from 'src/dtos/auth.dtos';
 import { generateOTP, validateEmail, validatePassword } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
@@ -220,7 +225,7 @@ export class AdminService {
     }
   }
 
-  async verifyOtp(
+  async requestPasswordVerification(
     req: Request,
     res: Response,
     body: OTPDto,
@@ -229,6 +234,9 @@ export class AdminService {
 
     const tokenSession = req.cookies.session;
     const decodedTokenSession = decodeToken<TokenSession>(tokenSession);
+
+    if (decodedTokenSession.payload.type !== 'request-password')
+      throw new ForbiddenException('Request new password required');
 
     const user = await this.adminRepository.findOne({
       where: { id: decodedTokenSession.payload.id },
@@ -270,5 +278,49 @@ export class AdminService {
 
     delete user.password;
     return { ...user, type: 'new-password' };
+  }
+
+  async updatePassword(
+    req: Request,
+    res: Response,
+    body: UserPasswordDto,
+  ): Promise<void> {
+    if (!body.password || !validatePassword(body.password))
+      throw new ForbiddenException('Invalid password.');
+
+    const tokenSession = req.cookies.session;
+    const decodedTokenSession = decodeToken<TokenSession>(tokenSession);
+
+    const user = await this.adminRepository.findOne({
+      where: { id: decodedTokenSession.payload.id },
+      select: {
+        id: true,
+        username: true,
+        password: true,
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    const newPasswordIsSame = await comparePassword(
+      body.password,
+      user.password,
+    );
+
+    if (newPasswordIsSame)
+      throw new ForbiddenException(
+        'Unable to create new password using old password',
+      );
+
+    try {
+      const encryptedPassword = await encodePassword(body.password);
+      await this.adminRepository.save({
+        id: user.id,
+        password: encryptedPassword,
+      });
+      res.clearCookie('session');
+    } catch (err) {
+      throw new InternalServerErrorException(err.message);
+    }
   }
 }

@@ -10,7 +10,12 @@ import {
 import { Request, Response } from 'express';
 import { AdminService } from './admin.service';
 import { AdminEntity } from 'src/entities/admin.entity';
-import { OTPDto, UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
+import {
+  OTPDto,
+  UserDto,
+  UserEmailDto,
+  UserPasswordDto,
+} from 'src/dtos/auth.dtos';
 import { MessageDto } from 'src/dtos/response.dtos';
 import { Roles } from 'src/decorators/roles.decorator';
 import { ProtectedGuard } from 'src/guards/protected.guard';
@@ -54,13 +59,25 @@ export class AdminController {
 
   @Roles(['admin'])
   @UseGuards(ProtectedGuard, RolesGuard)
-  @Post('otp')
-  async verifyOtp(
+  @Post('request-password/verification')
+  async requestPasswordVerification(
     @Body() body: OTPDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AdminEntity & { type: string }> {
-    return this.adminService.verifyOtp(req, res, body);
+    return this.adminService.requestPasswordVerification(req, res, body);
+  }
+
+  @Roles(['admin'])
+  @UseGuards(ProtectedGuard, RolesGuard)
+  @Post('update-password')
+  async updatePassword(
+    @Body() body: UserPasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    await this.adminService.updatePassword(req, res, body);
+    return { message: 'Password updated successfully' };
   }
 
   @Roles(['admin'])
