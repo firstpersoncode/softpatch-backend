@@ -1,19 +1,33 @@
 import * as jwt from 'jsonwebtoken';
 
-export function createToken(payload: any): string {
-  const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1h' });
+export function createToken(payload: any, secret?: string): string {
+  const token = jwt.sign(payload, secret || process.env.JWT_SECRET, {
+    expiresIn: '1h',
+  });
   return token;
 }
 
-export interface TokenPaylod extends jwt.JwtPayload {
-  payload: {
-    id: number;
-    role: string;
-    type: string;
-  };
+export interface TokenSession {
+  id: number;
+  role: string;
+  type: string;
 }
 
-export function decodeToken(token: string): TokenPaylod {
-  const decoded = jwt.verify(token, process.env.JWT_SECRET) as TokenPaylod;
+export interface TokenOTP {
+  otp: string;
+}
+
+interface TokenPaylod<TypePayload> {
+  payload?: TypePayload;
+}
+
+export function decodeToken<TypePayload>(
+  token: string,
+  secret?: string,
+): TokenPaylod<TypePayload> {
+  const decoded = jwt.verify(
+    token,
+    secret || process.env.JWT_SECRET,
+  ) as TokenPaylod<TypePayload>;
   return decoded;
 }

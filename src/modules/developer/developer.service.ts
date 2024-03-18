@@ -15,7 +15,7 @@ import {
 } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer.entity';
 import { Request, Response } from 'express';
-import { createToken, decodeToken } from 'src/utils/jwt';
+import { TokenSession, createToken, decodeToken } from 'src/utils/jwt';
 import { UserDto } from 'src/dtos/auth.dtos';
 import { validateEmail, validatePassword } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
@@ -159,7 +159,7 @@ export class DeveloperService {
 
   async getUser(req: Request): Promise<DeveloperEntity & { type: string }> {
     const token = req.cookies.session;
-    const decodedToken = decodeToken(token);
+    const decodedToken = decodeToken<TokenSession>(token);
 
     const user = await this.developerRepository.findOne({
       where: { id: decodedToken.payload.id, active: true },
@@ -207,7 +207,7 @@ export class DeveloperService {
 
   async close(req: Request, res: Response): Promise<void> {
     const token = req.cookies.session;
-    const decodedToken = decodeToken(token);
+    const decodedToken = decodeToken<TokenSession>(token);
     res.clearCookie('session');
     await this.developerRepository.save({
       id: decodedToken.payload.id,

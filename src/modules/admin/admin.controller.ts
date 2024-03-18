@@ -10,7 +10,7 @@ import {
 import { Request, Response } from 'express';
 import { AdminService } from './admin.service';
 import { AdminEntity } from 'src/entities/admin.entity';
-import { UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
+import { OTPDto, UserDto, UserEmailDto } from 'src/dtos/auth.dtos';
 import { MessageDto } from 'src/dtos/response.dtos';
 import { Roles } from 'src/decorators/roles.decorator';
 import { ProtectedGuard } from 'src/guards/protected.guard';
@@ -48,9 +48,19 @@ export class AdminController {
   async requestPassword(
     @Body() body: UserEmailDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<MessageDto> {
-    await this.adminService.requestPassword(body, res);
-    return { message: 'Request password successfully' };
+  ): Promise<AdminEntity & { type: string }> {
+    return this.adminService.requestPassword(body, res);
+  }
+
+  @Roles(['admin'])
+  @UseGuards(ProtectedGuard, RolesGuard)
+  @Post('otp')
+  async verifyOtp(
+    @Body() body: OTPDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AdminEntity & { type: string }> {
+    return this.adminService.verifyOtp(req, res, body);
   }
 
   @Roles(['admin'])

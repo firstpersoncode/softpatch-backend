@@ -7,6 +7,6 @@ export class UserEmailDto {
   username: string;
 }
 
-export class TokenDto {
-  token: string;
+export class OTPDto {
+  otp: string;
 }
