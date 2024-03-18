@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { AdminEntity } from 'src/entities/admin.entity';
 import { Request, Response } from 'express';
 import {
@@ -24,11 +24,17 @@ import { generateOTP, validateEmail, validatePassword } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
+import { AgencyEntity } from 'src/entities/agency.entity';
+import { DeveloperEntity } from 'src/entities/developer.entity';
 @Injectable()
 export class AdminService {
   constructor(
     @InjectRepository(AdminEntity)
     private readonly adminRepository: Repository<AdminEntity>,
+    @InjectRepository(AgencyEntity)
+    private readonly agencyRepository: Repository<AgencyEntity>,
+    @InjectRepository(DeveloperEntity)
+    private readonly developerRepository: Repository<DeveloperEntity>,
     private readonly sendgridService: SendgridService,
   ) {}
 
@@ -322,5 +328,36 @@ export class AdminService {
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
+  }
+
+  async getUsers(
+    req: Request,
+  ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
+    const tokenSession = req.cookies.session;
+    const decodedTokenSession = decodeToken<TokenSession>(tokenSession);
+
+    const admins = await this.adminRepository.find({
+      where: { id: Not(decodedTokenSession.payload.id) },
+      select: { id: true, username: true },
+      order: { created_at: 'DESC' },
+    });
+
+    const agencies = await this.agencyRepository.find({
+      select: { id: true, username: true },
+      relations: { profile: true },
+      order: { created_at: 'DESC' },
+    });
+
+    const developers = await this.developerRepository.find({
+      where: { active: true },
+      select: { id: true, username: true },
+      relations: { profile: true },
+      order: { created_at: 'DESC' },
+    });
+
+    return [...admins, ...agencies, ...developers].sort(
+      (a, b) =>
+        new Date(b.created_at).valueOf() - new Date(a.created_at).valueOf(),
+    );
   }
 }

@@ -20,6 +20,8 @@ import { MessageDto } from 'src/dtos/response.dtos';
 import { Roles } from 'src/decorators/roles.decorator';
 import { ProtectedGuard } from 'src/guards/protected.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
+import { AgencyEntity } from 'src/entities/agency.entity';
+import { DeveloperEntity } from 'src/entities/developer.entity';
 
 @Controller('api/admin')
 export class AdminController {
@@ -87,5 +89,14 @@ export class AdminController {
     @Req() req: Request,
   ): Promise<AdminEntity & { type: string }> {
     return this.adminService.getUser(req);
+  }
+
+  @Roles(['admin'])
+  @UseGuards(ProtectedGuard, RolesGuard)
+  @Get('users')
+  async getUsers(
+    @Req() req: Request,
+  ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
+    return this.adminService.getUsers(req);
   }
 }
