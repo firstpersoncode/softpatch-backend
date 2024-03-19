@@ -5,6 +5,7 @@ import {
   OneToOne,
   OneToMany,
   JoinColumn,
+  CreateDateColumn,
 } from 'typeorm';
 import { DeveloperProfileEntity } from './developer_profile.entity';
 import { DeveloperEducationEntity } from './developer_education.entity';
@@ -25,6 +26,9 @@ export class DeveloperEntity {
 
   @Column({ default: true })
   active: boolean;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @OneToOne(() => DeveloperProfileEntity, (profile) => profile.developer)
   @JoinColumn()

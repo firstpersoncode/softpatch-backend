@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToOne,
+  CreateDateColumn,
+} from 'typeorm';
 import { AgencyEntity } from './agency.entity';
 
 @Entity({ name: 'agency_profiles' })
@@ -17,6 +23,9 @@ export class AgencyProfileEntity {
 
   @Column()
   country: string;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @OneToOne(() => AgencyEntity, (agency) => agency.profile, {
     onDelete: 'CASCADE',

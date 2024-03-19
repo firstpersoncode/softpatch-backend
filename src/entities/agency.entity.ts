@@ -5,6 +5,7 @@ import {
   OneToOne,
   OneToMany,
   JoinColumn,
+  CreateDateColumn,
 } from 'typeorm';
 import { AgencyProfileEntity } from './agency_profile.entity';
 import { AgencyDeveloperEntity } from './agency_developer.entity';
@@ -22,6 +23,9 @@ export class AgencyEntity {
 
   @Column()
   password: string;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @OneToOne(() => AgencyProfileEntity, (profile) => profile.agency)
   @JoinColumn()

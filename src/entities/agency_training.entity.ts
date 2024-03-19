@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  CreateDateColumn,
+} from 'typeorm';
 import { AgencyEntity } from './agency.entity';
 import { CategoryEntity } from './category.entity';
 
@@ -18,6 +24,9 @@ export class AgencyTrainingEntity {
 
   @Column()
   status: string;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @ManyToOne(() => CategoryEntity)
   category: CategoryEntity;
