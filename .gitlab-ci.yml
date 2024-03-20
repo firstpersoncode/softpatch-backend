@@ -9,7 +9,7 @@ publish:
     name: amazon/aws-cli
     entrypoint: [""]
   services:
-    - docker:dnd
+    - docker:dind
   before_script:
     - amazon-linux-extras install docker
     - aws --version
