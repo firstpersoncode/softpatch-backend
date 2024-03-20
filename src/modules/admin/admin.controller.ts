@@ -22,6 +22,7 @@ import { ProtectedGuard } from 'src/guards/protected.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { AgencyEntity } from 'src/entities/agency.entity';
 import { DeveloperEntity } from 'src/entities/developer.entity';
+import { InvitedUserDto } from './admin.dtos';
 
 @Controller('api/admin')
 export class AdminController {
@@ -98,5 +99,13 @@ export class AdminController {
     @Req() req: Request,
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     return this.adminService.getUsers(req);
+  }
+
+  @Roles(['admin'])
+  @UseGuards(ProtectedGuard, RolesGuard)
+  @Post('users')
+  async inviteUser(@Body() body: InvitedUserDto): Promise<MessageDto> {
+    await this.adminService.inviteUser(body);
+    return { message: 'User invited successfully' };
   }
 }

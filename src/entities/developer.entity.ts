@@ -25,6 +25,9 @@ export class DeveloperEntity {
   password: string;
 
   @Column({ default: true })
+  registered: boolean;
+
+  @Column({ default: true })
   active: boolean;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
