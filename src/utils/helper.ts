@@ -20,3 +20,34 @@ export function generateOTP(len = 6) {
 
   return randomNumbers;
 }
+
+export function generatePassword(length = 8) {
+  const uppercaseChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const lowercaseChars = 'abcdefghijklmnopqrstuvwxyz';
+  const numberChars = '0123456789';
+  const symbolChars = '!@#$%^&*()_+{}[];:<>,.?/~';
+
+  let password = '';
+
+  password += uppercaseChars[Math.floor(Math.random() * uppercaseChars.length)];
+  password += lowercaseChars[Math.floor(Math.random() * lowercaseChars.length)];
+  password += numberChars[Math.floor(Math.random() * numberChars.length)];
+  password += symbolChars[Math.floor(Math.random() * symbolChars.length)];
+
+  const remainingLength = length - password.length;
+
+  for (let i = 0; i < remainingLength; i++) {
+    const charSets = [uppercaseChars, lowercaseChars, numberChars, symbolChars];
+    const selectedCharSet =
+      charSets[Math.floor(Math.random() * charSets.length)];
+    password +=
+      selectedCharSet[Math.floor(Math.random() * selectedCharSet.length)];
+  }
+
+  password = password
+    .split('')
+    .sort(() => Math.random() - 0.5)
+    .join('');
+
+  return password;
+}

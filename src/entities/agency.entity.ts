@@ -24,6 +24,9 @@ export class AgencyEntity {
   @Column()
   password: string;
 
+  @Column({ default: true })
+  registered: boolean;
+
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
