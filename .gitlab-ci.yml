@@ -9,9 +9,20 @@ build-image:
   script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - echo $CI_REGISTRY_IMAGE
-    - docker build -t $CI_REGISTRY_IMAGE -f Dockerfile .
-    - docker push $CI_REGISTRY_IMAGE
+    - >
+      if [$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_NAME == "main"]; then
+        docker build -t $CI_REGISTRY_IMAGE:latest -f Dockerfile .
+      else
+        docker build -t $CI_REGISTRY_IMAGE:beta -f Dockerfile .
+      fi
+    - >
+      if [$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_NAME == "main"]; then
+        docker push $CI_REGISTRY_IMAGE:latest
+      else
+        docker push $CI_REGISTRY_IMAGE:beta
+      fi
     - docker images
   only:
+    - develop
     - staging
     - main
