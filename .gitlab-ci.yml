@@ -1,20 +1,15 @@
-variables:
-  DOCKER_REGISTRY: 031033133666.dkr.ecr.ap-southeast-1.amazonaws.com
-  AWS_DEFAULT_REGION: ap-southeast-1
-  APP_NAME: softpatch-backend
-  DOCKER_HOST: tcp://docker:2375
+stages:
+  - build
 
-publish:
-  image:
-    name: amazon/aws-cli
-    entrypoint: [""]
+docker-build:
+  stage: build
+  image: docker:latest
   services:
     - docker:dind
-  before_script:
-    - amazon-linux-extras install docker
-    - aws --version
-    - docker --version
+  before-script:
+    - echo $CI_BUILD_TOKEN | docker login -u "$CI_REGISTRY_USER" --password-stdin $CI_REGISTRY
   script:
-    - docker build -t $DOCKER_REGISTRY/$APP_NAME:latest -f Dockerfile .
-    - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $DOCKER_REGISTRY
-    - docker push $DOCKER_REGISTRY/$APP_NAME:latest
+    - echo $CI_REGISTRY_IMAGE
+    - docker build --pull -t "$CI_REGISTRY_IMAGE" -f Dockerfile .
+    - docker push "$CI_REGISTRY_IMAGE"
+    - docker images
