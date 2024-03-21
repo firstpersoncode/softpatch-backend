@@ -12,3 +12,6 @@ build-image:
     - docker build -t $CI_REGISTRY_IMAGE -f Dockerfile .
     - docker push $CI_REGISTRY_IMAGE
     - docker images
+  only:
+    - staging
+    - main
