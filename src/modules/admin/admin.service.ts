@@ -345,20 +345,24 @@ export class AdminService {
 
     const admins = await this.adminRepository.find({
       where: { id: Not(decodedTokenSession.payload.id) },
-      select: { id: true, username: true },
+      select: { id: true, username: true, registered: true, created_at: true },
       order: { created_at: 'DESC' },
     });
 
     const agencies = await this.agencyRepository.find({
-      select: { id: true, username: true },
-      relations: { profile: true },
+      select: { id: true, username: true, registered: true, created_at: true },
+      relations: {
+        profile: true,
+      },
       order: { created_at: 'DESC' },
     });
 
     const developers = await this.developerRepository.find({
       where: { active: true },
-      select: { id: true, username: true },
-      relations: { profile: true },
+      select: { id: true, username: true, registered: true, created_at: true },
+      relations: {
+        profile: true,
+      },
       order: { created_at: 'DESC' },
     });
 
