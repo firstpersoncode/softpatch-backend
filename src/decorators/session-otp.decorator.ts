@@ -6,6 +6,10 @@ export const OTP = createParamDecorator(
     const request = ctx.switchToHttp().getRequest();
 
     const otp = request.cookies.otp;
-    return (secret: string) => decodeToken<TokenOTP>(otp, secret);
+
+    return (secret: string) => {
+      const decodedOtp = decodeToken<TokenOTP>(otp, secret);
+      return decodedOtp.payload?.otp;
+    };
   },
 );
