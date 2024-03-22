@@ -366,7 +366,11 @@ export class AdminService {
       order: { created_at: 'DESC' },
     });
 
-    return [...admins, ...agencies, ...developers].sort(
+    return [
+      ...admins.map((a) => ({ ...a, role: 'admin' })),
+      ...agencies.map((a) => ({ ...a, role: 'agency' })),
+      ...developers.map((a) => ({ ...a, role: 'developer' })),
+    ].sort(
       (a, b) =>
         new Date(b.created_at).valueOf() - new Date(a.created_at).valueOf(),
     );
