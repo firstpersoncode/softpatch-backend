@@ -11,6 +11,8 @@ import { FrameworkEntity } from 'src/entities/framework.entity';
 import { AgencyProfileEntity } from 'src/entities/agency_profile.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
 import { FileEntity } from 'src/entities/file.entity';
+import { AgencyAuthService } from './agency-auth.service';
+import { AgencyDetailsService } from './agency-details.service';
 
 @Module({
   imports: [
@@ -27,6 +29,6 @@ import { FileEntity } from 'src/entities/file.entity';
     ]),
   ],
   controllers: [AgencyController],
-  providers: [AgencyService],
+  providers: [AgencyService, AgencyAuthService, AgencyDetailsService],
 })
 export class AgencyModule {}
