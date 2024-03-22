@@ -7,7 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { Roles } from 'src/decorators/roles.decorator';
-import { TokenSession, decodeToken } from 'src/utils/jwt';
+import { Session, decodeToken } from 'src/utils/jwt';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -22,7 +22,7 @@ export class RolesGuard implements CanActivate {
     }
 
     const session = request.cookies.session;
-    const decodedSession = decodeToken<TokenSession>(session);
+    const decodedSession = decodeToken<Session>(session);
     const user = decodedSession.payload;
 
     if (!roles.includes(user.role))

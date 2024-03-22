@@ -7,7 +7,7 @@ export function createToken(payload: any, secret?: string): string {
   return token;
 }
 
-export interface TokenSession {
+export interface Session {
   id: number;
   role: string;
   type: string;
