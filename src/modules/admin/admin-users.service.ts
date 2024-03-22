@@ -68,15 +68,20 @@ export class AdminUsersService {
     if (!body.role || !AVAILABLE_ROLES.includes(body.role))
       throw new ForbiddenException('Invalid role');
 
-    const inviters = {
-      admin: this.inviteAdmin,
-      agency: this.inviteAgency,
-      developer: this.inviteDeveloper,
-    };
-
-    const inviter = inviters[body.role];
-
-    await inviter(body);
+    switch (body.role) {
+      case 'admin': {
+        await this.inviteAdmin(body);
+        break;
+      }
+      case 'agency': {
+        await this.inviteAgency(body);
+        break;
+      }
+      case 'developer': {
+        await this.inviteDeveloper(body);
+        break;
+      }
+    }
   }
 
   async inviteAdmin(body: InvitedUserDto): Promise<void> {
