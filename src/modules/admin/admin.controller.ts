@@ -120,8 +120,10 @@ export class AdminController {
   @Roles(['admin'])
   @UseGuards(ProtectedGuard, RolesGuard, ValidatorUsernameGuard)
   @Post('users')
-  async inviteUser(@Body() body: InvitedUserDto): Promise<MessageDto> {
-    await this.adminUsersService.inviteUser(body);
-    return { message: 'User invited successfully' };
+  async inviteUser(
+    @Session() session: JWTSession,
+    @Body() body: InvitedUserDto,
+  ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
+    return this.adminUsersService.inviteUser(session, body);
   }
 }

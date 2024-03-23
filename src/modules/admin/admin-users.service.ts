@@ -64,7 +64,10 @@ export class AdminUsersService {
     );
   }
 
-  async inviteUser(body: InvitedUserDto): Promise<void> {
+  async inviteUser(
+    session: Session,
+    body: InvitedUserDto,
+  ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     if (!body.role || !AVAILABLE_ROLES.includes(body.role))
       throw new ForbiddenException('Invalid role');
 
@@ -82,6 +85,8 @@ export class AdminUsersService {
         break;
       }
     }
+
+    return this.getUsers(session);
   }
 
   async inviteAdmin(body: InvitedUserDto): Promise<void> {
