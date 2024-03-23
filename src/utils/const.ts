@@ -1,1 +1,1 @@
-export const AVAILABLE_ROLES = ['agency', 'customer', 'developer'];
+export const AVAILABLE_ROLES = ['agency', 'admin', 'client', 'developer'];

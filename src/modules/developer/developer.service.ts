@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -14,11 +9,8 @@ import {
   ProjectDto,
 } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer.entity';
-import { Request, Response } from 'express';
-import { TokenSession, createToken, decodeToken } from 'src/utils/jwt';
-import { UserDto } from 'src/dtos/auth.dtos';
-import { validateEmail, validatePassword } from 'src/utils/helper';
-import { comparePassword, encodePassword } from 'src/utils/bcrypt';
+import { Response } from 'express';
+import { Session, createToken } from 'src/utils/jwt';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer_project.entity';
 import { DeveloperProfileEntity } from 'src/entities/developer_profile.entity';
@@ -44,125 +36,9 @@ export class DeveloperService {
     private readonly frameworkRepository: Repository<FrameworkEntity>,
   ) {}
 
-  async signUp(
-    body: UserDto,
-    res: Response,
-  ): Promise<DeveloperEntity & { type: string }> {
-    if (
-      !body.username ||
-      body.username.length < 6 ||
-      !validateEmail(body.username)
-    )
-      throw new ForbiddenException('Invalid email');
-    if (!body.password || !validatePassword(body.password))
-      throw new ForbiddenException('Invalid password.');
-
-    const currUser = await this.developerRepository.findOne({
-      where: { username: body.username, active: true },
-    });
-
-    if (currUser) throw new ForbiddenException('User already exists.');
-
-    try {
-      const newUser = await this.createUser(body);
-
-      const token = createToken({
-        payload: {
-          id: newUser.id,
-          role: 'developer',
-          type: 'signup',
-        },
-      });
-
-      res.cookie('session', token, {
-        httpOnly: true,
-        sameSite: 'none',
-        secure: true,
-        maxAge: 1 * 60 * 60 * 1000,
-      });
-
-      return { ...newUser, profile: null, type: 'signup' };
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-  }
-
-  async signIn(
-    body: UserDto,
-    res: Response,
-  ): Promise<DeveloperEntity & { type: string }> {
-    if (!body.username || !validateEmail(body.username))
-      throw new ForbiddenException('Invalid email.');
-    if (!body.password || !validatePassword(body.password))
-      throw new ForbiddenException('Invalid password.');
-
-    const currUser = await this.developerRepository.findOne({
-      where: { username: body.username, active: true },
-      select: {
-        id: true,
-        username: true,
-        password: true,
-      },
-      relations: {
-        profile: true,
-        educations: true,
-        certifications: true,
-        experiences: true,
-        projects: {
-          frameworks: true,
-        },
-      },
-      order: {
-        educations: {
-          id: 'ASC',
-        },
-        certifications: {
-          id: 'ASC',
-        },
-        experiences: {
-          id: 'ASC',
-        },
-        projects: {
-          id: 'ASC',
-        },
-      },
-    });
-
-    if (!currUser) throw new NotFoundException('User not found.');
-
-    const isValidPassword = await comparePassword(
-      body.password,
-      currUser.password,
-    );
-
-    if (!isValidPassword) throw new ForbiddenException('Invalid password.');
-
-    const token = createToken({
-      payload: {
-        id: currUser.id,
-        role: 'developer',
-        type: 'signin',
-      },
-    });
-
-    res.cookie('session', token, {
-      httpOnly: true,
-      sameSite: 'none',
-      secure: true,
-      maxAge: 1 * 60 * 60 * 1000,
-    });
-
-    delete currUser.password;
-
-    return { ...currUser, type: 'signin' };
-  }
-
-  async getUser(req: Request): Promise<DeveloperEntity & { type: string }> {
-    const token = req.cookies.session;
-    const decodedToken = decodeToken<TokenSession>(token);
-
+  async getUser(session: Session): Promise<DeveloperEntity & { type: string }> {
     const user = await this.developerRepository.findOne({
-      where: { id: decodedToken.payload.id, active: true },
+      where: { id: session.id, active: true },
       select: {
         id: true,
         username: true,
@@ -192,36 +68,23 @@ export class DeveloperService {
       },
     });
 
-    return { ...user, type: decodedToken.payload.type };
+    return { ...user, type: session.type };
   }
 
-  async createUser(user: UserDto): Promise<DeveloperEntity> {
-    const encryptedPassword = await encodePassword(user.password);
-
-    return this.developerRepository.save({
-      username: user.username,
-      password: encryptedPassword,
-      active: true,
-    });
-  }
-
-  async close(req: Request, res: Response): Promise<void> {
-    const token = req.cookies.session;
-    const decodedToken = decodeToken<TokenSession>(token);
-    res.clearCookie('session');
+  async close(session: Session): Promise<void> {
     await this.developerRepository.save({
-      id: decodedToken.payload.id,
+      id: session.id,
       active: false,
     });
   }
 
   async saveProfile(
-    req: Request,
+    session: Session,
     res: Response,
     developer: DeveloperDto,
   ): Promise<DeveloperEntity & { type: string }> {
     try {
-      const { type, ...user } = await this.getUser(req);
+      const { type, ...user } = await this.getUser(session);
 
       let savedEducations = user.educations;
       if (developer.educations?.length) {

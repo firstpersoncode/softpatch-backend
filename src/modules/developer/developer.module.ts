@@ -9,6 +9,7 @@ import { DeveloperCertificationEntity } from 'src/entities/developer_certificati
 import { DeveloperExperienceEntity } from 'src/entities/developer_experience.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer_project.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
+import { DeveloperAuthService } from './developer-auth.service';
 
 @Module({
   imports: [
@@ -23,6 +24,6 @@ import { FrameworkEntity } from 'src/entities/framework.entity';
     ]),
   ],
   controllers: [DeveloperController],
-  providers: [DeveloperService],
+  providers: [DeveloperService, DeveloperAuthService],
 })
 export class DeveloperModule {}
