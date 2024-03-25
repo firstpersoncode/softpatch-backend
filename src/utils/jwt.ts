@@ -1,8 +1,12 @@
 import * as jwt from 'jsonwebtoken';
 
-export function createToken(payload: any, secret?: string): string {
+export function createToken(
+  payload: any,
+  expiresIn: string | number = '1h',
+  secret?: string,
+): string {
   const token = jwt.sign(payload, secret || process.env.JWT_SECRET, {
-    expiresIn: '1h',
+    expiresIn,
   });
   return token;
 }

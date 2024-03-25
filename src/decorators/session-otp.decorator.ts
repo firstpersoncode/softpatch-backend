@@ -9,7 +9,7 @@ export const OTP = createParamDecorator(
 
     return (secret: string) => {
       const decodedOtp = decodeToken<TokenOTP>(otp, secret);
-      return decodedOtp.payload?.otp;
+      return decodedOtp?.payload?.otp;
     };
   },
 );

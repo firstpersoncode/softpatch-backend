@@ -11,15 +11,7 @@ async function bootstrap() {
   app.use(cookieParser());
   app.enableCors({
     origin: (origin, callback) => {
-      const allowedOrigins = [
-        'https://softpatch-frontend-developer.shadowghosts.xyz',
-        'https://d33469yz2otoij.cloudfront.net',
-        'http://softpatch-frontend-developer.shadowghosts.xyz.s3-website-ap-southeast-1.amazonaws.com',
-      ];
-
-      if (!['prod', 'production'].includes(process.env.NODE_ENV))
-        allowedOrigins.push('http://localhost:3000', 'http://localhost:3001');
-
+      const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || [];
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, origin);
       } else {

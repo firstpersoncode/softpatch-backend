@@ -8,8 +8,7 @@ export const Session = createParamDecorator(
     try {
       const session = request.cookies.session;
       const decodedSession = decodeToken<JWTSession>(session);
-      if (!decodedSession.payload) return null;
-      return decodedSession.payload;
+      return decodedSession?.payload;
     } catch (err) {
       console.error(err);
       return null;
