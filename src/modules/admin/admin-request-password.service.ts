@@ -78,6 +78,7 @@ export class AdminRequestPasswordService {
             otp: otp.join(''),
           },
         },
+        60,
         user.password,
       );
 
