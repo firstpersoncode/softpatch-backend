@@ -7,16 +7,17 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Response } from 'express';
-import { createToken } from 'src/utils/jwt';
 import { UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { AgencyEntity } from 'src/entities/agency.entity';
+import { JWTService } from 'src/services/jwt.service';
 
 @Injectable()
 export class AgencyAuthService {
   constructor(
     @InjectRepository(AgencyEntity)
     private readonly agencyRepository: Repository<AgencyEntity>,
+    private readonly jwtService: JWTService,
   ) {}
 
   async signUp(
@@ -37,7 +38,7 @@ export class AgencyAuthService {
         password: encryptedPassword,
       });
 
-      const token = createToken({
+      const token = this.jwtService.createToken({
         payload: {
           id: newUser.id,
           role: 'agency',
@@ -103,7 +104,7 @@ export class AgencyAuthService {
 
     if (!isValidPassword) throw new ForbiddenException('Invalid password.');
 
-    const token = createToken({
+    const token = this.jwtService.createToken({
       payload: {
         id: currUser.id,
         role: 'agency',

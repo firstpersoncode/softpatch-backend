@@ -1,24 +1,18 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { MessageDto } from './dtos/response.dtos';
-import { FrameworkEntity } from './entities/framework.entity';
 import { InjectRepository } from '@nestjs/typeorm';
+import { FrameworkEntity } from 'src/entities/framework.entity';
+import { ProtectedGuard } from 'src/guards/protected.guard';
 import { Repository } from 'typeorm';
-import { ProtectedGuard } from './guards/protected.guard';
 
-@Controller('api')
-export class AppController {
+@Controller('api/framework')
+export class FrameworkController {
   constructor(
     @InjectRepository(FrameworkEntity)
     private readonly frameworkRepository: Repository<FrameworkEntity>,
   ) {}
 
-  @Get()
-  async getAppName(): Promise<MessageDto> {
-    return { message: process.env.APP_NAME, statusCode: 200 };
-  }
-
   @UseGuards(ProtectedGuard)
-  @Get('frameworks')
+  @Get()
   async getFrameworks(): Promise<FrameworkEntity[]> {
     return this.frameworkRepository.find();
   }

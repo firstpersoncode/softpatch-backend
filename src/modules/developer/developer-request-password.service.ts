@@ -1,0 +1,188 @@
+import {
+  ForbiddenException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { DeveloperEntity } from 'src/entities/developer.entity';
+import { Response } from 'express';
+import {
+  OTPDto,
+  SessionDto,
+  UserEmailDto,
+  UserPasswordDto,
+} from 'src/dtos/auth.dtos';
+import { generateOTP } from 'src/utils/helper';
+import { comparePassword, encodePassword } from 'src/utils/bcrypt';
+import { SendgridService } from 'src/services/sendgrid.service';
+import { MailDataRequired } from '@sendgrid/mail';
+import { JWTService } from 'src/services/jwt.service';
+
+@Injectable()
+export class DeveloperRequestPasswordService {
+  constructor(
+    @InjectRepository(DeveloperEntity)
+    private readonly developerRepository: Repository<DeveloperEntity>,
+    private readonly sendgridService: SendgridService,
+    private readonly jwtService: JWTService,
+  ) {}
+
+  async requestPassword(
+    body: UserEmailDto,
+    res: Response,
+  ): Promise<DeveloperEntity & { type: string }> {
+    const user = await this.developerRepository.findOne({
+      where: { username: body.username, active: true },
+      select: {
+        id: true,
+        username: true,
+        password: true,
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    try {
+      const otp = generateOTP();
+      const emailTemplate = {
+        subject: 'Request new password',
+        to: user.username,
+        html: `
+          <p style="text-align:center;font-size:24px;font-weight:600;">Forgot your password?</p>
+          <p style="text-align:center;">Here’s your verification code to reset your password.</p>
+          <p style="text-align:center;font-size:32px;font-weight:600;">${otp.join(' ')}</p>
+          `,
+      };
+
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
+
+      console.log(
+        `Email successfully dispatched to ${emailTemplate.to as string}`,
+      );
+
+      const tokenSession = this.jwtService.createToken({
+        payload: {
+          id: user.id,
+          role: 'developer',
+          type: 'request-password',
+        },
+      });
+
+      res.cookie('session', tokenSession, {
+        httpOnly: true,
+        sameSite: 'none',
+        secure: true,
+        maxAge: 1 * 60 * 60 * 1000,
+      });
+
+      const tokenRequestPassword = this.jwtService.createToken(
+        {
+          payload: {
+            otp: otp.join(''),
+          },
+        },
+        60,
+        user.password,
+      );
+
+      res.cookie('otp', tokenRequestPassword, {
+        httpOnly: true,
+        sameSite: 'none',
+        secure: true,
+        maxAge: 1 * 60 * 1000,
+      });
+
+      delete user.password;
+      return { ...user, type: 'request-password' };
+    } catch (err) {
+      throw new InternalServerErrorException(err.message);
+    }
+  }
+
+  async requestPasswordVerification(
+    session: SessionDto,
+    getOtp: (secret: string) => string,
+    res: Response,
+    body: OTPDto,
+  ): Promise<DeveloperEntity & { type: string }> {
+    if (!body.otp) throw new ForbiddenException('OTP required');
+
+    if (session.type !== 'request-password')
+      throw new ForbiddenException('Request new password required');
+
+    const user = await this.developerRepository.findOne({
+      where: { id: session.id },
+      select: {
+        id: true,
+        username: true,
+        password: true,
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    const otp = getOtp(user.password);
+
+    if (!otp) throw new NotFoundException('Token OTP not found');
+
+    if (body.otp !== otp) throw new ForbiddenException('Invalid OTP');
+
+    const tokenSessionNewPassword = this.jwtService.createToken({
+      payload: {
+        id: user.id,
+        role: 'developer',
+        type: 'new-password',
+      },
+    });
+
+    res.cookie('session', tokenSessionNewPassword, {
+      httpOnly: true,
+      sameSite: 'none',
+      secure: true,
+      maxAge: 1 * 60 * 60 * 1000,
+    });
+
+    delete user.password;
+    return { ...user, type: 'new-password' };
+  }
+
+  async updatePassword(
+    session: SessionDto,
+    res: Response,
+    body: UserPasswordDto,
+  ): Promise<void> {
+    const user = await this.developerRepository.findOne({
+      where: { id: session.id },
+      select: {
+        id: true,
+        username: true,
+        password: true,
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    const newPasswordIsSame = await comparePassword(
+      body.password,
+      user.password,
+    );
+
+    if (newPasswordIsSame)
+      throw new ForbiddenException(
+        'Unable to create new password using old password',
+      );
+
+    try {
+      const encryptedPassword = await encodePassword(body.password);
+      await this.developerRepository.save({
+        id: user.id,
+        password: encryptedPassword,
+      });
+      res.clearCookie('session');
+    } catch (err) {
+      throw new InternalServerErrorException(err.message);
+    }
+  }
+}

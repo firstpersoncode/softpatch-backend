@@ -14,3 +14,9 @@ export class UserPasswordDto {
 export class OTPDto {
   otp: string;
 }
+
+export class SessionDto {
+  id: number;
+  role: string;
+  type: string;
+}

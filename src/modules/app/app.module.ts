@@ -1,21 +1,20 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ORMConfig } from '../orm.config';
+import { ORMConfig } from '../../../orm.config';
 import { AppController } from './app.controller';
 import { AppMiddleware } from './app.middleware';
-
-import { AgencyModule } from './modules/agency/agency.module';
-import { DeveloperModule } from './modules/developer/developer.module';
-import { FrameworkEntity } from './entities/framework.entity';
-import { AdminModule } from './modules/admin/admin.module';
+import { AdminModule } from '../admin/admin.module';
+import { AgencyModule } from '../agency/agency.module';
+import { DeveloperModule } from '../developer/developer.module';
+import { FrameworkModule } from '../framework/framework.module';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot(ORMConfig),
-    TypeOrmModule.forFeature([FrameworkEntity]),
     AdminModule,
     AgencyModule,
     DeveloperModule,
+    FrameworkModule,
   ],
   controllers: [AppController],
 })
