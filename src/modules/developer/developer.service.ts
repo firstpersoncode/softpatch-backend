@@ -10,13 +10,15 @@ import {
 } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer.entity';
 import { Response } from 'express';
-import { Session, createToken } from 'src/utils/jwt';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer_project.entity';
 import { DeveloperProfileEntity } from 'src/entities/developer_profile.entity';
 import { DeveloperEducationEntity } from 'src/entities/developer_education.entity';
 import { DeveloperCertificationEntity } from 'src/entities/developer_certification.entity';
 import { DeveloperExperienceEntity } from 'src/entities/developer_experience.entity';
+import { SessionDto } from 'src/dtos/auth.dtos';
+import { JWTService } from 'src/services/jwt.service';
+
 @Injectable()
 export class DeveloperService {
   constructor(
@@ -34,9 +36,12 @@ export class DeveloperService {
     private readonly developerProjectRepository: Repository<DeveloperProjectEntity>,
     @InjectRepository(FrameworkEntity)
     private readonly frameworkRepository: Repository<FrameworkEntity>,
+    private readonly jwtService: JWTService,
   ) {}
 
-  async getUser(session: Session): Promise<DeveloperEntity & { type: string }> {
+  async getUser(
+    session: SessionDto,
+  ): Promise<DeveloperEntity & { type: string }> {
     const user = await this.developerRepository.findOne({
       where: { id: session.id, active: true },
       select: {
@@ -71,7 +76,7 @@ export class DeveloperService {
     return { ...user, type: session.type };
   }
 
-  async close(session: Session): Promise<void> {
+  async close(session: SessionDto): Promise<void> {
     await this.developerRepository.save({
       id: session.id,
       active: false,
@@ -79,7 +84,7 @@ export class DeveloperService {
   }
 
   async saveProfile(
-    session: Session,
+    session: SessionDto,
     res: Response,
     developer: DeveloperDto,
   ): Promise<DeveloperEntity & { type: string }> {
@@ -117,7 +122,7 @@ export class DeveloperService {
         developer: user,
       });
 
-      const token = createToken({
+      const token = this.jwtService.createToken({
         payload: {
           id: user.id,
           role: 'developer',

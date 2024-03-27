@@ -1,17 +1,11 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { decodeToken, Session as JWTSession } from 'src/utils/jwt';
+import { ParseSessionPipe } from 'src/pipes/parse-session.pipe';
 
-export const Session = createParamDecorator(
+const GetSessionToken = createParamDecorator(
   (data: unknown, ctx: ExecutionContext) => {
     const request = ctx.switchToHttp().getRequest();
-
-    try {
-      const session = request.cookies.session;
-      const decodedSession = decodeToken<JWTSession>(session);
-      return decodedSession?.payload;
-    } catch (err) {
-      console.error(err);
-      return null;
-    }
+    return request.cookies.session;
   },
 );
+
+export const Session = () => GetSessionToken(null, ParseSessionPipe);

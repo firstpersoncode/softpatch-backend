@@ -8,12 +8,17 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AdminEntity } from 'src/entities/admin.entity';
 import { Response } from 'express';
-import { Session, createToken } from 'src/utils/jwt';
-import { OTPDto, UserEmailDto, UserPasswordDto } from 'src/dtos/auth.dtos';
+import {
+  OTPDto,
+  SessionDto,
+  UserEmailDto,
+  UserPasswordDto,
+} from 'src/dtos/auth.dtos';
 import { generateOTP } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
+import { JWTService } from 'src/services/jwt.service';
 
 @Injectable()
 export class AdminRequestPasswordService {
@@ -21,6 +26,7 @@ export class AdminRequestPasswordService {
     @InjectRepository(AdminEntity)
     private readonly adminRepository: Repository<AdminEntity>,
     private readonly sendgridService: SendgridService,
+    private readonly jwtService: JWTService,
   ) {}
 
   async requestPassword(
@@ -40,8 +46,7 @@ export class AdminRequestPasswordService {
 
     try {
       const otp = generateOTP();
-      const emailTemplate: MailDataRequired = {
-        from: 'nasser.maronie@ut.services',
+      const emailTemplate = {
         subject: 'Request new password',
         to: user.username,
         html: `
@@ -51,13 +56,13 @@ export class AdminRequestPasswordService {
           `,
       };
 
-      await this.sendgridService.send(emailTemplate);
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
 
       console.log(
         `Email successfully dispatched to ${emailTemplate.to as string}`,
       );
 
-      const tokenSession = createToken({
+      const tokenSession = this.jwtService.createToken({
         payload: {
           id: user.id,
           role: 'admin',
@@ -72,7 +77,7 @@ export class AdminRequestPasswordService {
         maxAge: 1 * 60 * 60 * 1000,
       });
 
-      const tokenRequestPassword = createToken(
+      const tokenRequestPassword = this.jwtService.createToken(
         {
           payload: {
             otp: otp.join(''),
@@ -97,7 +102,7 @@ export class AdminRequestPasswordService {
   }
 
   async requestPasswordVerification(
-    session: Session,
+    session: SessionDto,
     getOtp: (secret: string) => string,
     res: Response,
     body: OTPDto,
@@ -124,7 +129,7 @@ export class AdminRequestPasswordService {
 
     if (body.otp !== otp) throw new ForbiddenException('Invalid OTP');
 
-    const tokenSessionNewPassword = createToken({
+    const tokenSessionNewPassword = this.jwtService.createToken({
       payload: {
         id: user.id,
         role: 'admin',
@@ -144,7 +149,7 @@ export class AdminRequestPasswordService {
   }
 
   async updatePassword(
-    session: Session,
+    session: SessionDto,
     res: Response,
     body: UserPasswordDto,
   ): Promise<void> {

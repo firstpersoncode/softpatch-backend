@@ -3,9 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgencyDto } from './agency.dtos';
 import { Response } from 'express';
-import { Session, createToken } from 'src/utils/jwt';
 import { AgencyEntity } from 'src/entities/agency.entity';
 import { AgencyProfileEntity } from 'src/entities/agency_profile.entity';
+import { JWTService } from 'src/services/jwt.service';
+import { SessionDto } from 'src/dtos/auth.dtos';
 
 @Injectable()
 export class AgencyService {
@@ -14,9 +15,10 @@ export class AgencyService {
     private readonly agencyRepository: Repository<AgencyEntity>,
     @InjectRepository(AgencyProfileEntity)
     private readonly agencyProfileRepository: Repository<AgencyProfileEntity>,
+    private readonly jwtService: JWTService,
   ) {}
 
-  async getUser(session: Session): Promise<AgencyEntity & { type: string }> {
+  async getUser(session: SessionDto): Promise<AgencyEntity & { type: string }> {
     const user = await this.agencyRepository.findOne({
       where: { id: session.id },
       select: {
@@ -52,7 +54,7 @@ export class AgencyService {
   }
 
   async saveProfile(
-    session: Session,
+    session: SessionDto,
     res: Response,
     agency: AgencyDto,
   ): Promise<AgencyEntity & { type: string }> {
@@ -64,7 +66,7 @@ export class AgencyService {
         agency: user,
       });
 
-      const token = createToken({
+      const token = this.jwtService.createToken({
         payload: {
           id: user.id,
           role: 'agency',

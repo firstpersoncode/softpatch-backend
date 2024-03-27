@@ -2,13 +2,13 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DeveloperDto, JobDto, TestDto, TrainingDto } from './agency.dtos';
-import { Session } from 'src/utils/jwt';
 import { AgencyEntity } from 'src/entities/agency.entity';
 import { AgencyDeveloperEntity } from 'src/entities/agency_developer.entity';
 import { AgencyJobEntity } from 'src/entities/agency_job.entity';
 import { AgencyTestEntity } from 'src/entities/agency_test.entity';
 import { AgencyTrainingEntity } from 'src/entities/agency_training.entity';
 import { AgencyService } from './agency.service';
+import { SessionDto } from 'src/dtos/auth.dtos';
 
 @Injectable()
 export class AgencyDetailsService {
@@ -25,7 +25,7 @@ export class AgencyDetailsService {
   ) {}
 
   async saveDeveloper(
-    session: Session,
+    session: SessionDto,
     developer: DeveloperDto,
   ): Promise<AgencyEntity & { type: string }> {
     try {
@@ -52,7 +52,7 @@ export class AgencyDetailsService {
   }
 
   async saveJob(
-    session: Session,
+    session: SessionDto,
     job: JobDto,
   ): Promise<AgencyEntity & { type: string }> {
     try {
@@ -79,7 +79,7 @@ export class AgencyDetailsService {
   }
 
   async saveTest(
-    session: Session,
+    session: SessionDto,
     test: TestDto,
   ): Promise<AgencyEntity & { type: string }> {
     try {
@@ -106,7 +106,7 @@ export class AgencyDetailsService {
   }
 
   async saveTraining(
-    session: Session,
+    session: SessionDto,
     training: TrainingDto,
   ): Promise<AgencyEntity & { type: string }> {
     try {

@@ -7,11 +7,15 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { Roles } from 'src/decorators/roles.decorator';
-import { Session, decodeToken } from 'src/utils/jwt';
+import { SessionDto } from 'src/dtos/auth.dtos';
+import { JWTService } from 'src/services/jwt.service';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
-  constructor(private reflector: Reflector) {}
+  constructor(
+    private reflector: Reflector,
+    private readonly jwtService: JWTService,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
     const request: Request = context.switchToHttp().getRequest();
@@ -21,11 +25,12 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const session = request.cookies.session;
-    const decodedSession = decodeToken<Session>(session);
-    const user = decodedSession.payload;
+    const decodedSession = this.jwtService.decodeToken<SessionDto>(
+      request.cookies.session,
+    );
 
-    if (!roles.includes(user.role))
+    const session = decodedSession.payload;
+    if (!roles.includes(session.role))
       throw new ForbiddenException('Unallowed role.');
 
     return true;

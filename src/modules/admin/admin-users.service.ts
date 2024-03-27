@@ -6,7 +6,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
 import { AdminEntity } from 'src/entities/admin.entity';
-import { Session, createToken } from 'src/utils/jwt';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
@@ -15,6 +14,8 @@ import { AgencyEntity } from 'src/entities/agency.entity';
 import { DeveloperEntity } from 'src/entities/developer.entity';
 import { InvitedUserDto } from './admin.dtos';
 import { AVAILABLE_ROLES } from 'src/utils/const';
+import { SessionDto } from 'src/dtos/auth.dtos';
+import { JWTService } from 'src/services/jwt.service';
 
 @Injectable()
 export class AdminUsersService {
@@ -26,10 +27,11 @@ export class AdminUsersService {
     @InjectRepository(DeveloperEntity)
     private readonly developerRepository: Repository<DeveloperEntity>,
     private readonly sendgridService: SendgridService,
+    private readonly jwtService: JWTService,
   ) {}
 
   async getUsers(
-    session: Session,
+    session: SessionDto,
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     const admins = await this.adminRepository.find({
       where: { id: Not(session.id) },
@@ -65,7 +67,7 @@ export class AdminUsersService {
   }
 
   async inviteUser(
-    session: Session,
+    session: SessionDto,
     body: InvitedUserDto,
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     if (!body.role || !AVAILABLE_ROLES.includes(body.role))
@@ -108,7 +110,7 @@ export class AdminUsersService {
         registered: false,
       });
 
-      const tokenSession = createToken({
+      const tokenSession = this.jwtService.createToken({
         payload: {
           id: user.id,
           role: 'admin',
@@ -156,7 +158,7 @@ export class AdminUsersService {
         registered: false,
       });
 
-      const tokenSession = createToken({
+      const tokenSession = this.jwtService.createToken({
         payload: {
           id: user.id,
           role: 'agency',
@@ -204,7 +206,7 @@ export class AdminUsersService {
         registered: false,
       });
 
-      const tokenSession = createToken({
+      const tokenSession = this.jwtService.createToken({
         payload: {
           id: user.id,
           role: 'developer',
@@ -212,8 +214,7 @@ export class AdminUsersService {
         },
       });
 
-      const emailTemplate: MailDataRequired = {
-        from: 'nasser.maronie@ut.services',
+      const emailTemplate = {
         subject: 'You are invited as a Developer of Softpatch',
         to: body.username,
         html: `
@@ -223,7 +224,7 @@ export class AdminUsersService {
           `,
       };
 
-      await this.sendgridService.send(emailTemplate);
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
 
       console.log(
         `Email successfully dispatched to ${emailTemplate.to as string}`,

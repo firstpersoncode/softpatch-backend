@@ -1,15 +1,11 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { decodeToken, TokenOTP } from 'src/utils/jwt';
+import { ParseOTPPipe } from 'src/pipes/parse-otp.pipe';
 
-export const OTP = createParamDecorator(
+const GetOTPToken = createParamDecorator(
   (data: unknown, ctx: ExecutionContext) => {
     const request = ctx.switchToHttp().getRequest();
-
-    const otp = request.cookies.otp;
-
-    return (secret: string) => {
-      const decodedOtp = decodeToken<TokenOTP>(otp, secret);
-      return decodedOtp?.payload?.otp;
-    };
+    return request.cookies.otp;
   },
 );
+
+export const OTP = () => GetOTPToken(null, ParseOTPPipe);

@@ -5,9 +5,8 @@ import { AgencyService } from './agency.service';
 import { AgencyEntity } from 'src/entities/agency.entity';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { ProtectedGuard } from 'src/guards/protected.guard';
-import { UserDto } from 'src/dtos/auth.dtos';
+import { SessionDto, UserDto } from 'src/dtos/auth.dtos';
 import { MessageDto } from 'src/dtos/response.dtos';
-import { Session as JWTSession } from 'src/utils/jwt';
 import {
   AgencyDto,
   DeveloperDto,
@@ -33,7 +32,7 @@ export class AgencyController {
   @UseGuards(ProtectedGuard, RolesGuard)
   @Get('profile')
   async getProfile(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
   ): Promise<AgencyEntity & { type: string }> {
     return this.agencyService.getUser(session);
   }
@@ -42,7 +41,7 @@ export class AgencyController {
   @UseGuards(ProtectedGuard, RolesGuard)
   @Post('profile')
   async saveProfile(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
     @Res({ passthrough: true }) res: Response,
     @Body() body: AgencyDto,
   ): Promise<AgencyEntity & { type: string }> {
@@ -81,7 +80,7 @@ export class AgencyController {
   @UseGuards(ProtectedGuard, RolesGuard)
   @Post('developer')
   async saveDeveloper(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
     @Body() body: DeveloperDto,
   ): Promise<AgencyEntity & { type: string }> {
     return this.agencyDetailsService.saveDeveloper(session, body);
@@ -91,7 +90,7 @@ export class AgencyController {
   @UseGuards(ProtectedGuard, RolesGuard)
   @Post('job')
   async saveJob(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
     @Body() body: JobDto,
   ): Promise<AgencyEntity & { type: string }> {
     return this.agencyDetailsService.saveJob(session, body);
@@ -101,7 +100,7 @@ export class AgencyController {
   @UseGuards(ProtectedGuard, RolesGuard)
   @Post('test')
   async saveTest(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
     @Body() body: TestDto,
   ): Promise<AgencyEntity & { type: string }> {
     return this.agencyDetailsService.saveTest(session, body);
@@ -111,7 +110,7 @@ export class AgencyController {
   @UseGuards(ProtectedGuard, RolesGuard)
   @Post('training')
   async saveTraining(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
     @Body() body: TrainingDto,
   ): Promise<AgencyEntity & { type: string }> {
     return this.agencyDetailsService.saveTraining(session, body);

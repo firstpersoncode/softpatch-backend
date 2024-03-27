@@ -3,12 +3,21 @@ import * as SendGrid from '@sendgrid/mail';
 
 @Injectable()
 export class SendgridService {
+  private readonly sdk: SendGrid.MailService = SendGrid;
+
   constructor() {
-    SendGrid.setApiKey(process.env.SENDGRID_API_KEY);
+    this.sdk.setApiKey(process.env.SENDGRID_API_KEY);
   }
 
   async send(mail: SendGrid.MailDataRequired): Promise<any> {
-    const transport = await SendGrid.send(mail);
+    if (!process.env.SENDGRID_VALID_SENDER)
+      throw new Error('Valid sender not found');
+
+    const transport = await this.sdk.send({
+      ...mail,
+      from: process.env.SENDGRID_VALID_SENDER,
+    });
+
     return transport;
   }
 }

@@ -3,6 +3,7 @@ import { Response } from 'express';
 import { AdminEntity } from 'src/entities/admin.entity';
 import {
   OTPDto,
+  SessionDto,
   UserDto,
   UserEmailDto,
   UserPasswordDto,
@@ -15,7 +16,6 @@ import { AgencyEntity } from 'src/entities/agency.entity';
 import { DeveloperEntity } from 'src/entities/developer.entity';
 import { InvitedUserDto } from './admin.dtos';
 import { Session } from 'src/decorators/session.decorator';
-import { Session as JWTSession } from 'src/utils/jwt';
 import { OTP } from 'src/decorators/session-otp.decorator';
 import { ValidatorUsernameGuard } from 'src/guards/validator-username.guard';
 import { ValidatorPasswordGuard } from 'src/guards/validator-password.guard';
@@ -37,7 +37,7 @@ export class AdminController {
   @UseGuards(ProtectedGuard, RolesGuard)
   @Get('profile')
   async getProfile(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
   ): Promise<AdminEntity & { type: string }> {
     return this.adminService.getUser(session);
   }
@@ -85,7 +85,7 @@ export class AdminController {
   async requestPasswordVerification(
     @Body() body: OTPDto,
     @Res({ passthrough: true }) res: Response,
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
     @OTP() getOtp: (secret: string) => string,
   ): Promise<AdminEntity & { type: string }> {
     return this.adminRequestPasswordService.requestPasswordVerification(
@@ -102,7 +102,7 @@ export class AdminController {
   async updatePassword(
     @Body() body: UserPasswordDto,
     @Res({ passthrough: true }) res: Response,
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
   ): Promise<MessageDto> {
     await this.adminRequestPasswordService.updatePassword(session, res, body);
     return { message: 'Password updated successfully' };
@@ -112,7 +112,7 @@ export class AdminController {
   @UseGuards(ProtectedGuard, RolesGuard)
   @Get('users')
   async getUsers(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     return this.adminUsersService.getUsers(session);
   }
@@ -121,7 +121,7 @@ export class AdminController {
   @UseGuards(ProtectedGuard, RolesGuard, ValidatorUsernameGuard)
   @Post('users')
   async inviteUser(
-    @Session() session: JWTSession,
+    @Session() session: SessionDto,
     @Body() body: InvitedUserDto,
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     return this.adminUsersService.inviteUser(session, body);

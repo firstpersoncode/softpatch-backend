@@ -8,15 +8,16 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DeveloperEntity } from 'src/entities/developer.entity';
 import { Response } from 'express';
-import { createToken } from 'src/utils/jwt';
 import { UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
+import { JWTService } from 'src/services/jwt.service';
 
 @Injectable()
 export class DeveloperAuthService {
   constructor(
     @InjectRepository(DeveloperEntity)
     private readonly developerRepository: Repository<DeveloperEntity>,
+    private readonly jwtService: JWTService,
   ) {}
 
   async signUp(
@@ -38,7 +39,7 @@ export class DeveloperAuthService {
         active: true,
       });
 
-      const token = createToken({
+      const token = this.jwtService.createToken({
         payload: {
           id: newUser.id,
           role: 'developer',
@@ -104,7 +105,7 @@ export class DeveloperAuthService {
 
     if (!isValidPassword) throw new ForbiddenException('Invalid password.');
 
-    const token = createToken({
+    const token = this.jwtService.createToken({
       payload: {
         id: currUser.id,
         role: 'developer',

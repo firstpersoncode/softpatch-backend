@@ -8,15 +8,16 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AdminEntity } from 'src/entities/admin.entity';
 import { Response } from 'express';
-import { createToken } from 'src/utils/jwt';
 import { UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
+import { JWTService } from 'src/services/jwt.service';
 
 @Injectable()
 export class AdminAuthService {
   constructor(
     @InjectRepository(AdminEntity)
     private readonly adminRepository: Repository<AdminEntity>,
+    private readonly jwtService: JWTService,
   ) {}
 
   async signUp(
@@ -37,7 +38,7 @@ export class AdminAuthService {
         password: encryptedPassword,
       });
 
-      const token = createToken({
+      const token = this.jwtService.createToken({
         payload: {
           id: newUser.id,
           role: 'admin',
@@ -80,7 +81,7 @@ export class AdminAuthService {
 
     if (!isValidPassword) throw new ForbiddenException('Invalid password.');
 
-    const token = createToken({
+    const token = this.jwtService.createToken({
       payload: {
         id: currUser.id,
         role: 'admin',

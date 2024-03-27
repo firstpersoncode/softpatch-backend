@@ -9,6 +9,7 @@ import { AdminAuthService } from './admin-auth.service';
 import { AdminRequestPasswordService } from './admin-request-password.service';
 import { AdminUsersService } from './admin-users.service';
 import { AdminService } from './admin.service';
+import { JWTService } from 'src/services/jwt.service';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { AdminService } from './admin.service';
     AdminRequestPasswordService,
     AdminUsersService,
     SendgridService,
+    JWTService,
   ],
 })
 export class AdminModule {}
