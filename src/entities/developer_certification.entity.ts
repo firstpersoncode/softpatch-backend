@@ -15,7 +15,7 @@ export class DeveloperCertificationEntity {
   @Column()
   name: string;
 
-  @Column()
+  @Column({ nullable: true })
   company: string;
 
   @Column()

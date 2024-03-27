@@ -13,6 +13,9 @@ export class DeveloperEducationEntity {
   id: number;
 
   @Column()
+  degree: string;
+
+  @Column()
   name: string;
 
   @Column()

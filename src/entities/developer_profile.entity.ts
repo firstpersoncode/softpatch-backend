@@ -22,10 +22,13 @@ export class DeveloperProfileEntity {
   country: string;
 
   @Column()
+  job_title: string;
+
+  @Column()
   years_of_experience: number;
 
   @Column()
-  location: string;
+  nationality: string;
 
   @Column({ nullable: true })
   visibility: string;

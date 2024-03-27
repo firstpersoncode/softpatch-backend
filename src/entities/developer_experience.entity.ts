@@ -19,7 +19,13 @@ export class DeveloperExperienceEntity {
   company: string;
 
   @Column()
-  year: string;
+  start_year: string;
+
+  @Column()
+  end_year: string;
+
+  @Column({ nullable: true })
+  achievement: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
