@@ -25,6 +25,14 @@ export class DeveloperProjectEntity {
   @JoinTable()
   frameworks: FrameworkEntity[];
 
+  @Column({
+    type: 'jsonb',
+    array: false,
+    default: () => "'[]'",
+    nullable: false,
+  })
+  custom_frameworks: { name: string }[];
+
   @ManyToOne(() => DeveloperEntity, (developer) => developer.projects, {
     onDelete: 'CASCADE',
   })
