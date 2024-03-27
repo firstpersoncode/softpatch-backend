@@ -10,7 +10,6 @@ import {
 } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer.entity';
 import { Response } from 'express';
-import { FrameworkEntity } from 'src/entities/framework.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer_project.entity';
 import { DeveloperProfileEntity } from 'src/entities/developer_profile.entity';
 import { DeveloperEducationEntity } from 'src/entities/developer_education.entity';
@@ -34,8 +33,6 @@ export class DeveloperService {
     private readonly developerExperienceRepository: Repository<DeveloperExperienceEntity>,
     @InjectRepository(DeveloperProjectEntity)
     private readonly developerProjectRepository: Repository<DeveloperProjectEntity>,
-    @InjectRepository(FrameworkEntity)
-    private readonly frameworkRepository: Repository<FrameworkEntity>,
     private readonly jwtService: JWTService,
   ) {}
 
@@ -211,35 +208,16 @@ export class DeveloperService {
     projects: ProjectDto[],
   ): Promise<DeveloperProjectEntity[]> {
     const savedProjects: DeveloperProjectEntity[] = [];
-    let newlySavedFrameworks: FrameworkEntity[] = [];
 
     for (const project of projects) {
-      project.frameworks = project.frameworks.map((f) => {
-        const newlySavedFramework = newlySavedFrameworks.find(
-          (obj) => obj.name === f.name,
-        );
-        if (newlySavedFramework) return { ...f, ...newlySavedFramework };
-        return f;
-      });
-
-      const newFrameworks = project.frameworks.filter((f) => !f.id);
-
-      if (newFrameworks.length) {
-        const savedFramewoks =
-          await this.frameworkRepository.save(newFrameworks);
-
-        project.frameworks = project.frameworks.map((f) => {
-          const newlySavedFramework = savedFramewoks.find(
-            (obj) => obj.name === f.name,
-          );
-          if (newlySavedFramework) return { ...f, ...newlySavedFramework };
-          return f;
-        });
-        newlySavedFrameworks = [...newlySavedFrameworks, ...savedFramewoks];
-      }
+      const frameworks = project.frameworks.filter((f) => f.id);
+      const customFrameworks = project.frameworks.filter((f) => !f.id);
+      // .map((f) => JSON.stringify(f));
 
       const savedProject = await this.developerProjectRepository.save({
         ...project,
+        frameworks,
+        custom_frameworks: customFrameworks,
         developer: user,
       });
 

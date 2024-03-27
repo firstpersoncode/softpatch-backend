@@ -1,4 +1,4 @@
-import { FrameworkDto } from 'src/dtos/framework.dtos';
+import { FrameworkDto } from 'src/modules/framework/framework.dtos';
 
 export class EducationDto {
   id?: number;
