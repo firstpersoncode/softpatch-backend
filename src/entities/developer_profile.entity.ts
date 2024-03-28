@@ -45,6 +45,9 @@ export class DeveloperProfileEntity {
   @Column({ nullable: true })
   about: string;
 
+  @Column({ default: true })
+  draft: boolean;
+
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
