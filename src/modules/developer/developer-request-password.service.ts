@@ -50,9 +50,13 @@ export class DeveloperRequestPasswordService {
         subject: 'Request new password',
         to: user.username,
         html: `
-          <p style="text-align:center;font-size:24px;font-weight:600;">Forgot your password?</p>
-          <p style="text-align:center;">Here’s your verification code to reset your password.</p>
-          <p style="text-align:center;font-size:32px;font-weight:600;">${otp.join(' ')}</p>
+        <div style="display: flex; align-items: center; justify-content: center;">
+        <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: block; width:34px;">
+        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600;">softpatch</h1>
+        </div>
+        <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/request-password.png" alt="Request Password" style="display: block; margin: 0 auto;">
+        <p style="text-align: center;">Here’s your verification code to reset your password.</p>
+        <p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join(' ')}</p>
           `,
       };
 
