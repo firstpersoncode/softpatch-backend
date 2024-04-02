@@ -109,7 +109,7 @@ export class DeveloperAuthService {
       payload: {
         id: currUser.id,
         role: 'developer',
-        type: 'signin',
+        type: currUser.profile && !currUser.profile.draft ? 'signin' : 'signup',
       },
     });
 
@@ -122,6 +122,9 @@ export class DeveloperAuthService {
 
     delete currUser.password;
 
-    return { ...currUser, type: 'signin' };
+    return {
+      ...currUser,
+      type: currUser.profile && !currUser.profile.draft ? 'signin' : 'signup',
+    };
   }
 }

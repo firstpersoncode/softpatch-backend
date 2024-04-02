@@ -12,22 +12,22 @@ export class DeveloperProfileEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column()
+  @Column({ nullable: true })
   name: string;
 
-  @Column()
+  @Column({ nullable: true })
   age: number;
 
-  @Column()
+  @Column({ nullable: true })
   country: string;
 
-  @Column()
+  @Column({ nullable: true })
   job_title: string;
 
-  @Column()
+  @Column({ nullable: true })
   years_of_experience: number;
 
-  @Column()
+  @Column({ nullable: true })
   nationality: string;
 
   @Column({ nullable: true })

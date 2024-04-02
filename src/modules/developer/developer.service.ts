@@ -123,7 +123,7 @@ export class DeveloperService {
         payload: {
           id: user.id,
           role: 'developer',
-          type: type !== 'signin' ? 'signin' : type,
+          type: !developer.profile.draft ? 'signin' : 'signup',
         },
       });
 
@@ -141,7 +141,7 @@ export class DeveloperService {
         certifications: savedCertifications,
         experiences: savedExperiences,
         projects: savedProjects,
-        type: type !== 'signin' ? 'signin' : type,
+        type: !developer.profile.draft ? 'signin' : 'signup',
       };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
