@@ -9,6 +9,10 @@ import { DeveloperCertificationEntity } from 'src/entities/developer_certificati
 import { DeveloperExperienceEntity } from 'src/entities/developer_experience.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer_project.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
+import { DeveloperAuthService } from './developer-auth.service';
+import { DeveloperRequestPasswordService } from './developer-request-password.service';
+import { JWTService } from 'src/services/jwt.service';
+import { SendgridService } from 'src/services/sendgrid.service';
 
 @Module({
   imports: [
@@ -23,6 +27,12 @@ import { FrameworkEntity } from 'src/entities/framework.entity';
     ]),
   ],
   controllers: [DeveloperController],
-  providers: [DeveloperService],
+  providers: [
+    DeveloperService,
+    DeveloperAuthService,
+    DeveloperRequestPasswordService,
+    SendgridService,
+    JWTService,
+  ],
 })
 export class DeveloperModule {}

@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  CreateDateColumn,
+} from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
 
 @Entity({ name: 'developer_experiences' })
@@ -13,7 +19,16 @@ export class DeveloperExperienceEntity {
   company: string;
 
   @Column()
-  year: string;
+  start_year: string;
+
+  @Column()
+  end_year: string;
+
+  @Column({ nullable: true })
+  achievement: string;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @ManyToOne(() => DeveloperEntity, (developer) => developer.experiences, {
     onDelete: 'CASCADE',

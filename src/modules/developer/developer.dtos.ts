@@ -1,4 +1,4 @@
-import { FrameworkDto } from 'src/dtos/framework.dtos';
+import { FrameworkDto } from 'src/modules/framework/framework.dtos';
 
 export class EducationDto {
   id?: number;
@@ -29,16 +29,17 @@ export class ProjectDto {
 
 export class ProfileDto {
   id?: number;
-  name: string;
-  age: number;
-  country: string;
-  years_of_experience: number;
-  location: string;
+  name?: string;
+  age?: number;
+  country?: string;
+  years_of_experience?: number;
+  location?: string;
   visibility?: string;
   preferences?: string;
   phonenumbers?: string;
   linkedin?: string;
   about?: string;
+  draft?: boolean;
 }
 
 export class DeveloperDto {

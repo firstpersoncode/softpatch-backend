@@ -5,23 +5,26 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { decodeToken } from 'src/utils/jwt';
+import { SessionDto } from 'src/dtos/auth.dtos';
+import { JWTService } from 'src/services/jwt.service';
 
 @Injectable()
 export class ProtectedGuard implements CanActivate {
+  constructor(private readonly jwtService: JWTService) {}
+
   canActivate(context: ExecutionContext): boolean {
     const request: Request = context.switchToHttp().getRequest();
 
     if (!request.cookies?.session)
       throw new ForbiddenException('Session not found');
 
-    const session = request.cookies.session;
+    const decodedSession = this.jwtService.decodeToken<SessionDto>(
+      request.cookies.session,
+    );
 
-    const decodedSession = decodeToken(session);
+    const session = decodedSession.payload;
 
-    const user = decodedSession.payload;
-
-    if (!user) throw new ForbiddenException('Session not found');
+    if (!session) throw new ForbiddenException('Session not found');
 
     return true;
   }

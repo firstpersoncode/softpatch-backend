@@ -26,7 +26,7 @@ RUN adduser --system --uid 1001 nestjs
 
 COPY --chown=nestjs:nodejs --from=builder /builder/node_modules ./node_modules
 COPY --chown=nestjs:nodejs --from=builder /builder/dist ./dist
-COPY --chown=nestjs:nodejs --from=builder /builder/.env ./
+# COPY --chown=nestjs:nodejs --from=builder /builder/.env ./
 
 ENV NODE_ENV production
 

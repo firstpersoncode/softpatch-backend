@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToOne,
+  CreateDateColumn,
+} from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
 
 @Entity({ name: 'developer_profiles' })
@@ -6,35 +12,44 @@ export class DeveloperProfileEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column()
+  @Column({ nullable: true })
   name: string;
 
-  @Column()
+  @Column({ nullable: true })
   age: number;
 
-  @Column()
+  @Column({ nullable: true })
   country: string;
 
-  @Column()
+  @Column({ nullable: true })
+  job_title: string;
+
+  @Column({ nullable: true })
   years_of_experience: number;
 
-  @Column()
-  location: string;
+  @Column({ nullable: true })
+  nationality: string;
 
   @Column({ nullable: true })
-  visibility?: string;
+  visibility: string;
 
   @Column({ nullable: true })
-  preferences?: string;
+  preferences: string;
 
   @Column({ nullable: true })
-  phonenumber?: string;
+  phonenumber: string;
 
   @Column({ nullable: true })
-  linkedin?: string;
+  linkedin: string;
 
   @Column({ nullable: true })
-  about?: string;
+  about: string;
+
+  @Column({ default: true })
+  draft: boolean;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @OneToOne(() => DeveloperEntity, (developer) => developer.profile, {
     onDelete: 'CASCADE',

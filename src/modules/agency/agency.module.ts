@@ -11,6 +11,10 @@ import { FrameworkEntity } from 'src/entities/framework.entity';
 import { AgencyProfileEntity } from 'src/entities/agency_profile.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
 import { FileEntity } from 'src/entities/file.entity';
+import { AgencyAuthService } from './agency-auth.service';
+import { AgencyDetailsService } from './agency-details.service';
+import { JWTService } from 'src/services/jwt.service';
+import { SendgridService } from 'src/services/sendgrid.service';
 
 @Module({
   imports: [
@@ -27,6 +31,12 @@ import { FileEntity } from 'src/entities/file.entity';
     ]),
   ],
   controllers: [AgencyController],
-  providers: [AgencyService],
+  providers: [
+    AgencyService,
+    AgencyAuthService,
+    AgencyDetailsService,
+    SendgridService,
+    JWTService,
+  ],
 })
 export class AgencyModule {}

@@ -4,6 +4,7 @@ import {
   ManyToOne,
   OneToOne,
   Column,
+  CreateDateColumn,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
 import { FileEntity } from './file.entity';
@@ -27,6 +28,9 @@ export class AgencyJobEntity {
 
   @Column()
   status: string;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  created_at: Date;
 
   @OneToOne(() => FileEntity)
   file: FileEntity;
