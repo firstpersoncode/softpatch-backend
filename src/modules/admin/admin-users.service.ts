@@ -35,12 +35,22 @@ export class AdminUsersService {
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     const admins = await this.adminRepository.find({
       where: { id: Not(session.id) },
-      select: { id: true, username: true, created_at: true },
+      select: {
+        id: true,
+        username: true,
+        created_at: true,
+        registered_at: true,
+      },
       order: { created_at: 'DESC' },
     });
 
     const agencies = await this.agencyRepository.find({
-      select: { id: true, username: true, created_at: true },
+      select: {
+        id: true,
+        username: true,
+        created_at: true,
+        registered_at: true,
+      },
       relations: {
         profile: true,
       },
@@ -49,7 +59,12 @@ export class AdminUsersService {
 
     const developers = await this.developerRepository.find({
       where: { active: true },
-      select: { id: true, username: true, created_at: true },
+      select: {
+        id: true,
+        username: true,
+        created_at: true,
+        registered_at: true,
+      },
       relations: {
         profile: true,
       },
