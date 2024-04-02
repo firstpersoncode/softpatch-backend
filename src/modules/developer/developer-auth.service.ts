@@ -36,7 +36,7 @@ export class DeveloperAuthService {
       const newUser = await this.developerRepository.save({
         username: body.username,
         password: encryptedPassword,
-        active: true,
+        registered_at: new Date(),
       });
 
       const token = this.jwtService.createToken({
@@ -104,6 +104,15 @@ export class DeveloperAuthService {
     );
 
     if (!isValidPassword) throw new ForbiddenException('Invalid password.');
+
+    if (!currUser.registered_at) {
+      const now = new Date();
+      currUser.registered_at = now;
+      await this.developerRepository.save({
+        id: currUser.id,
+        registered_at: now,
+      });
+    }
 
     const token = this.jwtService.createToken({
       payload: {

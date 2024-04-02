@@ -24,11 +24,11 @@ export class AgencyEntity {
   @Column()
   password: string;
 
-  @Column({ default: true })
-  registered: boolean;
-
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  registered_at: Date;
 
   @OneToOne(() => AgencyProfileEntity, (profile) => profile.agency)
   @JoinColumn()

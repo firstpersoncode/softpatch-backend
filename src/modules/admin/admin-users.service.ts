@@ -35,12 +35,12 @@ export class AdminUsersService {
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     const admins = await this.adminRepository.find({
       where: { id: Not(session.id) },
-      select: { id: true, username: true, registered: true, created_at: true },
+      select: { id: true, username: true, created_at: true },
       order: { created_at: 'DESC' },
     });
 
     const agencies = await this.agencyRepository.find({
-      select: { id: true, username: true, registered: true, created_at: true },
+      select: { id: true, username: true, created_at: true },
       relations: {
         profile: true,
       },
@@ -49,7 +49,7 @@ export class AdminUsersService {
 
     const developers = await this.developerRepository.find({
       where: { active: true },
-      select: { id: true, username: true, registered: true, created_at: true },
+      select: { id: true, username: true, created_at: true },
       relations: {
         profile: true,
       },
@@ -107,7 +107,6 @@ export class AdminUsersService {
       user = await this.adminRepository.save({
         username: body.username,
         password: encryptedPassword,
-        registered: false,
       });
 
       const tokenSession = this.jwtService.createToken({
@@ -156,7 +155,6 @@ export class AdminUsersService {
       user = await this.agencyRepository.save({
         username: body.username,
         password: encryptedPassword,
-        registered: false,
       });
 
       const tokenSession = this.jwtService.createToken({
@@ -204,7 +202,6 @@ export class AdminUsersService {
       user = await this.developerRepository.save({
         username: body.username,
         password: encryptedPassword,
-        registered: false,
       });
 
       const tokenSession = this.jwtService.createToken({

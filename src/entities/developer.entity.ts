@@ -25,13 +25,13 @@ export class DeveloperEntity {
   password: string;
 
   @Column({ default: true })
-  registered: boolean;
-
-  @Column({ default: true })
   active: boolean;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  registered_at: Date;
 
   @OneToOne(() => DeveloperProfileEntity, (profile) => profile.developer)
   @JoinColumn()

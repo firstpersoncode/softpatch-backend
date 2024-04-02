@@ -5,6 +5,9 @@ export class SetupTables1710099765484 implements MigrationInterface {
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
+      `CREATE TABLE "files" ("id" SERIAL NOT NULL, "storage" character varying NOT NULL, CONSTRAINT "PK_23e178ce62668c9ce2036b7a3c1" PRIMARY KEY ("id"))`,
+    );
+    await queryRunner.query(
       `CREATE TABLE "frameworks" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, CONSTRAINT "PK_23e178ce62668c9ce2036b7a3c2" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
@@ -383,5 +386,6 @@ export class SetupTables1710099765484 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "developer_educations"`);
     await queryRunner.query(`DROP TABLE "developer_profiles"`);
     await queryRunner.query(`DROP TABLE "frameworks"`);
+    await queryRunner.query(`DROP TABLE "files"`);
   }
 }

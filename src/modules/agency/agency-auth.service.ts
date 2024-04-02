@@ -36,6 +36,7 @@ export class AgencyAuthService {
       const newUser = await this.agencyRepository.save({
         username: body.username,
         password: encryptedPassword,
+        registered_at: new Date(),
       });
 
       const token = this.jwtService.createToken({
@@ -103,6 +104,15 @@ export class AgencyAuthService {
     );
 
     if (!isValidPassword) throw new ForbiddenException('Invalid password.');
+
+    if (!currUser.registered_at) {
+      const now = new Date();
+      currUser.registered_at = now;
+      await this.agencyRepository.save({
+        id: currUser.id,
+        registered_at: now,
+      });
+    }
 
     const token = this.jwtService.createToken({
       payload: {
