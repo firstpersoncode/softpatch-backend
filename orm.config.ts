@@ -11,4 +11,10 @@ export const ORMConfig: TypeOrmModuleOptions = {
   migrations: ['dist/**/migrations/*{.ts,.js}'],
   synchronize: false,
   migrationsRun: true,
+  ssl: true,
+  extra: {
+    trustServerCertificate: true,
+    Encrypt: true,
+    IntegratedSecurity: false,
+  },
 };
