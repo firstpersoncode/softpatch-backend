@@ -43,6 +43,8 @@ const environment = [
     value: process.env.SENDGRID_VALID_SENDER,
   },
   { name: 'ALLOWED_ORIGINS', value: process.env.ALLOWED_ORIGINS },
+  { name: 'BUILD_NUMBER', value: ciImageTag },
+  { name: 'APP_ENVIRONMENT', value: process.env.APP_ENVIRONMENT },
 ];
 
 // Create a VPC
