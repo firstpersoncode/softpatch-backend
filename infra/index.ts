@@ -26,7 +26,7 @@ const awsRegion = config.require('awsRegion');
  * */
 const environment = [
   { name: 'APP_NAME', value: appName },
-  { name: 'APP_PORT', value: appPort },
+  { name: 'APP_PORT', value: appPort.toString() },
   {
     name: 'HEADER_AUTHENTICATION_SECRET',
     value: process.env.HEADER_AUTHENTICATION_SECRET,
