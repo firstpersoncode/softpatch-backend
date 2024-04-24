@@ -5,7 +5,7 @@ services:
 stages:
   - build
   - push
-  - stage
+  - staging
   - production
 
 .before_script_docker_login: &before_script_docker_login
@@ -44,22 +44,22 @@ push_to_ecr:
     - main
 
 deploy_staging:
-  stage: stage
+  stage: staging
   <<: *before_script_install_pulumi
-  environment: stage
+  environment: staging
   script:
-    - pulumi stack select stage
+    - pulumi stack select staging
     - pulumi up -y
   only:
     - main
 
 destroy_staging:
-  stage: stage
+  stage: staging
   <<: *before_script_install_pulumi
   script:
-    - pulumi stack select stage
+    - pulumi stack select staging
     - pulumi down -y
-  environment: stage
+  environment: staging
   only:
     - main
   when: manual
