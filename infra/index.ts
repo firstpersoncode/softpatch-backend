@@ -26,7 +26,7 @@ const awsRegion = config.require('awsRegion');
  * */
 const environment = [
   { name: 'APP_NAME', value: appName },
-  { name: 'APP_PORT', value: appPort.toString() },
+  { name: 'APP_PORT', value: appPort.toString() }, // pulumi only accepts string values
   {
     name: 'HEADER_AUTHENTICATION_SECRET',
     value: process.env.HEADER_AUTHENTICATION_SECRET,
@@ -286,4 +286,6 @@ new aws.route53.Record(
   },
 );
 
-export const logGroupArn = logGroup.name;
+export const url = `https://${subdomain}.${domain}`;
+export const buildNumber = ciImageTag;
+export const logs = `Logs can be found at: ${logGroup.name}`;
