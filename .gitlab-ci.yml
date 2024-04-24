@@ -14,6 +14,8 @@ stages:
 
 .before_script_install_pulumi: &before_script_install_pulumi
   image: node:18-alpine
+  variables:
+    APP_ENVIRONMENT: $CI_ENVIRONMENT_NAME
   before_script:
     - apk --no-cache add curl
     - echo "Deploy $AWS_ECR_REPOSITORY/softpatch:$CI_PIPELINE_IID to staging"
