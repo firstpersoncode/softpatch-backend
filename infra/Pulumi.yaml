@@ -1,0 +1,7 @@
+name: softpatch-backend
+runtime: nodejs
+description: softpatch backend infra
+config:
+  pulumi:tags:
+    value:
+      pulumi:template: aws-typescript

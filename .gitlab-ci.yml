@@ -1,28 +1,82 @@
+image: bentolor/docker-dind-awscli
+services:
+  - name: docker:dind
+
 stages:
   - build
+  - push
+  - stage
+  - production
 
-build-image:
+.before_script_docker_login: &before_script_docker_login
+  before_script:
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+
+.before_script_install_pulumi: &before_script_install_pulumi
+  image: node:18-alpine
+  before_script:
+    - apk --no-cache add curl
+    - echo "Deploy $AWS_ECR_REPOSITORY/softpatch:$CI_PIPELINE_IID to staging"
+    - curl -fsSL https://get.pulumi.com | sh
+    - export PATH=$PATH:/root/.pulumi/bin
+    - cd infra
+    - npm install
+    - pulumi login
+
+build:
   stage: build
-  image: docker
-  services:
-    - docker:dind
+  <<: *before_script_docker_login
   script:
-    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
-    - echo $CI_REGISTRY_IMAGE
-    - >
-      if [$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_NAME == "main"]; then
-        docker build -t $CI_REGISTRY_IMAGE:latest -f Dockerfile .
-      else
-        docker build -t $CI_REGISTRY_IMAGE:beta -f Dockerfile .
-      fi
-    - >
-      if [$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_NAME == "main"]; then
-        docker push $CI_REGISTRY_IMAGE:latest
-      else
-        docker push $CI_REGISTRY_IMAGE:beta
-      fi
-    - docker images
+    - docker build -t $CI_REGISTRY_IMAGE:$CI_PIPELINE_IID .
+    - docker push $CI_REGISTRY_IMAGE:$CI_PIPELINE_IID
   only:
-    - develop
-    - staging
     - main
+
+push_to_ecr:
+  stage: push
+  <<: *before_script_docker_login
+  script:
+    - docker pull $CI_REGISTRY_IMAGE:$CI_PIPELINE_IID
+    - docker tag $CI_REGISTRY_IMAGE:$CI_PIPELINE_IID $AWS_ECR_REPOSITORY/softpatch:$CI_PIPELINE_IID
+    - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ECR_REPOSITORY
+    - docker push $AWS_ECR_REPOSITORY/softpatch:$CI_PIPELINE_IID
+  only:
+    - main
+
+deploy_staging:
+  stage: stage
+  <<: *before_script_install_pulumi
+  environment: stage
+  script:
+    - pulumi stack select stage
+    - pulumi up -y
+  only:
+    - main
+
+destroy_staging:
+  stage: stage
+  <<: *before_script_install_pulumi
+  script:
+    - pulumi stack select stage
+    - pulumi down -y
+  environment: stage
+  only:
+    - main
+  when: manual
+  needs:
+    - deploy_staging
+
+
+deploy_production:
+  stage: production
+  <<: *before_script_install_pulumi
+  script:
+    - pulumi stack select production
+    - pulumi up -y
+  environment: production
+  only:
+    - main
+  when: never
+  needs:
+    - deploy_staging
+  
