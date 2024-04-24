@@ -76,7 +76,7 @@ deploy_production:
   environment: production
   only:
     - main
-  when: never
+  when: manual
   needs:
     - deploy_staging
   
