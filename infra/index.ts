@@ -290,4 +290,4 @@ new aws.route53.Record(
 
 export const url = `https://${subdomain}.${domain}`;
 export const buildNumber = ciImageTag;
-export const logs = `Logs can be found at: ${logGroup.name}`;
+export const logGroupName = logGroup.name;
