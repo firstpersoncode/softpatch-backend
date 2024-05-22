@@ -1,11 +1,10 @@
 export function validateEmail(email: string) {
-  const emailPattern =
-    /^(([^<>()[\]\.,;:\s@\"]+(\.[^<>()[\]\.,;:\s@\"]+)*)|(\".+\"))@(([^<>()[\]\.,;:\s@\"]+\.)+[^<>()[\]\.,;:\s@\"]{2,})$/i;
+  const emailPattern = /^[\w-\.]+@([\w-]+\.)+[\w-]{1,}$/gi;
   return emailPattern.test(email);
 }
 
 export function validatePassword(password: string) {
-  const passwordPattern = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{7,}$/;
+  const passwordPattern = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{8,}$/;
   return passwordPattern.test(password);
 }
 
