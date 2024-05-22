@@ -3,6 +3,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -113,45 +114,49 @@ export class AdminRequestPasswordService {
     res: Response,
     body: OTPDto,
   ): Promise<AdminEntity & { type: string }> {
-    if (!body.otp) throw new ForbiddenException('OTP required');
+    if (!body.otp) throw new UnauthorizedException('OTP required');
 
     if (session.type !== 'request-password')
-      throw new ForbiddenException('Request new password required');
+      throw new UnauthorizedException('Request new password required');
 
-    const user = await this.adminRepository.findOne({
-      where: { id: session.id },
-      select: {
-        id: true,
-        username: true,
-        password: true,
-      },
-    });
+    try {
+      const user = await this.adminRepository.findOne({
+        where: { id: session.id },
+        select: {
+          id: true,
+          username: true,
+          password: true,
+        },
+      });
 
-    if (!user) throw new NotFoundException('User not found');
+      if (!user) throw new NotFoundException('User not found');
 
-    const otp = getOtp(user.password);
+      const otp = getOtp(user.password);
 
-    if (!otp) throw new NotFoundException('Token OTP not found');
+      if (!otp) throw new NotFoundException('Code expired');
 
-    if (body.otp !== otp) throw new ForbiddenException('Invalid OTP');
+      if (body.otp !== otp) throw new UnauthorizedException('Invalid OTP');
 
-    const tokenSessionNewPassword = this.jwtService.createToken({
-      payload: {
-        id: user.id,
-        role: 'admin',
-        type: 'new-password',
-      },
-    });
+      const tokenSessionNewPassword = this.jwtService.createToken({
+        payload: {
+          id: user.id,
+          role: 'admin',
+          type: 'new-password',
+        },
+      });
 
-    res.cookie('session', tokenSessionNewPassword, {
-      httpOnly: true,
-      sameSite: 'none',
-      secure: true,
-      maxAge: 1 * 60 * 60 * 1000,
-    });
+      res.cookie('session', tokenSessionNewPassword, {
+        httpOnly: true,
+        sameSite: 'none',
+        secure: true,
+        maxAge: 1 * 60 * 60 * 1000,
+      });
 
-    delete user.password;
-    return { ...user, type: 'new-password' };
+      delete user.password;
+      return { ...user, type: 'new-password' };
+    } catch (err) {
+      throw new UnauthorizedException('Code expired');
+    }
   }
 
   async updatePassword(
