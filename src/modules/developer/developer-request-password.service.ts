@@ -42,7 +42,7 @@ export class DeveloperRequestPasswordService {
       },
     });
 
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException('Invalid email, please try again.');
 
     try {
       const otp = generateOTP();
