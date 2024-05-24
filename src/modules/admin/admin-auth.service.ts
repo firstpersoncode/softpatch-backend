@@ -73,14 +73,20 @@ export class AdminAuthService {
       },
     });
 
-    if (!currUser) throw new NotFoundException('User not found.');
+    if (!currUser)
+      throw new NotFoundException(
+        'Invalid email and/or password, please try again.',
+      );
 
     const isValidPassword = await comparePassword(
       body.password,
       currUser.password,
     );
 
-    if (!isValidPassword) throw new ForbiddenException('Invalid password.');
+    if (!isValidPassword)
+      throw new ForbiddenException(
+        'Invalid email and/or password, please try again.',
+      );
 
     if (!currUser.registered_at) {
       const now = new Date();
