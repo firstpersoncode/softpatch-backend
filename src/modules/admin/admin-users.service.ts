@@ -1,5 +1,5 @@
 import {
-  ForbiddenException,
+  UnauthorizedException,
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
@@ -86,7 +86,7 @@ export class AdminUsersService {
     body: InvitedUserDto,
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     if (!body.role || !AVAILABLE_ROLES.includes(body.role))
-      throw new ForbiddenException('Invalid role');
+      throw new UnauthorizedException('Invalid role');
 
     switch (body.role) {
       case 'admin': {
@@ -114,7 +114,7 @@ export class AdminUsersService {
         where: { username: body.username },
       });
 
-      if (user) throw new ForbiddenException('user already exists');
+      if (user) throw new UnauthorizedException('user already exists');
 
       const password = generatePassword();
       const encryptedPassword = await encodePassword(password);
@@ -162,7 +162,7 @@ export class AdminUsersService {
         where: { username: body.username },
       });
 
-      if (user) throw new ForbiddenException('user already exists');
+      if (user) throw new UnauthorizedException('user already exists');
 
       const password = generatePassword();
       const encryptedPassword = await encodePassword(password);
@@ -209,7 +209,7 @@ export class AdminUsersService {
         where: { username: body.username, active: true },
       });
 
-      if (user) throw new ForbiddenException('user already exists');
+      if (user) throw new UnauthorizedException('user already exists');
 
       const password = generatePassword();
       const encryptedPassword = await encodePassword(password);

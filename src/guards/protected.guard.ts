@@ -2,7 +2,7 @@ import {
   Injectable,
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { SessionDto } from 'src/dtos/auth.dtos';
@@ -16,7 +16,7 @@ export class ProtectedGuard implements CanActivate {
     const request: Request = context.switchToHttp().getRequest();
 
     if (!request.cookies?.session)
-      throw new ForbiddenException('Session not found');
+      throw new UnauthorizedException('Session not found');
 
     const decodedSession = this.jwtService.decodeToken<SessionDto>(
       request.cookies.session,
@@ -24,7 +24,7 @@ export class ProtectedGuard implements CanActivate {
 
     const session = decodedSession.payload;
 
-    if (!session) throw new ForbiddenException('Session not found');
+    if (!session) throw new UnauthorizedException('Session not found');
 
     return true;
   }

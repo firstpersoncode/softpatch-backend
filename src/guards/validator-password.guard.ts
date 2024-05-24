@@ -2,7 +2,7 @@ import {
   Injectable,
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { validatePassword } from 'src/utils/helper';
@@ -18,7 +18,9 @@ export class ValidatorPasswordGuard implements CanActivate {
       body.password.length < 8 ||
       !validatePassword(body.password)
     )
-      throw new ForbiddenException('Invalid password');
+      throw new UnauthorizedException(
+        'Invalid email and/or password, please try again.',
+      );
 
     return true;
   }

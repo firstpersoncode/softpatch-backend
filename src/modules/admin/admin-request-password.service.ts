@@ -1,8 +1,6 @@
 import {
-  ForbiddenException,
   Injectable,
   InternalServerErrorException,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -43,7 +41,7 @@ export class AdminRequestPasswordService {
       },
     });
 
-    if (!user) throw new NotFoundException('Invalid email, please try again.');
+    if (!user) throw new UnauthorizedException('Invalid email, please try again.');
 
     try {
       const otp = generateOTP();
@@ -129,11 +127,11 @@ export class AdminRequestPasswordService {
         },
       });
 
-      if (!user) throw new NotFoundException('User not found');
+      if (!user) throw new UnauthorizedException('User not found');
 
       const otp = getOtp(user.password);
 
-      if (!otp) throw new NotFoundException('Code expired');
+      if (!otp) throw new UnauthorizedException('Code expired');
 
       if (body.otp !== otp) throw new UnauthorizedException('Invalid OTP');
 
@@ -173,7 +171,7 @@ export class AdminRequestPasswordService {
       },
     });
 
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new UnauthorizedException('User not found');
 
     const newPasswordIsSame = await comparePassword(
       body.password,
@@ -181,7 +179,7 @@ export class AdminRequestPasswordService {
     );
 
     if (newPasswordIsSame)
-      throw new ForbiddenException(
+      throw new UnauthorizedException(
         'Unable to create new password using old password',
       );
 
