@@ -1,8 +1,7 @@
 import {
-  ForbiddenException,
   Injectable,
   InternalServerErrorException,
-  NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -28,7 +27,7 @@ export class AgencyAuthService {
       where: { username: body.username },
     });
 
-    if (currUser) throw new ForbiddenException('User already exists.');
+    if (currUser) throw new UnauthorizedException('User already exists.');
 
     try {
       const encryptedPassword = await encodePassword(body.password);
@@ -96,14 +95,20 @@ export class AgencyAuthService {
       },
     });
 
-    if (!currUser) throw new NotFoundException('User not found.');
+    if (!currUser)
+      throw new UnauthorizedException(
+        'Invalid email and/or password, please try again.',
+      );
 
     const isValidPassword = await comparePassword(
       body.password,
       currUser.password,
     );
 
-    if (!isValidPassword) throw new ForbiddenException('Invalid password.');
+    if (!isValidPassword)
+      throw new UnauthorizedException(
+        'Invalid email and/or password, please try again.',
+      );
 
     if (!currUser.registered_at) {
       const now = new Date();

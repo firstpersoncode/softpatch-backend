@@ -1,8 +1,7 @@
 import {
-  ForbiddenException,
+  UnauthorizedException,
   Injectable,
   InternalServerErrorException,
-  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -28,7 +27,7 @@ export class AdminAuthService {
       where: { username: body.username },
     });
 
-    if (currUser) throw new ForbiddenException('User already exists.');
+    if (currUser) throw new UnauthorizedException('User already exists.');
 
     try {
       const encryptedPassword = await encodePassword(body.password);
@@ -74,7 +73,7 @@ export class AdminAuthService {
     });
 
     if (!currUser)
-      throw new NotFoundException(
+      throw new UnauthorizedException(
         'Invalid email and/or password, please try again.',
       );
 
@@ -84,7 +83,7 @@ export class AdminAuthService {
     );
 
     if (!isValidPassword)
-      throw new ForbiddenException(
+      throw new UnauthorizedException(
         'Invalid email and/or password, please try again.',
       );
 

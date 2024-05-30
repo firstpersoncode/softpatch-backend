@@ -1,8 +1,7 @@
 import {
-  ForbiddenException,
+  UnauthorizedException,
   Injectable,
   InternalServerErrorException,
-  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -42,7 +41,8 @@ export class DeveloperRequestPasswordService {
       },
     });
 
-    if (!user) throw new NotFoundException('Invalid email, please try again.');
+    if (!user)
+      throw new UnauthorizedException('Invalid email, please try again.');
 
     try {
       const otp = generateOTP();
@@ -113,10 +113,10 @@ export class DeveloperRequestPasswordService {
     res: Response,
     body: OTPDto,
   ): Promise<DeveloperEntity & { type: string }> {
-    if (!body.otp) throw new ForbiddenException('OTP required');
+    if (!body.otp) throw new UnauthorizedException('OTP required');
 
     if (session.type !== 'request-password')
-      throw new ForbiddenException('Request new password required');
+      throw new UnauthorizedException('Request new password required');
 
     const user = await this.developerRepository.findOne({
       where: { id: session.id },
@@ -127,13 +127,13 @@ export class DeveloperRequestPasswordService {
       },
     });
 
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new UnauthorizedException('User not found');
 
     const otp = getOtp(user.password);
 
-    if (!otp) throw new NotFoundException('Token OTP not found');
+    if (!otp) throw new UnauthorizedException('Token OTP not found');
 
-    if (body.otp !== otp) throw new ForbiddenException('Invalid OTP');
+    if (body.otp !== otp) throw new UnauthorizedException('Invalid OTP');
 
     const tokenSessionNewPassword = this.jwtService.createToken({
       payload: {
@@ -168,7 +168,7 @@ export class DeveloperRequestPasswordService {
       },
     });
 
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new UnauthorizedException('User not found');
 
     const newPasswordIsSame = await comparePassword(
       body.password,
@@ -176,7 +176,7 @@ export class DeveloperRequestPasswordService {
     );
 
     if (newPasswordIsSame)
-      throw new ForbiddenException(
+      throw new UnauthorizedException(
         'Unable to create new password using old password',
       );
 
