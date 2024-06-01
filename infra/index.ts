@@ -28,8 +28,8 @@ const environment = [
   { name: 'APP_NAME', value: appName },
   { name: 'APP_PORT', value: appPort.toString() }, // pulumi only accepts string values
   {
-    name: 'HEADER_AUTHENTICATION_SECRET',
-    value: process.env.HEADER_AUTHENTICATION_SECRET,
+    name: 'HEADER_AUTHENTICATION_KEY',
+    value: process.env.HEADER_AUTHENTICATION_KEY,
   },
   { name: 'JWT_SECRET', value: process.env.JWT_SECRET },
   { name: 'DB_HOST', value: process.env.DB_HOST },
