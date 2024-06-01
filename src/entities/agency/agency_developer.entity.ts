@@ -10,7 +10,7 @@ import {
 import { AgencyEntity } from './agency.entity';
 import { AgencyTestEntity } from './agency_test.entity';
 import { AgencyTrainingEntity } from './agency_training.entity';
-import { FrameworkEntity } from './framework.entity';
+import { FrameworkEntity } from '../framework.entity';
 
 @Entity({ name: 'agency_developers' })
 export class AgencyDeveloperEntity {

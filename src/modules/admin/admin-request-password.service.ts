@@ -5,11 +5,10 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AdminEntity } from 'src/entities/admin.entity';
-import { Response } from 'express';
+import { AdminEntity } from 'src/entities/admin/admin.entity';
 import {
   OTPDto,
-  SessionDto,
+  TokenDto,
   UserEmailDto,
   UserPasswordDto,
 } from 'src/dtos/auth.dtos';
@@ -18,160 +17,165 @@ import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { JWTService } from 'src/services/jwt.service';
+import { SessionEntity } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
+import { AuthEntity } from 'src/entities/auth.entity';
+import { add, isAfter } from 'date-fns';
 
 @Injectable()
 export class AdminRequestPasswordService {
   constructor(
-    @InjectRepository(AdminEntity)
-    private readonly adminRepository: Repository<AdminEntity>,
+    @InjectRepository(SessionEntity)
+    private readonly sessionRepository: Repository<SessionEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(AuthEntity)
+    private readonly authRepository: Repository<AuthEntity>,
     private readonly sendgridService: SendgridService,
     private readonly jwtService: JWTService,
   ) {}
 
-  async requestPassword(
-    body: UserEmailDto,
-    res: Response,
-  ): Promise<AdminEntity & { type: string }> {
-    const user = await this.adminRepository.findOne({
-      where: { username: body.username },
-      select: {
-        id: true,
-        username: true,
-        password: true,
-      },
+  async requestPassword(body: UserEmailDto): Promise<TokenDto> {
+    const currUser = await this.userRepository.findOne({
+      where: { username: body.username, entity_role: 'admin' },
     });
 
-    if (!user) throw new UnauthorizedException('Invalid email, please try again.');
+    if (!currUser)
+      throw new UnauthorizedException('Invalid email, please try again.');
+
+    const now = new Date();
+
+    let currSession = await this.sessionRepository.findOne({
+      where: { user: { id: currUser.id } },
+      relations: { auth: true },
+    });
+
+    const otp = generateOTP();
+
+    if (!currSession) {
+      currSession = await this.sessionRepository.save({
+        user: currUser,
+        signed_at: now,
+      });
+
+      await this.authRepository.save({
+        session: currSession,
+        code: otp.join(''),
+        state: 'request-password',
+        requested_at: now,
+      });
+    } else {
+      await this.sessionRepository.update(
+        { id: currSession.id },
+        {
+          signed_at: now,
+        },
+      );
+
+      if (currSession.auth)
+        await this.authRepository.update(
+          { id: currSession.auth.id },
+          {
+            code: otp.join(''),
+            state: 'request-password',
+            requested_at: now,
+          },
+        );
+      else
+        await this.authRepository.save({
+          session: currSession,
+          code: otp.join(''),
+          state: 'request-password',
+          requested_at: now,
+        });
+    }
+
+    const emailTemplate = {
+      subject: 'Request new password',
+      to: currUser.username,
+      html: `
+      <div style="text-align: left;">
+        <span style="vertical-align: middle;">
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+        </span>
+        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+      </div>
+      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/request-password.png" alt="Request Password" style="display: block; margin: 0 auto;">
+      <p style="text-align: center;">Here’s your verification code to reset your password.</p>
+      <p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join('')}</p>      
+        `,
+    };
 
     try {
-      const otp = generateOTP();
-      const emailTemplate = {
-        subject: 'Request new password',
-        to: user.username,
-        html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/request-password.png" alt="Request Password" style="display: block; margin: 0 auto;">
-        <p style="text-align: center;">Here’s your verification code to reset your password.</p>
-        <p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join(' ')}</p>      
-          `,
-      };
-
       await this.sendgridService.send(emailTemplate as MailDataRequired);
-
-      console.log(
-        `Email successfully dispatched to ${emailTemplate.to as string}`,
-      );
-
-      const tokenSession = this.jwtService.createToken({
-        payload: {
-          id: user.id,
-          role: 'admin',
-          type: 'request-password',
-        },
-      });
-
-      res.cookie('session', tokenSession, {
-        httpOnly: true,
-        sameSite: 'none',
-        secure: true,
-        maxAge: 1 * 60 * 60 * 1000,
-      });
-
-      const tokenRequestPassword = this.jwtService.createToken(
-        {
-          payload: {
-            otp: otp.join(''),
-          },
-        },
-        60,
-        user.password,
-      );
-
-      res.cookie('otp', tokenRequestPassword, {
-        httpOnly: true,
-        sameSite: 'none',
-        secure: true,
-        maxAge: 1 * 60 * 1000,
-      });
-
-      delete user.password;
-      return { ...user, type: 'request-password' };
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
+
+    const maxAge = 1 * 60 * 60;
+
+    const token = this.jwtService.createToken(
+      {
+        payload: {
+          id: currSession.id,
+        },
+      },
+      maxAge,
+    );
+
+    return { token, maxAge };
   }
 
   async requestPasswordVerification(
-    session: SessionDto,
-    getOtp: (secret: string) => string,
-    res: Response,
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    },
     body: OTPDto,
-  ): Promise<AdminEntity & { type: string }> {
+  ): Promise<TokenDto> {
     if (!body.otp) throw new UnauthorizedException('OTP required');
-
-    if (session.type !== 'request-password')
-      throw new UnauthorizedException('Request new password required');
-
-    try {
-      const user = await this.adminRepository.findOne({
-        where: { id: session.id },
-        select: {
-          id: true,
-          username: true,
-          password: true,
-        },
-      });
-
-      if (!user) throw new UnauthorizedException('User not found');
-
-      const otp = getOtp(user.password);
-
-      if (!otp) throw new UnauthorizedException('Code expired');
-
-      if (body.otp !== otp) throw new UnauthorizedException('Invalid OTP');
-
-      const tokenSessionNewPassword = this.jwtService.createToken({
-        payload: {
-          id: user.id,
-          role: 'admin',
-          type: 'new-password',
-        },
-      });
-
-      res.cookie('session', tokenSessionNewPassword, {
-        httpOnly: true,
-        sameSite: 'none',
-        secure: true,
-        maxAge: 1 * 60 * 60 * 1000,
-      });
-
-      delete user.password;
-      return { ...user, type: 'new-password' };
-    } catch (err) {
+    const auth = session.auth;
+    const now = new Date();
+    if (
+      !auth.code ||
+      isAfter(now, add(new Date(auth.requested_at), { minutes: 1 }))
+    )
       throw new UnauthorizedException('Code expired');
-    }
+    if (body.otp !== auth.code) throw new UnauthorizedException('Invalid OTP');
+
+    await this.authRepository.update(
+      { id: auth.id },
+      {
+        code: null,
+        state: 'request-password-verified',
+        requested_at: now,
+      },
+    );
+
+    const maxAge = 1 * 60 * 60;
+
+    const token = this.jwtService.createToken(
+      {
+        payload: {
+          id: session.id,
+        },
+      },
+      maxAge,
+    );
+
+    return { token, maxAge };
   }
 
   async updatePassword(
-    session: SessionDto,
-    res: Response,
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    },
     body: UserPasswordDto,
   ): Promise<void> {
-    const user = await this.adminRepository.findOne({
-      where: { id: session.id },
-      select: {
-        id: true,
-        username: true,
-        password: true,
-      },
-    });
-
-    if (!user) throw new UnauthorizedException('User not found');
+    const user = session.user;
 
     const newPasswordIsSame = await comparePassword(
       body.password,
@@ -183,15 +187,12 @@ export class AdminRequestPasswordService {
         'Unable to create new password using old password',
       );
 
-    try {
-      const encryptedPassword = await encodePassword(body.password);
-      await this.adminRepository.save({
-        id: user.id,
-        password: encryptedPassword,
-      });
-      res.clearCookie('session');
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
+    const encryptedPassword = await encodePassword(body.password);
+    await this.userRepository.save({
+      id: user.id,
+      password: encryptedPassword,
+    });
+
+    await this.sessionRepository.delete({ id: session.id });
   }
 }

@@ -6,10 +6,10 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
-import { CategoryEntity } from './category.entity';
+import { CategoryEntity } from '../category.entity';
 
-@Entity({ name: 'agency_tests' })
-export class AgencyTestEntity {
+@Entity({ name: 'agency_trainings' })
+export class AgencyTrainingEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -23,9 +23,6 @@ export class AgencyTestEntity {
   duration: string;
 
   @Column()
-  passing_score: string;
-
-  @Column()
   status: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
@@ -34,7 +31,7 @@ export class AgencyTestEntity {
   @ManyToOne(() => CategoryEntity)
   category: CategoryEntity;
 
-  @ManyToOne(() => AgencyEntity, (agency) => agency.tests, {
+  @ManyToOne(() => AgencyEntity, (agency) => agency.trainings, {
     onDelete: 'CASCADE',
   })
   agency: AgencyEntity;

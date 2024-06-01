@@ -5,21 +5,28 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
-import { AdminEntity } from 'src/entities/admin.entity';
+import { AdminEntity } from 'src/entities/admin/admin.entity';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
-import { AgencyEntity } from 'src/entities/agency.entity';
-import { DeveloperEntity } from 'src/entities/developer.entity';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { InvitedUserDto } from './admin.dtos';
 import { AVAILABLE_ROLES } from 'src/utils/const';
-import { SessionDto } from 'src/dtos/auth.dtos';
-import { JWTService } from 'src/services/jwt.service';
+import { UserEntity } from 'src/entities/user.entity';
+import { SessionEntity } from 'src/entities/session.entity';
+import { AuthEntity } from 'src/entities/auth.entity';
 
 @Injectable()
 export class AdminUsersService {
   constructor(
+    @InjectRepository(SessionEntity)
+    private readonly sessionRepository: Repository<SessionEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(AuthEntity)
+    private readonly authRepository: Repository<AuthEntity>,
     @InjectRepository(AdminEntity)
     private readonly adminRepository: Repository<AdminEntity>,
     @InjectRepository(AgencyEntity)
@@ -27,46 +34,42 @@ export class AdminUsersService {
     @InjectRepository(DeveloperEntity)
     private readonly developerRepository: Repository<DeveloperEntity>,
     private readonly sendgridService: SendgridService,
-    private readonly jwtService: JWTService,
   ) {}
 
   async getUsers(
-    session: SessionDto,
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    },
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     const admins = await this.adminRepository.find({
-      where: { id: Not(session.id) },
+      where: { id: Not(session.user.entity.id) },
+      relations: { user: true, profile: true },
       select: {
         id: true,
-        username: true,
         created_at: true,
-        registered_at: true,
+        user: { username: true, created_at: true, registered_at: true },
       },
       order: { created_at: 'DESC' },
     });
 
     const agencies = await this.agencyRepository.find({
+      relations: { user: true, profile: true },
       select: {
         id: true,
-        username: true,
         created_at: true,
-        registered_at: true,
-      },
-      relations: {
-        profile: true,
+        user: { username: true, created_at: true, registered_at: true },
       },
       order: { created_at: 'DESC' },
     });
 
     const developers = await this.developerRepository.find({
-      where: { active: true },
+      relations: { user: true, profile: true },
       select: {
         id: true,
-        username: true,
         created_at: true,
-        registered_at: true,
-      },
-      relations: {
-        profile: true,
+        user: { username: true, created_at: true, registered_at: true },
       },
       order: { created_at: 'DESC' },
     });
@@ -81,10 +84,7 @@ export class AdminUsersService {
     );
   }
 
-  async inviteUser(
-    session: SessionDto,
-    body: InvitedUserDto,
-  ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
+  async inviteUser(body: InvitedUserDto): Promise<void> {
     if (!body.role || !AVAILABLE_ROLES.includes(body.role))
       throw new UnauthorizedException('Invalid role');
 
@@ -102,146 +102,111 @@ export class AdminUsersService {
         break;
       }
     }
-
-    return this.getUsers(session);
   }
 
   async inviteAdmin(body: InvitedUserDto): Promise<void> {
-    let user: AdminEntity;
+    const user = await this.userRepository.findOne({
+      where: { username: body.username, entity_role: 'admin' },
+    });
+
+    if (user) throw new UnauthorizedException('user already exists');
+
+    const password = generatePassword();
+    const encryptedPassword = await encodePassword(password);
+
+    const invitedUser = await this.userRepository.save({
+      username: body.username,
+      password: encryptedPassword,
+      entity_role: 'admin',
+    });
+
+    await this.adminRepository.save({ user: invitedUser });
+
+    const emailTemplate = {
+      subject: 'You are invited as an Admin of Softpatch',
+      to: invitedUser.username,
+      html: `
+        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
+        <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+        <a href="https://admin.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+        `,
+    };
 
     try {
-      user = await this.adminRepository.findOne({
-        where: { username: body.username },
-      });
-
-      if (user) throw new UnauthorizedException('user already exists');
-
-      const password = generatePassword();
-      const encryptedPassword = await encodePassword(password);
-
-      user = await this.adminRepository.save({
-        username: body.username,
-        password: encryptedPassword,
-      });
-
-      const tokenSession = this.jwtService.createToken({
-        payload: {
-          id: user.id,
-          role: 'admin',
-          type: 'invitation',
-        },
-      });
-
-      const emailTemplate: MailDataRequired = {
-        from: 'nasser.maronie@ut.services',
-        subject: 'You are invited as an Admin of Softpatch',
-        to: body.username,
-        html: `
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
-          <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-          <a href="https://admin.softpatch.online/invitation?token=${tokenSession}" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
-          `,
-      };
-
-      await this.sendgridService.send(emailTemplate);
-
-      console.log(
-        `Email successfully dispatched to ${emailTemplate.to as string}`,
-      );
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
   }
 
   async inviteAgency(body: InvitedUserDto): Promise<void> {
-    let user: AgencyEntity;
+    const user = await this.userRepository.findOne({
+      where: { username: body.username, entity_role: 'agency' },
+    });
+
+    if (user) throw new UnauthorizedException('user already exists');
+
+    const password = generatePassword();
+    const encryptedPassword = await encodePassword(password);
+
+    const invitedUser = await this.userRepository.save({
+      username: body.username,
+      password: encryptedPassword,
+      entity_role: 'agency',
+    });
+
+    await this.agencyRepository.save({ user: invitedUser });
+
+    const emailTemplate = {
+      subject: 'You are invited as an Agency of Softpatch',
+      to: invitedUser.username,
+      html: `
+        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
+        <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+        <a href="https://agency.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+        `,
+    };
 
     try {
-      user = await this.agencyRepository.findOne({
-        where: { username: body.username },
-      });
-
-      if (user) throw new UnauthorizedException('user already exists');
-
-      const password = generatePassword();
-      const encryptedPassword = await encodePassword(password);
-
-      user = await this.agencyRepository.save({
-        username: body.username,
-        password: encryptedPassword,
-      });
-
-      const tokenSession = this.jwtService.createToken({
-        payload: {
-          id: user.id,
-          role: 'agency',
-          type: 'invitation',
-        },
-      });
-
-      const emailTemplate: MailDataRequired = {
-        from: 'nasser.maronie@ut.services',
-        subject: 'You are invited as an Agency of Softpatch',
-        to: body.username,
-        html: `
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
-          <a href="https://agency.softpatch.online/invitation?token=${tokenSession}" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
-          `,
-      };
-
-      await this.sendgridService.send(emailTemplate);
-
-      console.log(
-        `Email successfully dispatched to ${emailTemplate.to as string}`,
-      );
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }
   }
 
   async inviteDeveloper(body: InvitedUserDto): Promise<void> {
-    let user: DeveloperEntity;
+    const user = await this.userRepository.findOne({
+      where: { username: body.username, entity_role: 'developer' },
+    });
+
+    if (user) throw new UnauthorizedException('user already exists');
+
+    const password = generatePassword();
+    const encryptedPassword = await encodePassword(password);
+
+    const invitedUser = await this.userRepository.save({
+      username: body.username,
+      password: encryptedPassword,
+      entity_role: 'developer',
+    });
+
+    await this.developerRepository.save({ user: invitedUser });
+
+    const emailTemplate = {
+      subject: 'You are invited as a Developer of Softpatch',
+      to: invitedUser.username,
+      html: `
+        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
+        <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+        <a href="https://developers.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+        `,
+    };
 
     try {
-      user = await this.developerRepository.findOne({
-        where: { username: body.username, active: true },
-      });
-
-      if (user) throw new UnauthorizedException('user already exists');
-
-      const password = generatePassword();
-      const encryptedPassword = await encodePassword(password);
-
-      user = await this.developerRepository.save({
-        username: body.username,
-        password: encryptedPassword,
-      });
-
-      const tokenSession = this.jwtService.createToken({
-        payload: {
-          id: user.id,
-          role: 'developer',
-          type: 'invitation',
-        },
-      });
-
-      const emailTemplate = {
-        subject: 'You are invited as a Developer of Softpatch',
-        to: body.username,
-        html: `
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
-          <a href="https://developers.softpatch.online/invitation?token=${tokenSession}" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
-          `,
-      };
-
       await this.sendgridService.send(emailTemplate as MailDataRequired);
-
-      console.log(
-        `Email successfully dispatched to ${emailTemplate.to as string}`,
-      );
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }

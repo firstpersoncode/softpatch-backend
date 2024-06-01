@@ -20,3 +20,8 @@ export class SessionDto {
   role: string;
   type: string;
 }
+
+export class TokenDto {
+  token: string;
+  maxAge?: number;
+}

@@ -1,7 +1,7 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FrameworkEntity } from 'src/entities/framework.entity';
-import { ProtectedGuard } from 'src/guards/protected.guard';
+import { HeaderGuard } from 'src/guards/header.guard';
 import { Repository } from 'typeorm';
 
 @Controller('api/framework')
@@ -11,7 +11,7 @@ export class FrameworkController {
     private readonly frameworkRepository: Repository<FrameworkEntity>,
   ) {}
 
-  @UseGuards(ProtectedGuard)
+  @UseGuards(HeaderGuard)
   @Get()
   async getFrameworks(): Promise<FrameworkEntity[]> {
     return this.frameworkRepository.find();

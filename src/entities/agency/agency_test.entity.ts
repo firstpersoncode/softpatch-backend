@@ -1,16 +1,15 @@
 import {
   Entity,
   PrimaryGeneratedColumn,
-  ManyToOne,
-  OneToOne,
   Column,
+  ManyToOne,
   CreateDateColumn,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
-import { FileEntity } from './file.entity';
+import { CategoryEntity } from '../category.entity';
 
-@Entity({ name: 'agency_jobs' })
-export class AgencyJobEntity {
+@Entity({ name: 'agency_tests' })
+export class AgencyTestEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -18,13 +17,13 @@ export class AgencyJobEntity {
   title: string;
 
   @Column()
-  description: string;
+  link: string;
 
   @Column()
-  salary_range: string;
+  duration: string;
 
   @Column()
-  years_of_experience: number;
+  passing_score: string;
 
   @Column()
   status: string;
@@ -32,10 +31,10 @@ export class AgencyJobEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  @OneToOne(() => FileEntity)
-  file: FileEntity;
+  @ManyToOne(() => CategoryEntity)
+  category: CategoryEntity;
 
-  @ManyToOne(() => AgencyEntity, (agency) => agency.jobs, {
+  @ManyToOne(() => AgencyEntity, (agency) => agency.tests, {
     onDelete: 'CASCADE',
   })
   agency: AgencyEntity;

@@ -1,22 +1,9 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Post,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
-import { Response } from 'express';
-import { Roles } from 'src/decorators/roles.decorator';
+import { Body, Controller, Delete, Get, Post, UseGuards } from '@nestjs/common';
 import { DeveloperDto } from './developer.dtos';
-import { DeveloperService } from './developer.service';
-import { DeveloperEntity } from 'src/entities/developer.entity';
-import { RolesGuard } from 'src/guards/roles.guard';
-import { ProtectedGuard } from 'src/guards/protected.guard';
+import { DeveloperEntity } from 'src/entities/developer/developer.entity';
+import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import {
   OTPDto,
-  SessionDto,
   UserDto,
   UserEmailDto,
   UserPasswordDto,
@@ -24,118 +11,159 @@ import {
 import { MessageDto } from 'src/dtos/response.dtos';
 import { ValidatorUsernameGuard } from 'src/guards/validator-username.guard';
 import { ValidatorPasswordGuard } from 'src/guards/validator-password.guard';
-import { Session } from 'src/decorators/session.decorator';
+import { Session } from 'src/params/session.param';
 import { DeveloperAuthService } from './developer-auth.service';
 import { DeveloperRequestPasswordService } from './developer-request-password.service';
-import { OTP } from 'src/decorators/session-otp.decorator';
+import { SessionGuard } from 'src/guards/session.guard';
+import { SessionEntity } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
+import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
+import { DeveloperProfileService } from './developer-profile.service';
+import { HeaderGuard } from 'src/guards/header.guard';
 
 @Controller('api/developer')
 export class DeveloperController {
   constructor(
-    private readonly developerService: DeveloperService,
     private readonly developerAuthService: DeveloperAuthService,
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
+    private readonly developerProfileService: DeveloperProfileService,
   ) {}
 
   @Roles(['developer'])
-  @UseGuards(ProtectedGuard, RolesGuard)
-  @Get('profile')
-  async getProfile(
-    @Session() session: SessionDto,
-  ): Promise<DeveloperEntity & { type: string }> {
-    return this.developerService.getUser(session);
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Get('session')
+  async getSession(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: DeveloperEntity;
+      };
+    },
+  ): Promise<
+    SessionEntity & {
+      user: UserEntity & {
+        entity: DeveloperEntity;
+      };
+    }
+  > {
+    delete session.user.password;
+    return session;
   }
 
-  @Roles(['developer'])
-  @UseGuards(ProtectedGuard, RolesGuard)
-  @Post('profile')
-  async saveProfile(
-    @Session() session: SessionDto,
-    @Res({ passthrough: true }) res: Response,
-    @Body() body: DeveloperDto,
-  ): Promise<DeveloperEntity & { type: string }> {
-    return this.developerService.saveProfile(session, res, body);
-  }
-
-  @Roles(['developer'])
-  @UseGuards(ProtectedGuard, RolesGuard)
-  @Delete('close')
-  async close(
-    @Session() session: SessionDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<MessageDto> {
-    res.clearCookie('session');
-    await this.developerService.close(session);
-    return { message: 'Close account successfully' };
-  }
-
-  @UseGuards(ValidatorUsernameGuard, ValidatorPasswordGuard)
+  @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signup')
-  async signUp(
-    @Body() body: UserDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<DeveloperEntity & { type: string }> {
-    return this.developerAuthService.signUp(body, res);
+  async signUp(@Body() body: UserDto): Promise<MessageDto> {
+    const { token, maxAge } = await this.developerAuthService.signUp(body);
+    return { message: 'Signup successfully', token, maxAge };
   }
 
-  @UseGuards(ValidatorUsernameGuard, ValidatorPasswordGuard)
+  @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signin')
-  async signIn(
-    @Body() body: UserDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<DeveloperEntity & { type: string }> {
-    return this.developerAuthService.signIn(body, res);
+  async signIn(@Body() body: UserDto): Promise<MessageDto> {
+    const { token, maxAge } = await this.developerAuthService.signIn(body);
+    return { message: 'Signup successfully', token, maxAge };
   }
 
   @Roles(['developer'])
-  @UseGuards(ProtectedGuard, RolesGuard)
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('signout')
   async signOut(
-    @Res({ passthrough: true }) res: Response,
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: DeveloperEntity;
+      };
+    },
   ): Promise<MessageDto> {
-    res.clearCookie('session');
+    await this.developerAuthService.signOut(session);
     return { message: 'Logged out successfully' };
   }
 
-  @UseGuards(ValidatorUsernameGuard)
+  @UseGuards(HeaderGuard, ValidatorUsernameGuard)
   @Post('request-password')
-  async requestPassword(
-    @Body() body: UserEmailDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<DeveloperEntity & { type: string }> {
-    return this.developerRequestPasswordService.requestPassword(body, res);
+  async requestPassword(@Body() body: UserEmailDto): Promise<MessageDto> {
+    const { token, maxAge } =
+      await this.developerRequestPasswordService.requestPassword(body);
+    return { message: 'Request password successfully', token, maxAge };
   }
 
   @Roles(['developer'])
-  @UseGuards(ProtectedGuard, RolesGuard)
+  @AuthStates(['request-password'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('request-password/verification')
   async requestPasswordVerification(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: DeveloperEntity;
+      };
+    },
     @Body() body: OTPDto,
-    @Res({ passthrough: true }) res: Response,
-    @Session() session: SessionDto,
-    @OTP() getOtp: (secret: string) => string,
-  ): Promise<DeveloperEntity & { type: string }> {
-    return this.developerRequestPasswordService.requestPasswordVerification(
-      session,
-      getOtp,
-      res,
-      body,
-    );
+  ): Promise<MessageDto> {
+    const { token, maxAge } =
+      await this.developerRequestPasswordService.requestPasswordVerification(
+        session,
+        body,
+      );
+
+    return {
+      message: 'Request password verification successfully',
+      token,
+      maxAge,
+    };
   }
 
   @Roles(['developer'])
-  @UseGuards(ProtectedGuard, RolesGuard, ValidatorPasswordGuard)
+  @AuthStates(['request-password-verified'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    ValidatorPasswordGuard,
+  )
   @Post('update-password')
   async updatePassword(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: DeveloperEntity;
+      };
+    },
     @Body() body: UserPasswordDto,
-    @Res({ passthrough: true }) res: Response,
-    @Session() session: SessionDto,
   ): Promise<MessageDto> {
-    await this.developerRequestPasswordService.updatePassword(
-      session,
-      res,
-      body,
-    );
+    await this.developerRequestPasswordService.updatePassword(session, body);
     return { message: 'Password updated successfully' };
+  }
+
+  @Roles(['developer'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Post('profile')
+  async saveProfile(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: DeveloperEntity;
+      };
+    },
+    @Body() body: DeveloperDto,
+  ): Promise<MessageDto> {
+    await this.developerProfileService.saveProfile(session, body);
+    return { message: 'Profile saved successfully' };
+  }
+
+  @Roles(['developer'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Delete('close')
+  async close(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: DeveloperEntity;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.developerProfileService.close(session);
+    return { message: 'Close account successfully' };
   }
 }
