@@ -22,6 +22,7 @@ import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
+import { AdminRegisterGuard } from 'src/guards/admin-register.guard';
 
 @Controller('api/admin')
 export class AdminController {
@@ -52,7 +53,12 @@ export class AdminController {
     return session;
   }
 
-  @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
+  @UseGuards(
+    HeaderGuard,
+    AdminRegisterGuard,
+    ValidatorUsernameGuard,
+    ValidatorPasswordGuard,
+  )
   @Post('signup')
   async signUp(@Body() body: UserDto): Promise<MessageDto> {
     const { token, maxAge } = await this.adminAuthService.signUp(body);
