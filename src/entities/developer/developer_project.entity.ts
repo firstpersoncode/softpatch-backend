@@ -8,7 +8,7 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
-import { FrameworkEntity } from './framework.entity';
+import { FrameworkEntity } from '../framework.entity';
 
 @Entity({ name: 'developer_projects' })
 export class DeveloperProjectEntity {

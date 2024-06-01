@@ -1,129 +1,170 @@
-import { Body, Controller, Get, Post, Res, UseGuards } from '@nestjs/common';
-import { Response } from 'express';
-import { AdminEntity } from 'src/entities/admin.entity';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { AdminEntity } from 'src/entities/admin/admin.entity';
 import {
   OTPDto,
-  SessionDto,
   UserDto,
   UserEmailDto,
   UserPasswordDto,
 } from 'src/dtos/auth.dtos';
 import { MessageDto } from 'src/dtos/response.dtos';
-import { Roles } from 'src/decorators/roles.decorator';
-import { ProtectedGuard } from 'src/guards/protected.guard';
-import { RolesGuard } from 'src/guards/roles.guard';
-import { AgencyEntity } from 'src/entities/agency.entity';
-import { DeveloperEntity } from 'src/entities/developer.entity';
+import { Roles, RolesGuard } from 'src/guards/roles.guard';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { InvitedUserDto } from './admin.dtos';
-import { Session } from 'src/decorators/session.decorator';
-import { OTP } from 'src/decorators/session-otp.decorator';
+import { Session } from 'src/params/session.param';
 import { ValidatorUsernameGuard } from 'src/guards/validator-username.guard';
 import { ValidatorPasswordGuard } from 'src/guards/validator-password.guard';
 import { AdminAuthService } from './admin-auth.service';
 import { AdminRequestPasswordService } from './admin-request-password.service';
 import { AdminUsersService } from './admin-users.service';
-import { AdminService } from './admin.service';
+import { SessionGuard } from 'src/guards/session.guard';
+import { SessionEntity } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
+import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
+import { HeaderGuard } from 'src/guards/header.guard';
 
 @Controller('api/admin')
 export class AdminController {
   constructor(
-    private readonly adminService: AdminService,
     private readonly adminAuthService: AdminAuthService,
     private readonly adminRequestPasswordService: AdminRequestPasswordService,
     private readonly adminUsersService: AdminUsersService,
   ) {}
 
   @Roles(['admin'])
-  @UseGuards(ProtectedGuard, RolesGuard)
-  @Get('profile')
-  async getProfile(
-    @Session() session: SessionDto,
-  ): Promise<AdminEntity & { type: string }> {
-    return this.adminService.getUser(session);
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Get('session')
+  async getSession(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    },
+  ): Promise<
+    SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    }
+  > {
+    delete session.user.password;
+    return session;
   }
 
-  @UseGuards(ValidatorUsernameGuard, ValidatorPasswordGuard)
+  @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signup')
-  async signUp(
-    @Body() body: UserDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AdminEntity & { type: string }> {
-    return this.adminAuthService.signUp(body, res);
+  async signUp(@Body() body: UserDto): Promise<MessageDto> {
+    const { token, maxAge } = await this.adminAuthService.signUp(body);
+    return { message: 'Signup successfully', token, maxAge };
   }
 
-  @UseGuards(ValidatorUsernameGuard, ValidatorPasswordGuard)
+  @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signin')
-  async signIn(
-    @Body() body: UserDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AdminEntity & { type: string }> {
-    return this.adminAuthService.signIn(body, res);
+  async signIn(@Body() body: UserDto): Promise<MessageDto> {
+    const { token, maxAge } = await this.adminAuthService.signIn(body);
+    return { message: 'Signup successfully', token, maxAge };
   }
 
   @Roles(['admin'])
-  @UseGuards(ProtectedGuard, RolesGuard)
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('signout')
   async signOut(
-    @Res({ passthrough: true }) res: Response,
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    },
   ): Promise<MessageDto> {
-    res.clearCookie('session');
+    await this.adminAuthService.signOut(session);
     return { message: 'Logged out successfully' };
   }
 
-  @UseGuards(ValidatorUsernameGuard)
+  @UseGuards(HeaderGuard, ValidatorUsernameGuard)
   @Post('request-password')
-  async requestPassword(
-    @Body() body: UserEmailDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AdminEntity & { type: string }> {
-    return this.adminRequestPasswordService.requestPassword(body, res);
+  async requestPassword(@Body() body: UserEmailDto): Promise<MessageDto> {
+    const { token, maxAge } =
+      await this.adminRequestPasswordService.requestPassword(body);
+    return { message: 'Request password successfully', token, maxAge };
   }
 
   @Roles(['admin'])
-  @UseGuards(ProtectedGuard, RolesGuard)
+  @AuthStates(['request-password'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('request-password/verification')
   async requestPasswordVerification(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    },
     @Body() body: OTPDto,
-    @Res({ passthrough: true }) res: Response,
-    @Session() session: SessionDto,
-    @OTP() getOtp: (secret: string) => string,
-  ): Promise<AdminEntity & { type: string }> {
-    return this.adminRequestPasswordService.requestPasswordVerification(
-      session,
-      getOtp,
-      res,
-      body,
-    );
+  ): Promise<MessageDto> {
+    const { token, maxAge } =
+      await this.adminRequestPasswordService.requestPasswordVerification(
+        session,
+        body,
+      );
+
+    return {
+      message: 'Request password verification successfully',
+      token,
+      maxAge,
+    };
   }
 
   @Roles(['admin'])
-  @UseGuards(ProtectedGuard, RolesGuard, ValidatorPasswordGuard)
+  @AuthStates(['request-password-verified'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    ValidatorPasswordGuard,
+  )
   @Post('update-password')
   async updatePassword(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    },
     @Body() body: UserPasswordDto,
-    @Res({ passthrough: true }) res: Response,
-    @Session() session: SessionDto,
   ): Promise<MessageDto> {
-    await this.adminRequestPasswordService.updatePassword(session, res, body);
+    await this.adminRequestPasswordService.updatePassword(session, body);
     return { message: 'Password updated successfully' };
   }
 
   @Roles(['admin'])
-  @UseGuards(ProtectedGuard, RolesGuard)
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('users')
   async getUsers(
-    @Session() session: SessionDto,
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AdminEntity;
+      };
+    },
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     return this.adminUsersService.getUsers(session);
   }
 
   @Roles(['admin'])
-  @UseGuards(ProtectedGuard, RolesGuard, ValidatorUsernameGuard)
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    ValidatorUsernameGuard,
+  )
   @Post('users')
-  async inviteUser(
-    @Session() session: SessionDto,
-    @Body() body: InvitedUserDto,
-  ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
-    return this.adminUsersService.inviteUser(session, body);
+  async inviteUser(@Body() body: InvitedUserDto): Promise<MessageDto> {
+    await this.adminUsersService.inviteUser(body);
+    return { message: 'User invited successfully' };
   }
 }

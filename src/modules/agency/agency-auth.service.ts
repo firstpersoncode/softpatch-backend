@@ -1,98 +1,70 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { UnauthorizedException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Response } from 'express';
-import { UserDto } from 'src/dtos/auth.dtos';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { TokenDto, UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
-import { AgencyEntity } from 'src/entities/agency.entity';
 import { JWTService } from 'src/services/jwt.service';
+import { SessionEntity } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
+import { AuthEntity } from 'src/entities/auth.entity';
 
 @Injectable()
 export class AgencyAuthService {
   constructor(
+    @InjectRepository(SessionEntity)
+    private readonly sessionRepository: Repository<SessionEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(AuthEntity)
+    private readonly authRepository: Repository<AuthEntity>,
     @InjectRepository(AgencyEntity)
     private readonly agencyRepository: Repository<AgencyEntity>,
     private readonly jwtService: JWTService,
   ) {}
 
-  async signUp(
-    body: UserDto,
-    res: Response,
-  ): Promise<AgencyEntity & { type: string }> {
-    const currUser = await this.agencyRepository.findOne({
-      where: { username: body.username },
+  async signUp(body: UserDto): Promise<TokenDto> {
+    const currUser = await this.userRepository.findOne({
+      where: { username: body.username, entity_role: 'agency' },
     });
 
     if (currUser) throw new UnauthorizedException('User already exists.');
 
-    try {
-      const encryptedPassword = await encodePassword(body.password);
+    const now = new Date();
 
-      const newUser = await this.agencyRepository.save({
-        username: body.username,
-        password: encryptedPassword,
-        registered_at: new Date(),
-      });
+    const encryptedPassword = await encodePassword(body.password);
 
-      const token = this.jwtService.createToken({
+    const newUser = await this.userRepository.save({
+      username: body.username,
+      password: encryptedPassword,
+      entity_role: 'agency',
+      registered_at: now,
+    });
+
+    const session = await this.sessionRepository.save({
+      user: newUser,
+      signed_at: now,
+    });
+
+    await this.agencyRepository.save({ user: newUser });
+
+    const maxAge = 1 * 60 * 60;
+
+    const token = this.jwtService.createToken(
+      {
         payload: {
-          id: newUser.id,
-          role: 'agency',
-          type: 'signup',
+          id: session.id,
         },
-      });
+      },
+      maxAge,
+    );
 
-      res.cookie('session', token, {
-        httpOnly: true,
-        sameSite: 'none',
-        secure: true,
-        maxAge: 1 * 60 * 60 * 1000,
-      });
-
-      return { ...newUser, profile: null, type: 'signup' };
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
+    return { token, maxAge };
   }
 
-  async signIn(
-    body: UserDto,
-    res: Response,
-  ): Promise<AgencyEntity & { type: string }> {
-    const currUser = await this.agencyRepository.findOne({
-      where: { username: body.username },
-      select: {
-        id: true,
-        username: true,
-        password: true,
-      },
-      relations: {
-        profile: true,
-        developers: {
-          frameworks: true,
-        },
-        jobs: true,
-        tests: true,
-        trainings: true,
-      },
-      order: {
-        developers: {
-          id: 'ASC',
-        },
-        jobs: {
-          id: 'ASC',
-        },
-        tests: {
-          id: 'ASC',
-        },
-        trainings: {
-          id: 'ASC',
-        },
-      },
+  async signIn(body: UserDto): Promise<TokenDto> {
+    const currUser = await this.userRepository.findOne({
+      where: { username: body.username, entity_role: 'agency' },
     });
 
     if (!currUser)
@@ -110,32 +82,79 @@ export class AgencyAuthService {
         'Invalid email and/or password, please try again.',
       );
 
+    const now = new Date();
+
     if (!currUser.registered_at) {
-      const now = new Date();
       currUser.registered_at = now;
-      await this.agencyRepository.save({
-        id: currUser.id,
-        registered_at: now,
-      });
+      await this.userRepository.update(
+        { id: currUser.id },
+        {
+          registered_at: now,
+        },
+      );
     }
 
-    const token = this.jwtService.createToken({
-      payload: {
-        id: currUser.id,
-        role: 'agency',
-        type: 'signin',
+    let currSession = await this.sessionRepository.findOne({
+      where: { user: { id: currUser.id } },
+      relations: { auth: true },
+    });
+
+    if (!currSession) {
+      currSession = await this.sessionRepository.save({
+        user: currUser,
+        signed_at: now,
+      });
+
+      await this.authRepository.save({
+        session: currSession,
+        state: 'signin',
+        requested_at: now,
+      });
+    } else {
+      await this.sessionRepository.update(
+        { id: currSession.id },
+        {
+          signed_at: now,
+        },
+      );
+
+      if (currSession.auth)
+        await this.authRepository.update(
+          { id: currSession.auth.id },
+          {
+            state: 'signin',
+            requested_at: now,
+          },
+        );
+      else
+        await this.authRepository.save({
+          session: currSession,
+          state: 'signin',
+          requested_at: now,
+        });
+    }
+
+    const maxAge = 1 * 60 * 60;
+
+    const token = this.jwtService.createToken(
+      {
+        payload: {
+          id: currSession.id,
+        },
       },
-    });
+      maxAge,
+    );
 
-    res.cookie('session', token, {
-      httpOnly: true,
-      sameSite: 'none',
-      secure: true,
-      maxAge: 1 * 60 * 60 * 1000,
-    });
+    return { token, maxAge };
+  }
 
-    delete currUser.password;
-
-    return { ...currUser, type: 'signin' };
+  async signOut(
+    session: SessionEntity & {
+      user: UserEntity & {
+        entity: AgencyEntity;
+      };
+    },
+  ): Promise<void> {
+    await this.sessionRepository.delete({ id: session.id });
   }
 }

@@ -1,7 +1,6 @@
 import {
   Entity,
   PrimaryGeneratedColumn,
-  Column,
   OneToOne,
   OneToMany,
   JoinColumn,
@@ -12,25 +11,19 @@ import { AgencyDeveloperEntity } from './agency_developer.entity';
 import { AgencyJobEntity } from './agency_job.entity';
 import { AgencyTestEntity } from './agency_test.entity';
 import { AgencyTrainingEntity } from './agency_training.entity';
+import { UserEntity } from '../user.entity';
 
 @Entity({ name: 'agencies' })
 export class AgencyEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column()
-  username: string;
-
-  @Column()
-  password: string;
-
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  @Column({ type: 'timestamp with time zone', nullable: true })
-  registered_at: Date;
-
-  @OneToOne(() => AgencyProfileEntity, (profile) => profile.agency)
+  @OneToOne(() => AgencyProfileEntity, (profile) => profile.agency, {
+    nullable: true,
+  })
   @JoinColumn()
   profile: AgencyProfileEntity;
 
@@ -45,4 +38,10 @@ export class AgencyEntity {
 
   @OneToMany(() => AgencyTrainingEntity, (training) => training.agency)
   trainings: AgencyTrainingEntity[];
+
+  @OneToOne(() => UserEntity, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn()
+  user: UserEntity;
 }
