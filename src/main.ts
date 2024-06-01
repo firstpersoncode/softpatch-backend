@@ -19,7 +19,12 @@ async function bootstrap() {
       }
     },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-    allowedHeaders: ['Content-Type', 'X-Header-Authentication', 'X-Token'],
+    allowedHeaders: [
+      'Content-Type',
+      'X-Header-Authentication',
+      'X-Admin-Register',
+      'X-Token',
+    ],
     credentials: true,
   });
 

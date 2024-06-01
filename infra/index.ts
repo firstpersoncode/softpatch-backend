@@ -31,6 +31,10 @@ const environment = [
     name: 'HEADER_AUTHENTICATION_KEY',
     value: process.env.HEADER_AUTHENTICATION_KEY,
   },
+  {
+    name: 'ADMIN_REGISTER_KEY',
+    value: process.env.ADMIN_REGISTER_KEY,
+  },
   { name: 'JWT_SECRET', value: process.env.JWT_SECRET },
   { name: 'DB_HOST', value: process.env.DB_HOST },
   { name: 'DB_PORT', value: process.env.DB_PORT },
