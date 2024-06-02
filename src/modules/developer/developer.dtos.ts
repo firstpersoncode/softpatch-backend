@@ -1,5 +1,3 @@
-import { FrameworkDto } from 'src/modules/framework/framework.dtos';
-
 export class EducationDto {
   id?: number;
   name: string;
@@ -19,6 +17,12 @@ export class ExperienceDto {
   title: string;
   company: string;
   year: string;
+}
+
+export class FrameworkDto {
+  id?: number;
+  name: string;
+  created_at?: Date | string;
 }
 
 export class ProjectDto {
