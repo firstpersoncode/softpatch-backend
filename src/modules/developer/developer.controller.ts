@@ -35,15 +35,11 @@ export class DeveloperController {
   async getSession(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
   ): Promise<
     SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     }
   > {
     delete session.user.password;
@@ -70,9 +66,7 @@ export class DeveloperController {
   async signOut(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
   ): Promise<MessageDto> {
     await this.developerAuthService.signOut(session);
@@ -94,9 +88,7 @@ export class DeveloperController {
   async requestPasswordVerification(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
     @Body() body: OTPDto,
   ): Promise<MessageDto> {
@@ -126,9 +118,7 @@ export class DeveloperController {
   async updatePassword(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
     @Body() body: UserPasswordDto,
   ): Promise<MessageDto> {
@@ -142,9 +132,7 @@ export class DeveloperController {
   async saveProfile(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
     @Body() body: DeveloperDto,
   ): Promise<MessageDto> {
@@ -158,9 +146,7 @@ export class DeveloperController {
   async close(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
   ): Promise<MessageDto> {
     await this.developerProfileService.close(session);

@@ -1,25 +1,25 @@
 import { UnauthorizedException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { TokenDto, UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { JWTService } from 'src/services/jwt.service';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { AuthEntity } from 'src/entities/auth.entity';
+import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
+import { SessionRepository } from 'src/repositories/session.repository';
+import { UserRepository } from 'src/repositories/user.repository';
+import { AuthRepository } from 'src/repositories/auth.repository';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
 
 @Injectable()
 export class DeveloperAuthService {
   constructor(
-    @InjectRepository(SessionEntity)
-    private readonly sessionRepository: Repository<SessionEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(AuthEntity)
-    private readonly authRepository: Repository<AuthEntity>,
-    @InjectRepository(DeveloperEntity)
-    private readonly developerRepository: Repository<DeveloperEntity>,
+    private readonly sessionRepository: SessionRepository,
+    private readonly userRepository: UserRepository,
+    private readonly authRepository: AuthRepository,
+    private readonly developerRepository: DeveloperRepository,
+    private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
   ) {}
 
@@ -34,32 +34,39 @@ export class DeveloperAuthService {
 
     const encryptedPassword = await encodePassword(body.password);
 
-    const newUser = await this.userRepository.save({
-      username: body.username,
-      password: encryptedPassword,
-      entity_role: 'developer',
-      registered_at: now,
-    });
+    return this.entityTransactionService.transaction<TokenDto>(
+      async (entityManager) => {
+        const { userRepository, sessionRepository, developerRepository } =
+          this.transactionalRepositories(entityManager);
 
-    const session = await this.sessionRepository.save({
-      user: newUser,
-      signed_at: now,
-    });
+        const newUser = await userRepository.save({
+          username: body.username,
+          password: encryptedPassword,
+          entity_role: 'developer',
+          registered_at: now,
+        });
 
-    await this.developerRepository.save({ user: newUser });
+        const session = await sessionRepository.save({
+          user: newUser,
+          signed_at: now,
+        });
 
-    const maxAge = 1 * 60 * 60;
+        await developerRepository.save({ user: newUser });
 
-    const token = this.jwtService.createToken(
-      {
-        payload: {
-          id: session.id,
-        },
+        const maxAge = 1 * 60 * 60;
+
+        const token = this.jwtService.createToken(
+          {
+            payload: {
+              id: session.id,
+            },
+          },
+          maxAge,
+        );
+
+        return { token, maxAge };
       },
-      maxAge,
     );
-
-    return { token, maxAge };
   }
 
   async signIn(body: UserDto): Promise<TokenDto> {
@@ -84,77 +91,92 @@ export class DeveloperAuthService {
 
     const now = new Date();
 
-    if (!currUser.registered_at) {
-      currUser.registered_at = now;
-      await this.userRepository.update(
-        { id: currUser.id },
-        {
-          registered_at: now,
-        },
-      );
-    }
+    return this.entityTransactionService.transaction<TokenDto>(
+      async (entityManager) => {
+        const { userRepository, sessionRepository, authRepository } =
+          this.transactionalRepositories(entityManager);
 
-    let currSession = await this.sessionRepository.findOne({
-      where: { user: { id: currUser.id } },
-      relations: { auth: true },
-    });
+        if (!currUser.registered_at) {
+          currUser.registered_at = now;
+          await userRepository.update(
+            { id: currUser.id },
+            {
+              registered_at: now,
+            },
+          );
+        }
 
-    if (!currSession) {
-      currSession = await this.sessionRepository.save({
-        user: currUser,
-        signed_at: now,
-      });
+        let currSession = await sessionRepository.findOne({
+          where: { user: { id: currUser.id } },
+          relations: { auth: true },
+        });
 
-      await this.authRepository.save({
-        session: currSession,
-        state: 'signin',
-        requested_at: now,
-      });
-    } else {
-      await this.sessionRepository.update(
-        { id: currSession.id },
-        {
-          signed_at: now,
-        },
-      );
+        if (!currSession) {
+          currSession = await sessionRepository.save({
+            user: currUser,
+            signed_at: now,
+          });
 
-      if (currSession.auth)
-        await this.authRepository.update(
-          { id: currSession.auth.id },
-          {
+          await authRepository.save({
+            session: currSession,
             state: 'signin',
             requested_at: now,
+          });
+        } else {
+          await sessionRepository.update(
+            { id: currSession.id },
+            {
+              signed_at: now,
+            },
+          );
+
+          if (currSession.auth)
+            await authRepository.update(
+              { id: currSession.auth.id },
+              {
+                state: 'signin',
+                requested_at: now,
+              },
+            );
+          else
+            await authRepository.save({
+              session: currSession,
+              state: 'signin',
+              requested_at: now,
+            });
+        }
+
+        const maxAge = 1 * 60 * 60;
+
+        const token = this.jwtService.createToken(
+          {
+            payload: {
+              id: currSession.id,
+            },
           },
+          maxAge,
         );
-      else
-        await this.authRepository.save({
-          session: currSession,
-          state: 'signin',
-          requested_at: now,
-        });
-    }
 
-    const maxAge = 1 * 60 * 60;
-
-    const token = this.jwtService.createToken(
-      {
-        payload: {
-          id: currSession.id,
-        },
+        return { token, maxAge };
       },
-      maxAge,
     );
-
-    return { token, maxAge };
   }
 
   async signOut(
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
   ): Promise<void> {
     await this.sessionRepository.delete({ id: session.id });
+  }
+
+  private transactionalRepositories(entityManager: EntityManager) {
+    return {
+      sessionRepository: this.sessionRepository.transactional(entityManager),
+      userRepository: this.userRepository.transactional(entityManager),
+      authRepository: this.authRepository.transactional(entityManager),
+      developerRepository:
+        this.developerRepository.transactional(entityManager),
+    };
   }
 }

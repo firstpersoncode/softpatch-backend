@@ -38,15 +38,11 @@ export class AdminController {
   async getSession(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AdminEntity;
-      };
+      user: UserEntity<AdminEntity>;
     },
   ): Promise<
     SessionEntity & {
-      user: UserEntity & {
-        entity: AdminEntity;
-      };
+      user: UserEntity<AdminEntity>;
     }
   > {
     delete session.user.password;
@@ -78,9 +74,7 @@ export class AdminController {
   async signOut(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AdminEntity;
-      };
+      user: UserEntity<AdminEntity>;
     },
   ): Promise<MessageDto> {
     await this.adminAuthService.signOut(session);
@@ -102,9 +96,7 @@ export class AdminController {
   async requestPasswordVerification(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AdminEntity;
-      };
+      user: UserEntity<AdminEntity>;
     },
     @Body() body: OTPDto,
   ): Promise<MessageDto> {
@@ -134,9 +126,7 @@ export class AdminController {
   async updatePassword(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AdminEntity;
-      };
+      user: UserEntity<AdminEntity>;
     },
     @Body() body: UserPasswordDto,
   ): Promise<MessageDto> {
@@ -151,9 +141,7 @@ export class AdminController {
   async getUsers(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AdminEntity;
-      };
+      user: UserEntity<AdminEntity>;
     },
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     return this.adminUsersService.getUsers(session);

@@ -7,7 +7,6 @@ import { DeveloperEducationEntity } from 'src/entities/developer/developer_educa
 import { DeveloperCertificationEntity } from 'src/entities/developer/developer_certification.entity';
 import { DeveloperExperienceEntity } from 'src/entities/developer/developer_experience.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer/developer_project.entity';
-import { FrameworkEntity } from 'src/entities/framework.entity';
 import { DeveloperAuthService } from './developer-auth.service';
 import { DeveloperRequestPasswordService } from './developer-request-password.service';
 import { JWTService } from 'src/services/jwt.service';
@@ -18,33 +17,56 @@ import { SessionEntity } from 'src/entities/session.entity';
 import { AuthEntity } from 'src/entities/auth.entity';
 import { AdminEntity } from 'src/entities/admin/admin.entity';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { UserRepository } from 'src/repositories/user.repository';
+import { SessionRepository } from 'src/repositories/session.repository';
+import { AuthRepository } from 'src/repositories/auth.repository';
+import { AdminRepository } from 'src/repositories/admin/admin.repository';
+import { AgencyRepository } from 'src/repositories/agency/agency.repository';
+import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { DeveloperProfileRepository } from 'src/repositories/developer/developer_profile.repository';
+import { DeveloperEducationRepository } from 'src/repositories/developer/developer_education.repository';
+import { DeveloperCertificationRepository } from 'src/repositories/developer/developer_certification.repository';
+import { DeveloperExperienceRepository } from 'src/repositories/developer/developer_experience.repository';
+import { DeveloperProjectRepository } from 'src/repositories/developer/developer_project.repository';
+
+const ENTITIES = [
+  AdminEntity,
+  AgencyEntity,
+  DeveloperEntity,
+  DeveloperProfileEntity,
+  DeveloperEducationEntity,
+  DeveloperCertificationEntity,
+  DeveloperExperienceEntity,
+  DeveloperProjectEntity,
+];
+const REPOSITORIES = [
+  AdminRepository,
+  AgencyRepository,
+  DeveloperRepository,
+  DeveloperProfileRepository,
+  DeveloperEducationRepository,
+  DeveloperCertificationRepository,
+  DeveloperExperienceRepository,
+  DeveloperProjectRepository,
+];
+const SESSION_ENTITIES = [UserEntity, SessionEntity, AuthEntity];
+const SESSION_REPOSITORES = [UserRepository, SessionRepository, AuthRepository];
+const ISOLATED_SERVICES = [
+  DeveloperAuthService,
+  DeveloperRequestPasswordService,
+  DeveloperProfileService,
+];
+const SERVICES = [EntityTransactionService, SendgridService, JWTService];
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      UserEntity,
-      SessionEntity,
-      AuthEntity,
-      DeveloperEntity,
-      DeveloperProfileEntity,
-      DeveloperEducationEntity,
-      DeveloperCertificationEntity,
-      DeveloperExperienceEntity,
-      DeveloperProjectEntity,
-
-      AdminEntity,
-      AgencyEntity,
-
-      FrameworkEntity,
-    ]),
-  ],
   controllers: [DeveloperController],
+  imports: [TypeOrmModule.forFeature([...SESSION_ENTITIES, ...ENTITIES])],
   providers: [
-    DeveloperAuthService,
-    DeveloperRequestPasswordService,
-    DeveloperProfileService,
-    SendgridService,
-    JWTService,
+    ...SESSION_REPOSITORES,
+    ...REPOSITORIES,
+    ...ISOLATED_SERVICES,
+    ...SERVICES,
   ],
 })
 export class DeveloperModule {}

@@ -26,5 +26,5 @@ export class AdminEntity {
     onDelete: 'CASCADE',
   })
   @JoinColumn()
-  user: UserEntity;
+  user: UserEntity<AdminEntity>;
 }

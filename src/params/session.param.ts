@@ -29,9 +29,7 @@ class ParseSessionPipe implements PipeTransform {
 
   async transform(token: any): Promise<
     SessionEntity & {
-      user: UserEntity & {
-        entity: AdminEntity | AgencyEntity | DeveloperEntity;
-      };
+      user: UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>;
     }
   > {
     if (!token) return null;
