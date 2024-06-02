@@ -8,6 +8,9 @@ import {
 } from 'typeorm';
 import { UserEntity } from './user.entity';
 import { AuthEntity } from './auth.entity';
+import { AdminEntity } from './admin/admin.entity';
+import { AgencyEntity } from './agency/agency.entity';
+import { DeveloperEntity } from './developer/developer.entity';
 
 @Entity({ name: 'sessions' })
 export class SessionEntity {
@@ -30,5 +33,5 @@ export class SessionEntity {
     onDelete: 'CASCADE',
   })
   @JoinColumn()
-  user: UserEntity;
+  user: UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>;
 }

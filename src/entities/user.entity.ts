@@ -8,7 +8,7 @@ import {
 import { SessionEntity } from './session.entity';
 
 @Entity({ name: 'users' })
-export class UserEntity {
+export class UserEntity<EntityType> {
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -32,4 +32,6 @@ export class UserEntity {
 
   @OneToOne(() => SessionEntity, (session) => session.user)
   session: SessionEntity;
+
+  entity: EntityType;
 }

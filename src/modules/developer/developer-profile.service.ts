@@ -1,6 +1,4 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Injectable } from '@nestjs/common';
 import {
   CertificationDto,
   DeveloperDto,
@@ -9,70 +7,92 @@ import {
   ProjectDto,
 } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { DeveloperProjectEntity } from 'src/entities/developer/developer_project.entity';
-import { DeveloperProfileEntity } from 'src/entities/developer/developer_profile.entity';
-import { DeveloperEducationEntity } from 'src/entities/developer/developer_education.entity';
-import { DeveloperCertificationEntity } from 'src/entities/developer/developer_certification.entity';
-import { DeveloperExperienceEntity } from 'src/entities/developer/developer_experience.entity';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
+import { SessionRepository } from 'src/repositories/session.repository';
+import { UserRepository } from 'src/repositories/user.repository';
+import { DeveloperProfileRepository } from 'src/repositories/developer/developer_profile.repository';
+import { DeveloperEducationRepository } from 'src/repositories/developer/developer_education.repository';
+import { DeveloperCertificationRepository } from 'src/repositories/developer/developer_certification.repository';
+import { DeveloperExperienceRepository } from 'src/repositories/developer/developer_experience.repository';
+import { DeveloperProjectRepository } from 'src/repositories/developer/developer_project.repository';
+import { EntityManager } from 'typeorm';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
 
 @Injectable()
 export class DeveloperProfileService {
   constructor(
-    @InjectRepository(SessionEntity)
-    private readonly sessionRepository: Repository<SessionEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(DeveloperProfileEntity)
-    private readonly developerProfileRepository: Repository<DeveloperProfileEntity>,
-    @InjectRepository(DeveloperEducationEntity)
-    private readonly developerEducationRepository: Repository<DeveloperEducationEntity>,
-    @InjectRepository(DeveloperCertificationEntity)
-    private readonly developerCertificationRepository: Repository<DeveloperCertificationEntity>,
-    @InjectRepository(DeveloperExperienceEntity)
-    private readonly developerExperienceRepository: Repository<DeveloperExperienceEntity>,
-    @InjectRepository(DeveloperProjectEntity)
-    private readonly developerProjectRepository: Repository<DeveloperProjectEntity>,
+    private readonly sessionRepository: SessionRepository,
+    private readonly userRepository: UserRepository,
+    private readonly developerProfileRepository: DeveloperProfileRepository,
+    private readonly developerEducationRepository: DeveloperEducationRepository,
+    private readonly developerCertificationRepository: DeveloperCertificationRepository,
+    private readonly developerExperienceRepository: DeveloperExperienceRepository,
+    private readonly developerProjectRepository: DeveloperProjectRepository,
+    private readonly entityTransactionService: EntityTransactionService,
   ) {}
 
   async saveProfile(
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
     body: DeveloperDto,
   ): Promise<void> {
-    try {
-      const entity = session.user.entity;
+    const entity = session.user.entity;
 
-      if (body.educations?.length)
-        await this.saveEducations(entity, body.educations);
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const {
+          developerEducationRepository,
+          developerCertificationRepository,
+          developerExperienceRepository,
+          developerProjectRepository,
+          developerProfileRepository,
+        } = this.transactionalRepositories(entityManager);
 
-      if (body.certifications?.length)
-        await this.saveCertifications(entity, body.certifications);
+        if (body.educations?.length)
+          await this.saveEducations(
+            entity,
+            developerEducationRepository,
+            body.educations,
+          );
 
-      if (body.experiences?.length)
-        await this.saveExperiences(entity, body.experiences);
+        if (body.certifications?.length)
+          await this.saveCertifications(
+            entity,
+            developerCertificationRepository,
+            body.certifications,
+          );
 
-      if (body.projects?.length) await this.saveProjects(entity, body.projects);
+        if (body.experiences?.length)
+          await this.saveExperiences(
+            entity,
+            developerExperienceRepository,
+            body.experiences,
+          );
 
-      await this.developerProfileRepository.save({
-        ...body.profile,
-        developer: entity,
-      });
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
+        if (body.projects?.length)
+          await this.saveProjects(
+            entity,
+            developerProjectRepository,
+            body.projects,
+          );
+
+        await developerProfileRepository.save({
+          ...body.profile,
+          developer: entity,
+        });
+      },
+    );
   }
 
   async saveEducations(
     entity: DeveloperEntity,
+    repository: DeveloperEducationRepository,
     educations: EducationDto[],
   ): Promise<void> {
     for (const education of educations) {
-      await this.developerEducationRepository.save({
+      await repository.save({
         ...education,
         developer: entity,
       });
@@ -81,10 +101,11 @@ export class DeveloperProfileService {
 
   async saveCertifications(
     entity: DeveloperEntity,
+    repository: DeveloperCertificationRepository,
     certifications: CertificationDto[],
   ): Promise<void> {
     for (const certification of certifications) {
-      await this.developerCertificationRepository.save({
+      await repository.save({
         ...certification,
         developer: entity,
       });
@@ -93,10 +114,11 @@ export class DeveloperProfileService {
 
   async saveExperiences(
     entity: DeveloperEntity,
+    repository: DeveloperExperienceRepository,
     experiences: ExperienceDto[],
   ): Promise<void> {
     for (const experience of experiences) {
-      await this.developerExperienceRepository.save({
+      await repository.save({
         ...experience,
         developer: entity,
       });
@@ -105,13 +127,14 @@ export class DeveloperProfileService {
 
   async saveProjects(
     entity: DeveloperEntity,
+    repository: DeveloperProjectRepository,
     projects: ProjectDto[],
   ): Promise<void> {
     for (const project of projects) {
       const frameworks = project.frameworks.filter((f) => f.id);
       const customFrameworks = project.frameworks.filter((f) => !f.id);
 
-      await this.developerProjectRepository.save({
+      await repository.save({
         ...project,
         frameworks,
         custom_frameworks: customFrameworks,
@@ -122,15 +145,36 @@ export class DeveloperProfileService {
 
   async close(
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: DeveloperEntity;
-      };
+      user: UserEntity<DeveloperEntity>;
     },
   ): Promise<void> {
-    await this.userRepository.save({
-      id: session.user.id,
-      active: false,
-    });
-    await this.sessionRepository.delete({ id: session.id });
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { userRepository, sessionRepository } =
+          this.transactionalRepositories(entityManager);
+        await userRepository.save({
+          id: session.user.id,
+          active: false,
+        });
+        await sessionRepository.delete({ id: session.id });
+      },
+    );
+  }
+
+  private transactionalRepositories(entityManager: EntityManager) {
+    return {
+      sessionRepository: this.sessionRepository.transactional(entityManager),
+      userRepository: this.userRepository.transactional(entityManager),
+      developerProfileRepository:
+        this.developerProfileRepository.transactional(entityManager),
+      developerEducationRepository:
+        this.developerEducationRepository.transactional(entityManager),
+      developerCertificationRepository:
+        this.developerCertificationRepository.transactional(entityManager),
+      developerExperienceRepository:
+        this.developerExperienceRepository.transactional(entityManager),
+      developerProjectRepository:
+        this.developerProjectRepository.transactional(entityManager),
+    };
   }
 }

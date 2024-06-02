@@ -43,5 +43,5 @@ export class AgencyEntity {
     onDelete: 'CASCADE',
   })
   @JoinColumn()
-  user: UserEntity;
+  user: UserEntity<AgencyEntity>;
 }

@@ -3,8 +3,7 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { EntityManager, Not } from 'typeorm';
 import { AdminEntity } from 'src/entities/admin/admin.entity';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
@@ -16,31 +15,30 @@ import { InvitedUserDto } from './admin.dtos';
 import { AVAILABLE_ROLES } from 'src/utils/const';
 import { UserEntity } from 'src/entities/user.entity';
 import { SessionEntity } from 'src/entities/session.entity';
-import { AuthEntity } from 'src/entities/auth.entity';
+import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
+import { AgencyRepository } from 'src/repositories/agency/agency.repository';
+import { AdminRepository } from 'src/repositories/admin/admin.repository';
+import { AuthRepository } from 'src/repositories/auth.repository';
+import { UserRepository } from 'src/repositories/user.repository';
+import { SessionRepository } from 'src/repositories/session.repository';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
 
 @Injectable()
 export class AdminUsersService {
   constructor(
-    @InjectRepository(SessionEntity)
-    private readonly sessionRepository: Repository<SessionEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(AuthEntity)
-    private readonly authRepository: Repository<AuthEntity>,
-    @InjectRepository(AdminEntity)
-    private readonly adminRepository: Repository<AdminEntity>,
-    @InjectRepository(AgencyEntity)
-    private readonly agencyRepository: Repository<AgencyEntity>,
-    @InjectRepository(DeveloperEntity)
-    private readonly developerRepository: Repository<DeveloperEntity>,
+    private readonly sessionRepository: SessionRepository,
+    private readonly userRepository: UserRepository,
+    private readonly authRepository: AuthRepository,
+    private readonly adminRepository: AdminRepository,
+    private readonly agencyRepository: AgencyRepository,
+    private readonly developerRepository: DeveloperRepository,
+    private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
   ) {}
 
   async getUsers(
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AdminEntity;
-      };
+      user: UserEntity<AdminEntity>;
     },
   ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
     const admins = await this.adminRepository.find({
@@ -114,30 +112,37 @@ export class AdminUsersService {
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
 
-    const invitedUser = await this.userRepository.save({
-      username: body.username,
-      password: encryptedPassword,
-      entity_role: 'admin',
-    });
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { userRepository, adminRepository } =
+          this.transactionalRepositories(entityManager);
 
-    await this.adminRepository.save({ user: invitedUser });
+        const invitedUser = await userRepository.save({
+          username: body.username,
+          password: encryptedPassword,
+          entity_role: 'admin',
+        });
 
-    const emailTemplate = {
-      subject: 'You are invited as an Admin of Softpatch',
-      to: invitedUser.username,
-      html: `
-        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-        <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
-        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-        <a href="https://admin.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
-        `,
-    };
+        await adminRepository.save({ user: invitedUser });
 
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
+        const emailTemplate = {
+          subject: 'You are invited as an Admin of Softpatch',
+          to: invitedUser.username,
+          html: `
+          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
+          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+          <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+          <a href="https://admin.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+          `,
+        };
+
+        try {
+          await this.sendgridService.send(emailTemplate as MailDataRequired);
+        } catch (err) {
+          throw new InternalServerErrorException(err.message);
+        }
+      },
+    );
   }
 
   async inviteAgency(body: InvitedUserDto): Promise<void> {
@@ -150,30 +155,37 @@ export class AdminUsersService {
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
 
-    const invitedUser = await this.userRepository.save({
-      username: body.username,
-      password: encryptedPassword,
-      entity_role: 'agency',
-    });
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { userRepository, agencyRepository } =
+          this.transactionalRepositories(entityManager);
 
-    await this.agencyRepository.save({ user: invitedUser });
+        const invitedUser = await userRepository.save({
+          username: body.username,
+          password: encryptedPassword,
+          entity_role: 'agency',
+        });
 
-    const emailTemplate = {
-      subject: 'You are invited as an Agency of Softpatch',
-      to: invitedUser.username,
-      html: `
-        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-        <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
-        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-        <a href="https://agency.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
-        `,
-    };
+        await agencyRepository.save({ user: invitedUser });
 
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
+        const emailTemplate = {
+          subject: 'You are invited as an Agency of Softpatch',
+          to: invitedUser.username,
+          html: `
+          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
+          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+          <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+          <a href="https://agency.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+          `,
+        };
+
+        try {
+          await this.sendgridService.send(emailTemplate as MailDataRequired);
+        } catch (err) {
+          throw new InternalServerErrorException(err.message);
+        }
+      },
+    );
   }
 
   async inviteDeveloper(body: InvitedUserDto): Promise<void> {
@@ -186,29 +198,48 @@ export class AdminUsersService {
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
 
-    const invitedUser = await this.userRepository.save({
-      username: body.username,
-      password: encryptedPassword,
-      entity_role: 'developer',
-    });
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { userRepository, developerRepository } =
+          this.transactionalRepositories(entityManager);
 
-    await this.developerRepository.save({ user: invitedUser });
+        const invitedUser = await userRepository.save({
+          username: body.username,
+          password: encryptedPassword,
+          entity_role: 'developer',
+        });
 
-    const emailTemplate = {
-      subject: 'You are invited as a Developer of Softpatch',
-      to: invitedUser.username,
-      html: `
-        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-        <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
-        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-        <a href="https://developers.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
-        `,
+        await developerRepository.save({ user: invitedUser });
+
+        const emailTemplate = {
+          subject: 'You are invited as a Developer of Softpatch',
+          to: invitedUser.username,
+          html: `
+          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
+          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+          <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+          <a href="https://developers.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+          `,
+        };
+
+        try {
+          await this.sendgridService.send(emailTemplate as MailDataRequired);
+        } catch (err) {
+          throw new InternalServerErrorException(err.message);
+        }
+      },
+    );
+  }
+
+  private transactionalRepositories(entityManager: EntityManager) {
+    return {
+      sessionRepository: this.sessionRepository.transactional(entityManager),
+      userRepository: this.userRepository.transactional(entityManager),
+      authRepository: this.authRepository.transactional(entityManager),
+      adminRepository: this.adminRepository.transactional(entityManager),
+      agencyRepository: this.agencyRepository.transactional(entityManager),
+      developerRepository:
+        this.developerRepository.transactional(entityManager),
     };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
   }
 }

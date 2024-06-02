@@ -32,15 +32,11 @@ export class AgencyController {
   async getSession(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AgencyEntity;
-      };
+      user: UserEntity<AgencyEntity>;
     },
   ): Promise<
     SessionEntity & {
-      user: UserEntity & {
-        entity: AgencyEntity;
-      };
+      user: UserEntity<AgencyEntity>;
     }
   > {
     delete session.user.password;
@@ -67,9 +63,7 @@ export class AgencyController {
   async signOut(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AgencyEntity;
-      };
+      user: UserEntity<AgencyEntity>;
     },
   ): Promise<MessageDto> {
     await this.agencyAuthService.signOut(session);
@@ -91,9 +85,7 @@ export class AgencyController {
   async requestPasswordVerification(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AgencyEntity;
-      };
+      user: UserEntity<AgencyEntity>;
     },
     @Body() body: OTPDto,
   ): Promise<MessageDto> {
@@ -123,9 +115,7 @@ export class AgencyController {
   async updatePassword(
     @Session()
     session: SessionEntity & {
-      user: UserEntity & {
-        entity: AgencyEntity;
-      };
+      user: UserEntity<AgencyEntity>;
     },
     @Body() body: UserPasswordDto,
   ): Promise<MessageDto> {
