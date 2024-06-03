@@ -31,42 +31,55 @@ import { DeveloperExperienceRepository } from 'src/repositories/developer/develo
 import { DeveloperProjectRepository } from 'src/repositories/developer/developer_project.repository';
 
 const ENTITIES = [
+  UserEntity,
+  SessionEntity,
+  AuthEntity,
   AdminEntity,
   AgencyEntity,
   DeveloperEntity,
+];
+
+const RELATIONAL_ENTITIES = [
   DeveloperProfileEntity,
   DeveloperEducationEntity,
   DeveloperCertificationEntity,
   DeveloperExperienceEntity,
   DeveloperProjectEntity,
 ];
+
 const REPOSITORIES = [
+  UserRepository,
+  SessionRepository,
+  AuthRepository,
   AdminRepository,
   AgencyRepository,
   DeveloperRepository,
+];
+
+const RELATIONAL_REPOSITORIES = [
   DeveloperProfileRepository,
   DeveloperEducationRepository,
   DeveloperCertificationRepository,
   DeveloperExperienceRepository,
   DeveloperProjectRepository,
 ];
-const SESSION_ENTITIES = [UserEntity, SessionEntity, AuthEntity];
-const SESSION_REPOSITORES = [UserRepository, SessionRepository, AuthRepository];
-const ISOLATED_SERVICES = [
+
+const SERVICES = [
   DeveloperAuthService,
   DeveloperRequestPasswordService,
   DeveloperProfileService,
 ];
-const SERVICES = [EntityTransactionService, SendgridService, JWTService];
+
+const ADD_ONS = [EntityTransactionService, SendgridService, JWTService];
 
 @Module({
   controllers: [DeveloperController],
-  imports: [TypeOrmModule.forFeature([...SESSION_ENTITIES, ...ENTITIES])],
+  imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],
   providers: [
-    ...SESSION_REPOSITORES,
     ...REPOSITORIES,
-    ...ISOLATED_SERVICES,
+    ...RELATIONAL_REPOSITORIES,
     ...SERVICES,
+    ...ADD_ONS,
   ],
 })
 export class DeveloperModule {}
