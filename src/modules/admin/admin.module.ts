@@ -20,25 +20,44 @@ import { AdminRepository } from 'src/repositories/admin/admin.repository';
 import { AgencyRepository } from 'src/repositories/agency/agency.repository';
 import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
 
-const ENTITIES = [AdminEntity, AgencyEntity, DeveloperEntity];
-const REPOSITORIES = [AdminRepository, AgencyRepository, DeveloperRepository];
-const SESSION_ENTITIES = [UserEntity, SessionEntity, AuthEntity];
-const SESSION_REPOSITORES = [UserRepository, SessionRepository, AuthRepository];
-const ISOLATED_SERVICES = [
+const ENTITIES = [
+  UserEntity,
+  SessionEntity,
+  AuthEntity,
+  AdminEntity,
+  AgencyEntity,
+  DeveloperEntity,
+];
+
+const RELATIONAL_ENTITIES = [];
+
+const REPOSITORIES = [
+  UserRepository,
+  SessionRepository,
+  AuthRepository,
+  AdminRepository,
+  AgencyRepository,
+  DeveloperRepository,
+];
+
+const RELATIONAL_REPOSITORIES = [];
+
+const SERVICES = [
   AdminAuthService,
   AdminRequestPasswordService,
   AdminUsersService,
 ];
-const SERVICES = [EntityTransactionService, SendgridService, JWTService];
+
+const ADD_ONS = [EntityTransactionService, SendgridService, JWTService];
 
 @Module({
   controllers: [AdminController],
-  imports: [TypeOrmModule.forFeature([...SESSION_ENTITIES, ...ENTITIES])],
+  imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],
   providers: [
-    ...SESSION_REPOSITORES,
     ...REPOSITORIES,
-    ...ISOLATED_SERVICES,
+    ...RELATIONAL_REPOSITORIES,
     ...SERVICES,
+    ...ADD_ONS,
   ],
 })
 export class AdminModule {}
