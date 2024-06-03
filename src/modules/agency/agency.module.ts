@@ -18,22 +18,48 @@ import { AdminEntity } from 'src/entities/admin/admin.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { AdminRepository } from 'src/repositories/admin/admin.repository';
 import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
+import { AgencyProfileService } from './agency-profile.service';
+import { AgencyProfileEntity } from 'src/entities/agency/agency_profile.entity';
+import { AgencyProfileRepository } from 'src/repositories/agency/agency_profile.repository';
 
-const ENTITIES = [AdminEntity, AgencyEntity, DeveloperEntity];
-const REPOSITORIES = [AdminRepository, AgencyRepository, DeveloperRepository];
-const SESSION_ENTITIES = [UserEntity, SessionEntity, AuthEntity];
-const SESSION_REPOSITORES = [UserRepository, SessionRepository, AuthRepository];
-const ISOLATED_SERVICES = [AgencyAuthService, AgencyRequestPasswordService];
-const SERVICES = [EntityTransactionService, SendgridService, JWTService];
+const ENTITIES = [
+  UserEntity,
+  SessionEntity,
+  AuthEntity,
+  AdminEntity,
+  AgencyEntity,
+  DeveloperEntity,
+];
+
+const RELATIONAL_ENTITIES = [AgencyProfileEntity];
+
+const REPOSITORIES = [
+  UserRepository,
+  SessionRepository,
+  AuthRepository,
+  AdminRepository,
+  AgencyRepository,
+  DeveloperRepository,
+];
+
+const RELATIONAL_REPOSITORIES = [AgencyProfileRepository];
+
+const SERVICES = [
+  AgencyAuthService,
+  AgencyRequestPasswordService,
+  AgencyProfileService,
+];
+
+const ADD_ONS = [EntityTransactionService, SendgridService, JWTService];
 
 @Module({
   controllers: [AgencyController],
-  imports: [TypeOrmModule.forFeature([...SESSION_ENTITIES, ...ENTITIES])],
+  imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],
   providers: [
-    ...SESSION_REPOSITORES,
     ...REPOSITORIES,
-    ...ISOLATED_SERVICES,
+    ...RELATIONAL_REPOSITORIES,
     ...SERVICES,
+    ...ADD_ONS,
   ],
 })
 export class AgencyModule {}

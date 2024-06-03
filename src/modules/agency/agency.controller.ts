@@ -18,12 +18,15 @@ import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
+import { AgencyDto } from './agency.dtos';
+import { AgencyProfileService } from './agency-profile.service';
 
 @Controller('api/agency')
 export class AgencyController {
   constructor(
     private readonly agencyAuthService: AgencyAuthService,
     private readonly agencyRequestPasswordService: AgencyRequestPasswordService,
+    private readonly agencyProfileService: AgencyProfileService,
   ) {}
 
   @Roles(['agency'])
@@ -121,5 +124,19 @@ export class AgencyController {
   ): Promise<MessageDto> {
     await this.agencyRequestPasswordService.updatePassword(session, body);
     return { message: 'Password updated successfully' };
+  }
+
+  @Roles(['agency'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Post('profile')
+  async saveProfile(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Body() body: AgencyDto,
+  ): Promise<MessageDto> {
+    await this.agencyProfileService.saveProfile(session, body);
+    return { message: 'Profile saved successfully' };
   }
 }
