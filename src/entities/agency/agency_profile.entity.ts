@@ -13,16 +13,37 @@ export class AgencyProfileEntity {
   id: number;
 
   @Column()
-  name_of_person: string;
+  contact_name: string;
+
+  @Column()
+  contact_email: string;
 
   @Column()
   currency: string;
 
   @Column()
+  company_name: string;
+
+  @Column()
   company_email: string;
 
   @Column()
+  address_1: string;
+
+  @Column({ nullable: true })
+  address_2: string;
+
+  @Column()
+  city: string;
+
+  @Column()
+  province: string;
+
+  @Column()
   country: string;
+
+  @Column()
+  zipcode: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
