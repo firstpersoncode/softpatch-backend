@@ -19,9 +19,14 @@ export class AgencyProfileService {
   ): Promise<void> {
     const entity = session.user.entity;
 
-    await this.agencyProfileRepository.save({
-      ...body.profile,
-      agency: entity,
-    });
+    if (body.profile.id) {
+      const data = { ...body.profile };
+      delete data.id;
+      await this.agencyProfileRepository.update({ id: body.profile.id }, data);
+    } else
+      await this.agencyProfileRepository.save({
+        ...body.profile,
+        agency: entity,
+      });
   }
 }

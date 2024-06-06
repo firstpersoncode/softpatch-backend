@@ -1,9 +1,16 @@
 export class ProfileDto {
   id?: number;
-  name_of_person: string;
-  currency: string;
+  company_name: string;
   company_email: string;
+  contact_name: string;
+  contact_email: string;
+  currency: string;
+  address_1: string;
+  address_2?: string;
+  city: string;
+  province: string;
   country: string;
+  zipcode: string;
 }
 
 export class AgencyDto {
