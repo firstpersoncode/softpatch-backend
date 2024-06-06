@@ -6,7 +6,7 @@ export class ProfileDto {
   contact_email: string;
   currency: string;
   address_1: string;
-  address_2: string;
+  address_2?: string;
   city: string;
   province: string;
   country: string;
