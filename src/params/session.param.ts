@@ -90,9 +90,7 @@ class ParseSessionPipe implements PipeTransform {
         where: { user: { id: user.id } },
         relations: {
           profile: true,
-          developers: {
-            frameworks: true,
-          },
+          developers: true,
           jobs: true,
           tests: true,
           trainings: true,
@@ -121,9 +119,8 @@ class ParseSessionPipe implements PipeTransform {
           educations: true,
           certifications: true,
           experiences: true,
-          projects: {
-            frameworks: true,
-          },
+          projects: { frameworks: true },
+          agency: { profile: true },
         },
         order: {
           educations: {

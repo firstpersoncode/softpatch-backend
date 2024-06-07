@@ -20,14 +20,23 @@ import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
 import { AgencyDto } from './agency.dtos';
 import { AgencyProfileService } from './agency-profile.service';
+import { AgencyService } from './agency.service';
 
 @Controller('api/agency')
 export class AgencyController {
   constructor(
+    private readonly agencyService: AgencyService,
     private readonly agencyAuthService: AgencyAuthService,
     private readonly agencyRequestPasswordService: AgencyRequestPasswordService,
     private readonly agencyProfileService: AgencyProfileService,
   ) {}
+
+  @Roles(['agency', 'developer'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Get('agencies')
+  async getAgencies(): Promise<AgencyEntity[]> {
+    return this.agencyService.getAgencies();
+  }
 
   @Roles(['agency'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
