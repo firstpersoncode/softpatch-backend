@@ -21,6 +21,7 @@ import { DeveloperRepository } from 'src/repositories/developer/developer.reposi
 import { AgencyProfileService } from './agency-profile.service';
 import { AgencyProfileEntity } from 'src/entities/agency/agency_profile.entity';
 import { AgencyProfileRepository } from 'src/repositories/agency/agency_profile.repository';
+import { AgencyService } from './agency.service';
 
 const ENTITIES = [
   UserEntity,
@@ -45,6 +46,7 @@ const REPOSITORIES = [
 const RELATIONAL_REPOSITORIES = [AgencyProfileRepository];
 
 const SERVICES = [
+  AgencyService,
   AgencyAuthService,
   AgencyRequestPasswordService,
   AgencyProfileService,

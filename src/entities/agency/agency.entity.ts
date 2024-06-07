@@ -7,11 +7,11 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { AgencyProfileEntity } from './agency_profile.entity';
-import { AgencyDeveloperEntity } from './agency_developer.entity';
 import { AgencyJobEntity } from './agency_job.entity';
 import { AgencyTestEntity } from './agency_test.entity';
 import { AgencyTrainingEntity } from './agency_training.entity';
 import { UserEntity } from '../user.entity';
+import { DeveloperEntity } from '../developer/developer.entity';
 
 @Entity({ name: 'agencies' })
 export class AgencyEntity {
@@ -27,9 +27,6 @@ export class AgencyEntity {
   @JoinColumn()
   profile: AgencyProfileEntity;
 
-  @OneToMany(() => AgencyDeveloperEntity, (developer) => developer.agency)
-  developers: AgencyDeveloperEntity[];
-
   @OneToMany(() => AgencyJobEntity, (job) => job.agency)
   jobs: AgencyJobEntity[];
 
@@ -38,6 +35,9 @@ export class AgencyEntity {
 
   @OneToMany(() => AgencyTrainingEntity, (training) => training.agency)
   trainings: AgencyTrainingEntity[];
+
+  @OneToMany(() => DeveloperEntity, (developer) => developer.agency)
+  developers: DeveloperEntity[];
 
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',

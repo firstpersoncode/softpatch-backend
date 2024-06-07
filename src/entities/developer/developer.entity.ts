@@ -5,6 +5,7 @@ import {
   OneToMany,
   JoinColumn,
   CreateDateColumn,
+  ManyToOne,
 } from 'typeorm';
 import { DeveloperProfileEntity } from './developer_profile.entity';
 import { DeveloperEducationEntity } from './developer_education.entity';
@@ -12,6 +13,7 @@ import { DeveloperCertificationEntity } from './developer_certification.entity';
 import { DeveloperExperienceEntity } from './developer_experience.entity';
 import { DeveloperProjectEntity } from './developer_project.entity';
 import { UserEntity } from '../user.entity';
+import { AgencyEntity } from '../agency/agency.entity';
 
 @Entity({ name: 'developers' })
 export class DeveloperEntity {
@@ -44,6 +46,12 @@ export class DeveloperEntity {
 
   @OneToMany(() => DeveloperProjectEntity, (project) => project.developer)
   projects: DeveloperProjectEntity[];
+
+  @ManyToOne(() => AgencyEntity, (agency) => agency.developers, {
+    nullable: true,
+  })
+  @JoinColumn()
+  agency: AgencyEntity;
 
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',
