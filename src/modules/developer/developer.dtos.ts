@@ -31,6 +31,11 @@ export class ProjectDto {
   frameworks: FrameworkDto[];
 }
 
+export class AgencyDto {
+  id: number;
+  profile: any;
+}
+
 export class ProfileDto {
   id?: number;
   name?: string;
@@ -52,4 +57,5 @@ export class DeveloperDto {
   certifications?: CertificationDto[];
   experiences?: ExperienceDto[];
   projects?: ProjectDto[];
+  agency?: AgencyDto;
 }
