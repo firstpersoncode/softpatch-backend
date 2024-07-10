@@ -1,5 +1,5 @@
 export function validateEmail(email: string) {
-  const emailPattern = /^[\w-\.]+@([\w-]+\.)+[\w-]{1,}$/gi;
+  const emailPattern = /^[\w-\.]+@([\w-]+\.)+[\w-]{2,}$/gi;
   return emailPattern.test(email);
 }
 
