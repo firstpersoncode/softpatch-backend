@@ -13,18 +13,6 @@ export class ProfileDto {
   zipcode: string;
 }
 
-export class AgencyDto {
-  profile?: ProfileDto;
-}
-
-export class DeveloperDto {
-  id?: number;
-  employment_status: string;
-  work_setup: string;
-  work_hours: string;
-  start_date: Date;
-}
-
 export class JobDto {
   id?: number;
   title: string;
@@ -49,4 +37,77 @@ export class TrainingDto {
   link: string;
   duration: string;
   status: string;
+}
+
+export class InvitedDeveloperDto {
+  username: string;
+}
+
+export class EducationDto {
+  id?: number;
+  name: string;
+  start_year: string;
+  end_year: string;
+}
+
+export class CertificationDto {
+  id?: number;
+  name: string;
+  company: string;
+  year: string;
+}
+
+export class ExperienceDto {
+  id?: number;
+  title: string;
+  company: string;
+  year: string;
+}
+
+export class FrameworkDto {
+  id?: number;
+  name: string;
+  created_at?: Date | string;
+}
+
+export class ProjectDto {
+  id?: number;
+  name: string;
+  frameworks: FrameworkDto[];
+}
+
+export class AgencyDto {
+  id: number;
+  profile?: any;
+}
+
+export class DevProfileDto {
+  id?: number;
+  name?: string;
+  age?: number;
+  country?: string;
+  years_of_experience?: number;
+  nationality?: string;
+
+  setting_status?: string;
+  setting_location?: string;
+  setting_work_setup?: string;
+  setting_employment_status?: string;
+  setting_start_work_hours?: string;
+  setting_end_work_hours?: string;
+  setting_start_work_date?: Date;
+
+  phonenumbers?: string;
+  linkedin?: string;
+  about?: string;
+  draft?: boolean;
+}
+
+export class DeveloperDto {
+  profile?: DevProfileDto;
+  educations?: EducationDto[];
+  certifications?: CertificationDto[];
+  experiences?: ExperienceDto[];
+  projects?: ProjectDto[];
+  agency?: AgencyDto;
 }
