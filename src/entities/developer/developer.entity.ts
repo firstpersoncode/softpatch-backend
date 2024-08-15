@@ -53,6 +53,10 @@ export class DeveloperEntity {
   @JoinColumn()
   agency: AgencyEntity;
 
+  @ManyToOne(() => UserEntity, { nullable: true })
+  @JoinColumn()
+  invited_by: AgencyEntity;
+
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',
   })
