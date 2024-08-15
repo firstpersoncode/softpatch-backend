@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import {
   OTPDto,
   UserDto,
@@ -18,9 +18,12 @@ import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
-import { AgencyDto } from './agency.dtos';
+import { AgencyDto, DeveloperDto, InvitedDeveloperDto } from './agency.dtos';
 import { AgencyProfileService } from './agency-profile.service';
 import { AgencyService } from './agency.service';
+import { AgencyDevelopersService } from './agency-developers.service';
+import { DeveloperEntity } from 'src/entities/developer/developer.entity';
+import { AgencyDeveloperProfileService } from './agency-developer-profile.service';
 
 @Controller('api/agency')
 export class AgencyController {
@@ -29,6 +32,8 @@ export class AgencyController {
     private readonly agencyAuthService: AgencyAuthService,
     private readonly agencyRequestPasswordService: AgencyRequestPasswordService,
     private readonly agencyProfileService: AgencyProfileService,
+    private readonly agencyDevelopersService: AgencyDevelopersService,
+    private readonly agencyDeveloperProfileService: AgencyDeveloperProfileService,
   ) {}
 
   @Roles(['agency', 'developer'])
@@ -146,6 +151,66 @@ export class AgencyController {
     @Body() body: AgencyDto,
   ): Promise<MessageDto> {
     await this.agencyProfileService.saveProfile(session, body);
+    return { message: 'Profile saved successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('developers')
+  async getDevelopers(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+  ): Promise<DeveloperEntity[]> {
+    return this.agencyDevelopersService.getDevelopers(session);
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    ValidatorUsernameGuard,
+  )
+  @Post('developers')
+  async inviteDeveloper(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Body() body: InvitedDeveloperDto,
+  ): Promise<MessageDto> {
+    await this.agencyDevelopersService.inviteDeveloper(session, body);
+    return { message: 'Developer invited successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('developers/:id')
+  async getDeveloper(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<DeveloperEntity> {
+    return this.agencyDevelopersService.getDeveloper(session, Number(id));
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('developers/:id')
+  async saveDeveloperProfile(
+    @Param('id') id: string,
+    @Body() body: DeveloperDto,
+  ): Promise<MessageDto> {
+    await this.agencyDeveloperProfileService.saveProfile(Number(id), body);
     return { message: 'Profile saved successfully' };
   }
 }

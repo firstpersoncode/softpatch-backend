@@ -42,9 +42,16 @@ export class ProfileDto {
   age?: number;
   country?: string;
   years_of_experience?: number;
-  location?: string;
-  visibility?: string;
-  preferences?: string;
+  nationality?: string;
+
+  setting_status?: string;
+  setting_location?: string;
+  setting_work_setup?: string;
+  setting_employment_status?: string;
+  setting_start_work_hours?: string;
+  setting_end_work_hours?: string;
+  setting_start_work_date?: Date;
+
   phonenumbers?: string;
   linkedin?: string;
   about?: string;
