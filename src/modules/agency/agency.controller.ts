@@ -18,12 +18,20 @@ import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
-import { AgencyDto, DeveloperDto, InvitedDeveloperDto } from './agency.dtos';
+import {
+  AgencyDto,
+  DeveloperDto,
+  InvitedDeveloperDto,
+  SkillTestDto,
+} from './agency.dtos';
 import { AgencyProfileService } from './agency-profile.service';
 import { AgencyService } from './agency.service';
 import { AgencyDevelopersService } from './agency-developers.service';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { AgencyDeveloperProfileService } from './agency-developer-profile.service';
+import { AgencyTestService } from './agency-test.service';
+import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { CategoryEntity } from 'src/entities/category.entity';
 
 @Controller('api/agency')
 export class AgencyController {
@@ -34,6 +42,7 @@ export class AgencyController {
     private readonly agencyProfileService: AgencyProfileService,
     private readonly agencyDevelopersService: AgencyDevelopersService,
     private readonly agencyDeveloperProfileService: AgencyDeveloperProfileService,
+    private readonly agencyTestService: AgencyTestService,
   ) {}
 
   @Roles(['agency', 'developer'])
@@ -212,5 +221,40 @@ export class AgencyController {
   ): Promise<MessageDto> {
     await this.agencyDeveloperProfileService.saveProfile(Number(id), body);
     return { message: 'Profile saved successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests')
+  async getTests(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+  ): Promise<AgencyTestEntity[]> {
+    return this.agencyTestService.getTests(session);
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('create-test')
+  async createTest(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Body() body: SkillTestDto,
+  ): Promise<MessageDto> {
+    await this.agencyTestService.createTest(session, body);
+    return { message: 'Test saved successfully' };
+  }
+
+  @Roles(['agency'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Get('categories')
+  async getCategories(): Promise<CategoryEntity[]> {
+    return this.agencyService.getCategories();
   }
 }
