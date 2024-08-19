@@ -4,9 +4,11 @@ import {
   Column,
   ManyToOne,
   CreateDateColumn,
+  OneToMany,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
 import { CategoryEntity } from '../category.entity';
+import { AgencyTestFileEntity } from './agency_test-file.entity';
 
 @Entity({ name: 'agency_tests' })
 export class AgencyTestEntity {
@@ -16,16 +18,16 @@ export class AgencyTestEntity {
   @Column()
   title: string;
 
-  @Column()
-  link: string;
+  @Column({ nullable: true })
+  link?: string;
 
   @Column()
   duration: string;
 
-  @Column()
-  passing_score: string;
+  @Column({ nullable: true })
+  passing_score?: string;
 
-  @Column()
+  @Column({ default: 'active' })
   status: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
@@ -38,4 +40,7 @@ export class AgencyTestEntity {
     onDelete: 'CASCADE',
   })
   agency: AgencyEntity;
+
+  @OneToMany(() => AgencyTestFileEntity, (file) => file.test)
+  files: AgencyTestFileEntity[];
 }
