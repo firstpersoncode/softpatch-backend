@@ -34,6 +34,13 @@ import { DeveloperExperienceRepository } from 'src/repositories/developer/develo
 import { DeveloperExperienceEntity } from 'src/entities/developer/developer_experience.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer/developer_project.entity';
 import { DeveloperProjectRepository } from 'src/repositories/developer/developer_project.repository';
+import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { AgencyTestRepository } from 'src/repositories/agency/agency_test.repository';
+import { AgencyTestService } from './agency-test.service';
+import { CategoryEntity } from 'src/entities/category.entity';
+import { CategoryRepository } from 'src/repositories/category.repository';
+import { AgencyTestFileEntity } from 'src/entities/agency/agency_test-file.entity';
+import { AgencyTestFileRepository } from 'src/repositories/agency/agency_test-file.repository';
 
 const ENTITIES = [
   UserEntity,
@@ -47,9 +54,14 @@ const ENTITIES = [
   DeveloperCertificationEntity,
   DeveloperExperienceEntity,
   DeveloperProjectEntity,
+  CategoryEntity,
 ];
 
-const RELATIONAL_ENTITIES = [AgencyProfileEntity];
+const RELATIONAL_ENTITIES = [
+  AgencyProfileEntity,
+  AgencyTestEntity,
+  AgencyTestFileEntity,
+];
 
 const REPOSITORIES = [
   UserRepository,
@@ -63,9 +75,14 @@ const REPOSITORIES = [
   DeveloperCertificationRepository,
   DeveloperExperienceRepository,
   DeveloperProjectRepository,
+  CategoryRepository,
 ];
 
-const RELATIONAL_REPOSITORIES = [AgencyProfileRepository];
+const RELATIONAL_REPOSITORIES = [
+  AgencyProfileRepository,
+  AgencyTestRepository,
+  AgencyTestFileRepository,
+];
 
 const SERVICES = [
   AgencyService,
@@ -74,6 +91,7 @@ const SERVICES = [
   AgencyProfileService,
   AgencyDevelopersService,
   AgencyDeveloperProfileService,
+  AgencyTestService,
 ];
 
 const ADD_ONS = [EntityTransactionService, SendgridService, JWTService];
