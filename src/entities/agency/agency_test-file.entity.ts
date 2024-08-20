@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 import { AgencyTestEntity } from './agency_test.entity';
 
-@Entity({ name: 'files' })
+@Entity({ name: 'agency_test_files' })
 export class AgencyTestFileEntity {
   @PrimaryGeneratedColumn()
   id: number;

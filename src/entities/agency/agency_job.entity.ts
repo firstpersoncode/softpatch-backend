@@ -2,12 +2,10 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   ManyToOne,
-  OneToOne,
   Column,
   CreateDateColumn,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
-import { FileEntity } from '../file.entity';
 
 @Entity({ name: 'agency_jobs' })
 export class AgencyJobEntity {
@@ -31,9 +29,6 @@ export class AgencyJobEntity {
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
-
-  @OneToOne(() => FileEntity)
-  file: FileEntity;
 
   @ManyToOne(() => AgencyEntity, (agency) => agency.jobs, {
     onDelete: 'CASCADE',
