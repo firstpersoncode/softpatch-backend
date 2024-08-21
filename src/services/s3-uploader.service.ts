@@ -3,10 +3,10 @@ import { S3 } from 'aws-sdk';
 
 @Injectable()
 export class S3UploaderService {
-  private readonly bucketName = process.env.AWS_S3_NAME;
-  private readonly region = process.env.AWS_REGION;
-  private readonly accessKey = process.env.AWS_ACCESS_KEY;
-  private readonly secretKey = process.env.AWS_SECRET_KEY;
+  private readonly bucketName = process.env.APP_AWS_S3_NAME;
+  private readonly region = process.env.APP_AWS_REGION;
+  private readonly accessKey = process.env.APP_AWS_ACCESS_KEY;
+  private readonly secretKey = process.env.APP_AWS_SECRET_KEY;
 
   constructor() {}
 
