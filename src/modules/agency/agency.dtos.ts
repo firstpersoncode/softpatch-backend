@@ -1,4 +1,3 @@
-import { AgencyTestFileEntity } from 'src/entities/agency/agency_test-file.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
 
 export class ProfileDto {
@@ -119,5 +118,4 @@ export class SkillTestDto {
   title: string;
   duration: string;
   category: CategoryEntity;
-  files: AgencyTestFileEntity[];
 }
