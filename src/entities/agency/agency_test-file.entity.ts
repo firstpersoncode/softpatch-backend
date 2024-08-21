@@ -16,11 +16,13 @@ export class AgencyTestFileEntity {
   name: string;
 
   @Column({ nullable: true })
-  storage: string;
+  location: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  @ManyToOne(() => AgencyTestEntity, (test) => test.files)
+  @ManyToOne(() => AgencyTestEntity, (test) => test.files, {
+    onDelete: 'CASCADE',
+  })
   test: AgencyTestEntity;
 }
