@@ -49,6 +49,11 @@ const environment = [
   { name: 'ALLOWED_ORIGINS', value: process.env.ALLOWED_ORIGINS },
   { name: 'BUILD_NUMBER', value: ciImageTag },
   { name: 'APP_ENVIRONMENT', value: process.env.APP_ENVIRONMENT },
+
+  { name: 'AWS_REGION', value: process.env.AWS_REGION },
+  { name: 'AWS_ACCESS_KEY', value: process.env.AWS_ACCESS_KEY },
+  { name: 'AWS_SECRET_KEY', value: process.env.AWS_SECRET_KEY },
+  { name: 'AWS_S3_NAME', value: process.env.AWS_S3_NAME },
 ];
 
 // Create a VPC
