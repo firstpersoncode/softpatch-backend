@@ -41,6 +41,7 @@ import { CategoryEntity } from 'src/entities/category.entity';
 import { CategoryRepository } from 'src/repositories/category.repository';
 import { AgencyTestFileEntity } from 'src/entities/agency/agency_test-file.entity';
 import { AgencyTestFileRepository } from 'src/repositories/agency/agency_test-file.repository';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
 
 const ENTITIES = [
   UserEntity,
@@ -94,7 +95,12 @@ const SERVICES = [
   AgencyTestService,
 ];
 
-const ADD_ONS = [EntityTransactionService, SendgridService, JWTService];
+const ADD_ONS = [
+  EntityTransactionService,
+  SendgridService,
+  JWTService,
+  S3UploaderService,
+];
 
 @Module({
   controllers: [AgencyController],

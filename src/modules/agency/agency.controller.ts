@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UploadedFiles,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   OTPDto,
   UserDto,
@@ -32,6 +41,7 @@ import { AgencyDeveloperProfileService } from './agency-developer-profile.servic
 import { AgencyTestService } from './agency-test.service';
 import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
+import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
 export class AgencyController {
@@ -240,14 +250,16 @@ export class AgencyController {
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('create-test')
+  @UseInterceptors(AnyFilesInterceptor())
   async createTest(
     @Session()
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
-    @Body() body: SkillTestDto,
+    @Body() document: SkillTestDto,
+    @UploadedFiles() files: Array<any>,
   ): Promise<MessageDto> {
-    await this.agencyTestService.createTest(session, body);
+    await this.agencyTestService.createTest(session, document, files);
     return { message: 'Test saved successfully' };
   }
 
