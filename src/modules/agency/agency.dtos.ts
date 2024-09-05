@@ -118,4 +118,5 @@ export class SkillTestDto {
   title: string;
   duration: string;
   category: CategoryEntity;
+  files?: any[];
 }
