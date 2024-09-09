@@ -34,12 +34,61 @@ export class AgencyTestService {
     });
   }
 
+  async createTest(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    skillTest: SkillTestDto,
+    files: any[],
+  ): Promise<void> {
+    const user = session.user.entity;
+
+    if (!skillTest.category?.id)
+      throw new BadRequestException('Category is required');
+
+    const category = await this.categoryRepository.findOne({
+      where: { id: skillTest.category.id },
+    });
+
+    if (!category) throw new BadRequestException('Category is required');
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { agencyTestFileRepository, agencyTestRepository } =
+          this.transactionalRepositories(entityManager);
+
+        const test = await agencyTestRepository.save({
+          title: skillTest.title,
+          duration: skillTest.duration,
+          category,
+          agency: user,
+        });
+
+        if (files.length) {
+          for (const file of files) {
+            try {
+              const fileLocation =
+                await this.s3UploaderService.uploadFile(file);
+
+              await agencyTestFileRepository.save({
+                name: file.originalname,
+                location: fileLocation,
+                test,
+              });
+            } catch (err) {
+              console.error(err);
+            }
+          }
+        }
+      },
+    );
+  }
+
   // async createTest(
   //   session: SessionEntity & {
   //     user: UserEntity<AgencyEntity>;
   //   },
   //   body: SkillTestDto,
-  //   files: any[],
   // ): Promise<void> {
   //   const user = session.user.entity;
 
@@ -64,67 +113,18 @@ export class AgencyTestService {
   //         agency: user,
   //       });
 
-  //       if (files.length) {
-  //         for (const file of files) {
-  //           try {
-  //             const fileLocation =
-  //               await this.s3UploaderService.uploadFile(file);
-
-  //             await agencyTestFileRepository.save({
-  //               name: file.originalname,
-  //               location: fileLocation,
-  //               test,
-  //             });
-  //           } catch (err) {
-  //             console.error(err);
-  //           }
+  //       if (Array.isArray(body.files) && body.files.length) {
+  //         for (const file of body.files) {
+  //           await agencyTestFileRepository.save({
+  //             name: file.originalname,
+  //             location: file.location,
+  //             test,
+  //           });
   //         }
   //       }
   //     },
   //   );
   // }
-
-  async createTest(
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    body: SkillTestDto,
-  ): Promise<void> {
-    const user = session.user.entity;
-
-    if (!body.category?.id)
-      throw new BadRequestException('Category is required');
-
-    const category = await this.categoryRepository.findOne({
-      where: { id: body.category.id },
-    });
-
-    if (!category) throw new BadRequestException('Category is required');
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const { agencyTestFileRepository, agencyTestRepository } =
-          this.transactionalRepositories(entityManager);
-
-        const test = await agencyTestRepository.save({
-          title: body.title,
-          duration: body.duration,
-          category,
-          agency: user,
-        });
-
-        if (Array.isArray(body.files) && body.files.length) {
-          for (const file of body.files) {
-            await agencyTestFileRepository.save({
-              name: file.originalname,
-              location: file.location,
-              test,
-            });
-          }
-        }
-      },
-    );
-  }
 
   private transactionalRepositories(entityManager: EntityManager) {
     return {
