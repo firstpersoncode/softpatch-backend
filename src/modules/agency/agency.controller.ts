@@ -4,9 +4,9 @@ import {
   Get,
   Param,
   Post,
-  // UploadedFiles,
+  UploadedFiles,
   UseGuards,
-  // UseInterceptors,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   OTPDto,
@@ -41,6 +41,7 @@ import { AgencyDeveloperProfileService } from './agency-developer-profile.servic
 import { AgencyTestService } from './agency-test.service';
 import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
+import { FilesInterceptor } from '@nestjs/platform-express';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -246,38 +247,38 @@ export class AgencyController {
     return this.agencyTestService.getTests(session);
   }
 
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('create-test')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  async createTest(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Body() body: any,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    const skillTest: SkillTestDto = JSON.parse(body.document);
+    await this.agencyTestService.createTest(session, skillTest, files);
+    return { message: 'Test saved successfully' };
+  }
+
   // @Roles(['agency'])
   // @AuthStates(['signin'])
   // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   // @Post('create-test')
-  // @UseInterceptors(AnyFilesInterceptor())
   // async createTest(
   //   @Session()
   //   session: SessionEntity & {
   //     user: UserEntity<AgencyEntity>;
   //   },
   //   @Body() document: SkillTestDto,
-  //   @UploadedFiles() files: Array<any>,
   // ): Promise<MessageDto> {
-  //   await this.agencyTestService.createTest(session, document, files);
+  //   await this.agencyTestService.createTest(session, document);
   //   return { message: 'Test saved successfully' };
   // }
-
-  @Roles(['agency'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('create-test')
-  async createTest(
-    @Session()
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Body() document: SkillTestDto,
-    // @UploadedFiles() files: Array<any>,
-  ): Promise<MessageDto> {
-    await this.agencyTestService.createTest(session, document);
-    return { message: 'Test saved successfully' };
-  }
 
   @Roles(['agency'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
