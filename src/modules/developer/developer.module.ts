@@ -29,6 +29,7 @@ import { DeveloperEducationRepository } from 'src/repositories/developer/develop
 import { DeveloperCertificationRepository } from 'src/repositories/developer/developer_certification.repository';
 import { DeveloperExperienceRepository } from 'src/repositories/developer/developer_experience.repository';
 import { DeveloperProjectRepository } from 'src/repositories/developer/developer_project.repository';
+import { DeveloperZohoService } from './developer-zoho.service';
 
 const ENTITIES = [
   UserEntity,
@@ -68,6 +69,7 @@ const SERVICES = [
   DeveloperAuthService,
   DeveloperRequestPasswordService,
   DeveloperProfileService,
+  DeveloperZohoService,
 ];
 
 const ADD_ONS = [EntityTransactionService, SendgridService, JWTService];
