@@ -66,3 +66,29 @@ export class DeveloperDto {
   projects?: ProjectDto[];
   agency?: AgencyDto;
 }
+
+export class DeveloperZohoContactDto {
+  Email: string;
+  First_Name: string;
+  Last_Name: string;
+  Phone: string;
+  Mobile: string;
+  Date_of_Birth: string;
+  Mailing_Street: string;
+  Mailing_City: string;
+  Mailing_State: string;
+  Mailing_Zip: string;
+  Mailing_Country: string;
+  Nationality: string;
+  Years_of_Experience: number;
+  Work_Setup: string;
+  Employment_Status: string;
+  Work_Start_Hour: string;
+  Work_End_Hour: string;
+  Work_Start_Date: string;
+  Title: string;
+  Education: string;
+  Certifications: string;
+  Experiences: string;
+  Projects: string;
+}

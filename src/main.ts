@@ -25,7 +25,8 @@ async function bootstrap() {
     allowedHeaders: [
       'Content-Type',
       'X-Header-Authentication',
-      'X-Admin-Register',
+      'X-Admin-Register-Key',
+      'X-Zoho-Consumer-Key',
       'X-Token',
     ],
     credentials: true,
