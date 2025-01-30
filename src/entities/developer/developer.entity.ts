@@ -6,6 +6,7 @@ import {
   JoinColumn,
   CreateDateColumn,
   ManyToOne,
+  Column,
 } from 'typeorm';
 import { DeveloperProfileEntity } from './developer_profile.entity';
 import { DeveloperEducationEntity } from './developer_education.entity';
@@ -19,6 +20,9 @@ import { AgencyEntity } from '../agency/agency.entity';
 export class DeveloperEntity {
   @PrimaryGeneratedColumn()
   id: number;
+
+  @Column({ nullable: true })
+  zoho_ref: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
