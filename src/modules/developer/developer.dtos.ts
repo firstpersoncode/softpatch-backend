@@ -68,6 +68,7 @@ export class DeveloperDto {
 }
 
 export class DeveloperZohoContactDto {
+  id: string;
   Email: string;
   First_Name: string;
   Last_Name: string;
