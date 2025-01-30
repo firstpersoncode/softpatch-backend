@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { DeveloperDto, DeveloperZohoContactDto } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
@@ -162,6 +170,13 @@ export class DeveloperController {
     @Body() body: DeveloperZohoContactDto[],
   ): Promise<MessageDto> {
     await this.developerZohoService.syncContacts(body);
-    return { message: 'Zoho lead sync successfully' };
+    return { message: 'Zoho contacts sync successfully' };
+  }
+
+  @UseGuards(ZohoConsumerGuard)
+  @Delete('zoho/contacts')
+  async deleteContacts(@Query('refs') refs: string): Promise<MessageDto> {
+    await this.developerZohoService.deleteContacts(refs);
+    return { message: 'Zoho contacts delete successfully' };
   }
 }

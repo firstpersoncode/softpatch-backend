@@ -4,7 +4,7 @@ import { DeveloperEducationRepository } from 'src/repositories/developer/develop
 import { DeveloperCertificationRepository } from 'src/repositories/developer/developer_certification.repository';
 import { DeveloperExperienceRepository } from 'src/repositories/developer/developer_experience.repository';
 import { DeveloperProjectRepository } from 'src/repositories/developer/developer_project.repository';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { AgencyRepository } from 'src/repositories/agency/agency.repository';
 import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
@@ -22,6 +22,7 @@ import { DeveloperProjectEntity } from 'src/entities/developer/developer_project
 
 type ContactNormalize = DeveloperProfileEntity & {
   username: string;
+  zoho_ref: string;
   educations: DeveloperEducationEntity[];
   certifications: DeveloperCertificationEntity[];
   experiences: DeveloperExperienceEntity[];
@@ -72,6 +73,27 @@ export class DeveloperZohoService {
     });
   }
 
+  async deleteContacts(refs: string) {
+    const zohoRefs = refs.split(',').map((id: string) => id.trim());
+    const contacts = await this.developerRepository.find({
+      where: { zoho_ref: In(zohoRefs) },
+    });
+
+    return this.entityTransactionService.transaction(async (entityManager) => {
+      const { developerRepository } =
+        this.transactionalRepositories(entityManager);
+      try {
+        for (const contact of contacts) {
+          await developerRepository.delete({ id: contact.id });
+          console.log('Contact deleted', contact.zoho_ref);
+        }
+      } catch (err) {
+        console.error(err.message);
+        throw new InternalServerErrorException('Failed to delete contacts');
+      }
+    });
+  }
+
   private async saveContact(
     contact: ContactNormalize,
     entityManager: EntityManager,
@@ -104,6 +126,7 @@ export class DeveloperZohoService {
     });
 
     const developer = await developerRepository.save({
+      zoho_ref: contact.zoho_ref,
       user: newUser,
       agency,
     });
@@ -193,6 +216,7 @@ export class DeveloperZohoService {
     await this.developerRepository.update(
       { id: developer.id },
       {
+        zoho_ref: contact.zoho_ref,
         agency,
       },
     );
@@ -274,6 +298,7 @@ export class DeveloperZohoService {
 
   private normalizeContact(contact: DeveloperZohoContactDto): ContactNormalize {
     const username = contact.Email;
+    const zoho_ref = contact.id;
     const name = contact.First_Name + ' ' + contact.Last_Name;
     const age =
       new Date().getFullYear() - new Date(contact.Date_of_Birth).getFullYear();
@@ -344,6 +369,7 @@ export class DeveloperZohoService {
 
     return {
       id: null,
+      zoho_ref,
       linkedin: null,
       about: null,
       setting_status: null,
