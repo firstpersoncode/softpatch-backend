@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Post, UseGuards } from '@nestjs/common';
-import { DeveloperDto } from './developer.dtos';
+import { DeveloperDto, DeveloperZohoContactDto } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import {
@@ -20,6 +20,8 @@ import { UserEntity } from 'src/entities/user.entity';
 import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { DeveloperProfileService } from './developer-profile.service';
 import { HeaderGuard } from 'src/guards/header.guard';
+import { DeveloperZohoService } from './developer-zoho.service';
+import { ZohoConsumerGuard } from 'src/guards/zoho-consumer.guard';
 
 @Controller('api/developer')
 export class DeveloperController {
@@ -27,6 +29,7 @@ export class DeveloperController {
     private readonly developerAuthService: DeveloperAuthService,
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
     private readonly developerProfileService: DeveloperProfileService,
+    private readonly developerZohoService: DeveloperZohoService,
   ) {}
 
   @Roles(['developer'])
@@ -151,5 +154,14 @@ export class DeveloperController {
   ): Promise<MessageDto> {
     await this.developerProfileService.close(session);
     return { message: 'Close account successfully' };
+  }
+
+  @UseGuards(ZohoConsumerGuard)
+  @Post('zoho/contacts')
+  async syncContacts(
+    @Body() body: DeveloperZohoContactDto[],
+  ): Promise<MessageDto> {
+    await this.developerZohoService.syncContacts(body);
+    return { message: 'Zoho lead sync successfully' };
   }
 }
