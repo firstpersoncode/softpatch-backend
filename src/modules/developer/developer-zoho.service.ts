@@ -299,9 +299,11 @@ export class DeveloperZohoService {
   private normalizeContact(contact: DeveloperZohoContactDto): ContactNormalize {
     const username = contact.Email;
     const zoho_ref = contact.id;
-    const name = contact.First_Name + ' ' + contact.Last_Name;
-    const age =
-      new Date().getFullYear() - new Date(contact.Date_of_Birth).getFullYear();
+    const name =
+      contact.First_Name + (contact.Last_Name ? ' ' + contact.Last_Name : '');
+    const age = contact.Date_of_Birth
+      ? new Date().getFullYear() - new Date(contact.Date_of_Birth).getFullYear()
+      : null;
     const country = contact.Mailing_Country;
     const nationality = contact.Nationality;
     const years_of_experience = contact.Years_of_Experience;
@@ -311,24 +313,27 @@ export class DeveloperZohoService {
     const setting_employment_status = contact.Employment_Status;
     const setting_start_work_hours = contact.Work_Start_Hour;
     const setting_end_work_hours = contact.Work_End_Hour;
-    const setting_start_work_date = new Date(contact.Work_Start_Date);
+    const setting_start_work_date = contact.Work_Start_Date
+      ? new Date(contact.Work_Start_Date)
+      : null;
     const job_title = contact.Title;
 
-    const educations = contact.Education.split('|').map((education) => {
-      const [degree, name, end_year] = education.split(':');
-      return {
-        id: null,
-        created_at: null,
-        developer: null,
-        degree,
-        name,
-        start_year: String(Number(end_year) - 3),
-        end_year,
-      };
-    });
+    const educations =
+      contact.Education?.split('|').map((education) => {
+        const [degree, name, end_year] = education.split(':');
+        return {
+          id: null,
+          created_at: null,
+          developer: null,
+          degree,
+          name,
+          start_year: String(Number(end_year) - 3),
+          end_year,
+        };
+      }) ?? [];
 
-    const certifications = contact.Certifications.split('|').map(
-      (certification) => {
+    const certifications =
+      contact.Certifications?.split('|').map((certification) => {
         const [name, company, year] = certification.split(':');
         return {
           id: null,
@@ -338,34 +343,35 @@ export class DeveloperZohoService {
           company,
           year,
         };
-      },
-    );
+      }) ?? [];
 
-    const experiences = contact.Experiences.split('|').map((experience) => {
-      const [title, company, end_year] = experience.split(':');
-      return {
-        id: null,
-        created_at: null,
-        developer: null,
-        achievement: null,
-        title,
-        company,
-        start_year: String(Number(end_year) - 1),
-        end_year,
-      };
-    });
+    const experiences =
+      contact.Experiences?.split('|').map((experience) => {
+        const [title, company, end_year] = experience.split(':');
+        return {
+          id: null,
+          created_at: null,
+          developer: null,
+          achievement: null,
+          title,
+          company,
+          start_year: String(Number(end_year) - 1),
+          end_year,
+        };
+      }) ?? [];
 
-    const projects = contact.Projects.split('|').map((project) => {
-      const [name, frameworks] = project.split(':');
-      return {
-        id: null,
-        created_at: null,
-        developer: null,
-        name,
-        custom_frameworks: frameworks.split('-').map((f) => ({ name: f })),
-        frameworks: [],
-      };
-    });
+    const projects =
+      contact.Projects?.split('|').map((project) => {
+        const [name, frameworks] = project.split(':');
+        return {
+          id: null,
+          created_at: null,
+          developer: null,
+          name,
+          custom_frameworks: frameworks.split('-').map((f) => ({ name: f })),
+          frameworks: [],
+        };
+      }) ?? [];
 
     return {
       id: null,
