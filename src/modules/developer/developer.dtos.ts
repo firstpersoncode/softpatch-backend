@@ -75,6 +75,7 @@ export class DeveloperZohoContactDto {
   Phone: string;
   Mobile: string;
   Date_of_Birth: string;
+  Description: string;
   Mailing_Street: string;
   Mailing_City: string;
   Mailing_State: string;
