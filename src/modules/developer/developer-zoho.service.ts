@@ -317,6 +317,7 @@ export class DeveloperZohoService {
       ? new Date(contact.Work_Start_Date)
       : null;
     const job_title = contact.Title;
+    const about = contact.Description;
 
     const educations =
       contact.Education?.split('|').map((education) => {
@@ -377,7 +378,6 @@ export class DeveloperZohoService {
       id: null,
       zoho_ref,
       linkedin: null,
-      about: null,
       setting_status: null,
       draft: true,
       created_at: null,
@@ -388,6 +388,7 @@ export class DeveloperZohoService {
       country,
       job_title,
       nationality,
+      about,
       years_of_experience,
       phonenumber,
       setting_location,
