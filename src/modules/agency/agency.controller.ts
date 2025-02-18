@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
@@ -30,6 +31,7 @@ import { HeaderGuard } from 'src/guards/header.guard';
 import {
   AgencyDto,
   DeveloperDto,
+  DevelopersFiltersDto,
   InvitedDeveloperDto,
   SkillTestDto,
 } from './agency.dtos';
@@ -183,8 +185,23 @@ export class AgencyController {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
+    @Query() filters: DevelopersFiltersDto,
   ): Promise<DeveloperEntity[]> {
-    return this.agencyDevelopersService.getDevelopers(session);
+    return this.agencyDevelopersService.getDevelopers(session, filters);
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('developers/count')
+  async countDevelopers(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query() filters: DevelopersFiltersDto,
+  ): Promise<number> {
+    return this.agencyDevelopersService.countDevelopers(session, filters);
   }
 
   @Roles(['agency'])
