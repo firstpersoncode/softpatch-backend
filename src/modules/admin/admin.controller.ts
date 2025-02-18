@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { AdminEntity } from 'src/entities/admin/admin.entity';
 import {
   OTPDto,
@@ -10,7 +10,7 @@ import { MessageDto } from 'src/dtos/response.dtos';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { InvitedUserDto } from './admin.dtos';
+import { InvitedUserDto, UsersFiltersDto } from './admin.dtos';
 import { Session } from 'src/params/session.param';
 import { ValidatorUsernameGuard } from 'src/guards/validator-username.guard';
 import { ValidatorPasswordGuard } from 'src/guards/validator-password.guard';
@@ -23,6 +23,7 @@ import { UserEntity } from 'src/entities/user.entity';
 import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
 import { AdminRegisterGuard } from 'src/guards/admin-register.guard';
+import { AdminRoles, AdminRolesGuard } from 'src/guards/admin_roles.guard';
 
 @Controller('api/admin')
 export class AdminController {
@@ -143,16 +144,33 @@ export class AdminController {
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },
-  ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
-    return this.adminUsersService.getUsers(session);
+    @Query() filters: UsersFiltersDto,
+  ): Promise<UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>[]> {
+    return this.adminUsersService.getUsers(session, filters);
   }
 
   @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('users/count')
+  async countUsers(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AdminEntity>;
+    },
+    @Query() filters: UsersFiltersDto,
+  ): Promise<number> {
+    return this.adminUsersService.countUsers(session, filters);
+  }
+
+  @Roles(['admin'])
+  @AdminRoles(['root'])
   @AuthStates(['signin'])
   @UseGuards(
     HeaderGuard,
     SessionGuard,
     RolesGuard,
+    AdminRolesGuard,
     AuthStateGuard,
     ValidatorUsernameGuard,
   )
