@@ -36,7 +36,7 @@ export class AgencyProfileEntity {
   @Column()
   city: string;
 
-  @Column()
+  @Column({ nullable: true })
   province: string;
 
   @Column()

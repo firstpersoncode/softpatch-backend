@@ -120,3 +120,13 @@ export class SkillTestDto {
   category: CategoryEntity;
   files?: any[];
 }
+
+export class DevelopersFiltersDto {
+  search?: string;
+  statuses?: string;
+  profileStatuses?: string;
+  sort: 'ASC' | 'DESC';
+  sortBy: string;
+  page: string;
+  limit: string;
+}
