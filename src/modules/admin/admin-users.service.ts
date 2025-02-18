@@ -3,7 +3,16 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { EntityManager, Not } from 'typeorm';
+import {
+  Between,
+  EntityManager,
+  ILike,
+  In,
+  IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+} from 'typeorm';
 import { AdminEntity } from 'src/entities/admin/admin.entity';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
@@ -11,7 +20,7 @@ import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { InvitedUserDto } from './admin.dtos';
+import { InvitedUserDto, UsersFiltersDto } from './admin.dtos';
 import { AVAILABLE_ROLES } from 'src/utils/const';
 import { UserEntity } from 'src/entities/user.entity';
 import { SessionEntity } from 'src/entities/session.entity';
@@ -40,46 +49,138 @@ export class AdminUsersService {
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },
-  ): Promise<(AdminEntity | AgencyEntity | DeveloperEntity)[]> {
-    const admins = await this.adminRepository.find({
-      where: { id: Not(session.user.entity.id) },
-      relations: { user: true, profile: true },
+    filters: UsersFiltersDto,
+  ): Promise<UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>[]> {
+    const filterRoles =
+      filters.roles
+        ?.split?.(',')
+        .map((r) => r.trim())
+        .filter(Boolean) || [];
+    const filterStatuses =
+      filters.statuses
+        ?.split?.(',')
+        .map((r) => r.trim())
+        .filter(Boolean) || [];
+    const isSortByStatus = filters.sortBy === 'status';
+    const filterSort = filters.sort || 'ASC';
+    const filterSortBy = filters.sortBy
+      ? isSortByStatus
+        ? 'registered_at'
+        : filters.sortBy
+      : 'created_at';
+
+    const order = {
+      [filterSortBy]: {
+        direction: filterSort,
+        nulls: isSortByStatus
+          ? filterSort === 'ASC'
+            ? 'FIRST'
+            : 'LAST'
+          : 'LAST',
+      },
+    };
+
+    const where = { id: Not(session.user.id) };
+    if (filterRoles.length) where['entity_role'] = In(filterRoles);
+    if (filterStatuses.length) {
+      if (
+        filterStatuses.includes('invited') &&
+        filterStatuses.includes('registered')
+      ) {
+      } else if (filterStatuses.includes('invited'))
+        where['registered_at'] = IsNull();
+      else if (filterStatuses.includes('registered'))
+        where['registered_at'] = Not(IsNull());
+    }
+
+    if (filters.registered_start && filters.registered_end)
+      where['registered_at'] = Between(
+        new Date(filters.registered_start),
+        new Date(filters.registered_end),
+      );
+    else if (filters.registered_start)
+      where['registered_at'] = MoreThanOrEqual(
+        new Date(filters.registered_start),
+      );
+    else if (filters.registered_end)
+      where['registered_at'] = LessThanOrEqual(
+        new Date(filters.registered_end),
+      );
+
+    if (filters.username)
+      where['username'] = ILike(`%${filters.username.toLowerCase()}%`);
+
+    const page = parseInt(filters.page || '0');
+    const limit = parseInt(filters.limit || '10');
+    const skip = page * limit;
+
+    const records = await this.userRepository.find({
+      where,
       select: {
         id: true,
         created_at: true,
-        user: { username: true, created_at: true, registered_at: true },
+        username: true,
+        registered_at: true,
+        entity_role: true,
       },
-      order: { created_at: 'DESC' },
+      order,
+      skip,
+      take: limit,
     });
 
-    const agencies = await this.agencyRepository.find({
-      relations: { user: true, profile: true },
-      select: {
-        id: true,
-        created_at: true,
-        user: { username: true, created_at: true, registered_at: true },
-      },
-      order: { created_at: 'DESC' },
-    });
+    return records;
+  }
 
-    const developers = await this.developerRepository.find({
-      relations: { user: true, profile: true },
-      select: {
-        id: true,
-        created_at: true,
-        user: { username: true, created_at: true, registered_at: true },
-      },
-      order: { created_at: 'DESC' },
-    });
+  async countUsers(
+    session: SessionEntity & {
+      user: UserEntity<AdminEntity>;
+    },
+    filters: UsersFiltersDto,
+  ): Promise<number> {
+    const filterRoles =
+      filters.roles
+        ?.split?.(',')
+        .map((r) => r.trim())
+        .filter(Boolean) || [];
 
-    return [
-      ...admins.map((a) => ({ ...a, role: 'admin' })),
-      ...agencies.map((a) => ({ ...a, role: 'agency' })),
-      ...developers.map((a) => ({ ...a, role: 'developer' })),
-    ].sort(
-      (a, b) =>
-        new Date(b.created_at).valueOf() - new Date(a.created_at).valueOf(),
-    );
+    const where = { id: Not(session.user.id) };
+    if (filterRoles.length) where['entity_role'] = In(filterRoles);
+
+    const filterStatuses =
+      filters.statuses
+        ?.split?.(',')
+        .map((r) => r.trim())
+        .filter(Boolean) || [];
+
+    if (filterStatuses.length) {
+      if (
+        filterStatuses.includes('invited') &&
+        filterStatuses.includes('registered')
+      ) {
+      } else if (filterStatuses.includes('invited'))
+        where['registered_at'] = IsNull();
+      else if (filterStatuses.includes('registered'))
+        where['registered_at'] = Not(IsNull());
+    }
+
+    if (filters.registered_start && filters.registered_end)
+      where['registered_at'] = Between(
+        new Date(filters.registered_start),
+        new Date(filters.registered_end),
+      );
+    else if (filters.registered_start)
+      where['registered_at'] = MoreThanOrEqual(
+        new Date(filters.registered_start),
+      );
+    else if (filters.registered_end)
+      where['registered_at'] = LessThanOrEqual(
+        new Date(filters.registered_end),
+      );
+
+    if (filters.username)
+      where['username'] = ILike(`%${filters.username.toLowerCase()}%`);
+
+    return this.userRepository.count({ where });
   }
 
   async inviteUser(body: InvitedUserDto): Promise<void> {
@@ -202,6 +303,8 @@ export class AdminUsersService {
       async (entityManager) => {
         const { userRepository, developerRepository } =
           this.transactionalRepositories(entityManager);
+
+        // todo: should sync with zoho
 
         const invitedUser = await userRepository.save({
           username: body.username,
