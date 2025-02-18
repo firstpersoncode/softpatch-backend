@@ -3,7 +3,7 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { EntityManager, ILike, IsNull, Not } from 'typeorm';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
@@ -16,7 +16,7 @@ import { DeveloperRepository } from 'src/repositories/developer/developer.reposi
 import { UserRepository } from 'src/repositories/user.repository';
 import { SessionRepository } from 'src/repositories/session.repository';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { InvitedDeveloperDto } from './agency.dtos';
+import { DevelopersFiltersDto, InvitedDeveloperDto } from './agency.dtos';
 
 @Injectable()
 export class AgencyDevelopersService {
@@ -73,22 +73,234 @@ export class AgencyDevelopersService {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
+    filters: DevelopersFiltersDto,
   ): Promise<DeveloperEntity[]> {
-    const developers = await this.developerRepository.find({
-      where: { agency: { id: session.user.entity.id } },
-      relations: { user: true, profile: true },
+    const filterStatuses =
+      filters.statuses
+        ?.split?.(',')
+        .map((r) => r.trim())
+        .filter(Boolean)
+        .sort() || [];
+
+    const filterProfileStatuses =
+      filters.profileStatuses
+        ?.split?.(',')
+        .map((r) => r.trim())
+        .filter(Boolean)
+        .sort() || [];
+
+    const isSortByStatus = filters.sortBy === 'status';
+    const filterSort = filters.sort || 'ASC';
+    const sorter = {
+      direction: filterSort,
+      nulls: isSortByStatus
+        ? filterSort === 'ASC'
+          ? 'FIRST'
+          : 'LAST'
+        : 'LAST',
+    };
+
+    let order: any = {
+      created_at: sorter,
+    };
+
+    if (filters.sortBy)
+      order = filters.sortBy.split('.').reduceRight((acc: any, cur: string) => {
+        if (cur === 'status') return { user: { registered_at: acc } };
+        return { [cur]: acc };
+      }, sorter);
+
+    let where: any = {
+      agency: { id: session.user.entity.id },
+    };
+
+    const wheres = [];
+
+    if (filterStatuses.length) {
+      if (filterStatuses.includes('accepted')) {
+        where = {
+          ...where,
+          user: [{ registered_at: Not(IsNull()) }],
+        };
+      }
+
+      if (filterStatuses.includes('invited')) {
+        where = {
+          ...where,
+          user: [...(where.user || []), { registered_at: IsNull() }],
+        };
+      }
+    }
+
+    if (filterProfileStatuses.length) {
+      if (filterProfileStatuses.includes('created')) {
+        wheres.push({
+          ...where,
+          profile: { draft: false },
+        });
+      }
+
+      if (filterProfileStatuses.includes('draft')) {
+        wheres.push({
+          ...where,
+          profile: { draft: true },
+        });
+      }
+
+      if (filterProfileStatuses.includes('empty')) {
+        wheres.push({
+          ...where,
+          profile: IsNull(),
+        });
+      }
+    }
+
+    if (filters.search) {
+      wheres.push({
+        ...where,
+        user: Array.isArray(where.user)
+          ? where.user.map((wu) => ({
+              ...wu,
+              username: ILike(`%${filters.search.toLowerCase()}%`),
+            }))
+          : { username: ILike(`%${filters.search.toLowerCase()}%`) },
+      });
+
+      wheres.push({
+        ...where,
+        profile: {
+          ...where.profile,
+          name: ILike(`%${filters.search.toLowerCase()}%`),
+        },
+      });
+
+      wheres.push({
+        ...where,
+        profile: {
+          ...where.profile,
+          job_title: ILike(`%${filters.search.toLowerCase()}%`),
+        },
+      });
+    }
+
+    if (!wheres.length) wheres.push(where);
+
+    const page = parseInt(filters.page || '0');
+    const limit = parseInt(filters.limit || '10');
+    const skip = page * limit;
+
+    const records = await this.developerRepository.find({
+      where: wheres,
+      relations: { user: true, profile: true, agency: true },
       select: {
         id: true,
         created_at: true,
         user: { username: true, created_at: true, registered_at: true },
       },
-      order: { created_at: 'DESC' },
+      order,
+      skip,
+      take: limit,
     });
 
-    return developers.sort(
-      (a, b) =>
-        new Date(b.created_at).valueOf() - new Date(a.created_at).valueOf(),
-    );
+    return records;
+  }
+
+  async countDevelopers(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    filters: DevelopersFiltersDto,
+  ): Promise<number> {
+    const filterStatuses =
+      filters.statuses
+        ?.split?.(',')
+        .map((r) => r.trim())
+        .filter(Boolean)
+        .sort() || [];
+
+    const filterProfileStatuses =
+      filters.profileStatuses
+        ?.split?.(',')
+        .map((r) => r.trim())
+        .filter(Boolean)
+        .sort() || [];
+
+    let where: any = {
+      agency: { id: session.user.entity.id },
+    };
+
+    const wheres = [];
+
+    if (filterStatuses.length) {
+      if (filterStatuses.includes('accepted')) {
+        where = {
+          ...where,
+          user: [{ registered_at: Not(IsNull()) }],
+        };
+      }
+
+      if (filterStatuses.includes('invited')) {
+        where = {
+          ...where,
+          user: [...(where.user || []), { registered_at: IsNull() }],
+        };
+      }
+    }
+
+    if (filterProfileStatuses.length) {
+      if (filterProfileStatuses.includes('created')) {
+        wheres.push({
+          ...where,
+          profile: { draft: false },
+        });
+      }
+
+      if (filterProfileStatuses.includes('draft')) {
+        wheres.push({
+          ...where,
+          profile: { draft: true },
+        });
+      }
+
+      if (filterProfileStatuses.includes('empty')) {
+        wheres.push({
+          ...where,
+          profile: IsNull(),
+        });
+      }
+    }
+
+    if (filters.search) {
+      wheres.push({
+        ...where,
+        user: Array.isArray(where.user)
+          ? where.user.map((wu) => ({
+              ...wu,
+              username: ILike(`%${filters.search.toLowerCase()}%`),
+            }))
+          : { username: ILike(`%${filters.search.toLowerCase()}%`) },
+      });
+
+      wheres.push({
+        ...where,
+        profile: {
+          ...where.profile,
+          name: ILike(`%${filters.search.toLowerCase()}%`),
+        },
+      });
+
+      wheres.push({
+        ...where,
+        profile: {
+          ...where.profile,
+          job_title: ILike(`%${filters.search.toLowerCase()}%`),
+        },
+      });
+    }
+
+    if (!wheres.length) wheres.push(where);
+
+    return this.developerRepository.count({ where: wheres });
   }
 
   async inviteDeveloper(
