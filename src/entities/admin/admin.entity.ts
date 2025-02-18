@@ -4,6 +4,7 @@ import {
   CreateDateColumn,
   OneToOne,
   JoinColumn,
+  Column,
 } from 'typeorm';
 import { UserEntity } from '../user.entity';
 import { AdminProfileEntity } from './admin_profile.entity';
@@ -12,6 +13,9 @@ import { AdminProfileEntity } from './admin_profile.entity';
 export class AdminEntity {
   @PrimaryGeneratedColumn()
   id: number;
+
+  @Column({ default: 'default' })
+  role: string;
 
   @OneToOne(() => AdminProfileEntity, (profile) => profile.admin, {
     nullable: true,
