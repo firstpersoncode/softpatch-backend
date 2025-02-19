@@ -34,6 +34,7 @@ import {
   DevelopersFiltersDto,
   InvitedDeveloperDto,
   SkillTestDto,
+  TestsFiltersDto,
 } from './agency.dtos';
 import { AgencyProfileService } from './agency-profile.service';
 import { AgencyService } from './agency.service';
@@ -260,42 +261,52 @@ export class AgencyController {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
+    @Query() filters: TestsFiltersDto,
   ): Promise<AgencyTestEntity[]> {
-    return this.agencyTestService.getTests(session);
+    return this.agencyTestService.getTests(session, filters);
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/count')
+  async countTests(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query() filters: TestsFiltersDto,
+  ): Promise<number> {
+    return this.agencyTestService.countTests(session, filters);
   }
 
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('create-test')
-  @UseInterceptors(FilesInterceptor('files', 10))
   async createTest(
     @Session()
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
-    @Body() body: any,
-    @UploadedFiles() files: Array<any>,
+    @Body() body: SkillTestDto,
   ): Promise<MessageDto> {
-    const skillTest: SkillTestDto = JSON.parse(body.document);
-    await this.agencyTestService.createTest(session, skillTest, files);
-    return { message: 'Test saved successfully' };
+    const test = await this.agencyTestService.createTest(session, body);
+    return { message: 'Test saved successfully', data: test.id };
   }
 
-  // @Roles(['agency'])
-  // @AuthStates(['signin'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  // @Post('create-test')
-  // async createTest(
-  //   @Session()
-  //   session: SessionEntity & {
-  //     user: UserEntity<AgencyEntity>;
-  //   },
-  //   @Body() document: SkillTestDto,
-  // ): Promise<MessageDto> {
-  //   await this.agencyTestService.createTest(session, document);
-  //   return { message: 'Test saved successfully' };
-  // }
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('upload-test-file')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  async uploadTestFile(
+    @Query('testId') testId: number,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    await this.agencyTestService.uploadTestFile(testId, files);
+    return { message: 'Test saved successfully' };
+  }
 
   @Roles(['agency'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)

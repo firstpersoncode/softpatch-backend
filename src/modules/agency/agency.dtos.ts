@@ -116,7 +116,9 @@ export class DeveloperDto {
 
 export class SkillTestDto {
   title: string;
-  duration: string;
+  duration_minutes: number;
+  duration_hours: number;
+  duration_days: number;
   category: CategoryEntity;
   files?: any[];
 }
@@ -125,6 +127,15 @@ export class DevelopersFiltersDto {
   search?: string;
   statuses?: string;
   profileStatuses?: string;
+  sort: 'ASC' | 'DESC';
+  sortBy: string;
+  page: string;
+  limit: string;
+}
+
+export class TestsFiltersDto {
+  search?: string;
+  categories?: string;
   sort: 'ASC' | 'DESC';
   sortBy: string;
   page: string;
