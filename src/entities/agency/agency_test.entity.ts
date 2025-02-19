@@ -22,13 +22,13 @@ export class AgencyTestEntity {
   link?: string;
 
   @Column({ nullable: true })
-  duration_minutes: number;
+  duration_minutes?: number;
 
   @Column({ nullable: true })
-  duration_hours: number;
+  duration_hours?: number;
 
   @Column({ nullable: true })
-  duration_days: number;
+  duration_days?: number;
 
   @Column({ nullable: true })
   passing_score?: string;
