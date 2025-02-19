@@ -7,8 +7,15 @@ export class S3UploaderService {
   private readonly region = process.env.APP_AWS_REGION;
   private readonly accessKey = process.env.APP_AWS_ACCESS_KEY;
   private readonly secretKey = process.env.APP_AWS_SECRET_KEY;
+  private sdk: S3;
 
-  constructor() {}
+  constructor() {
+    this.sdk = new S3({
+      region: this.region,
+      accessKeyId: this.accessKey,
+      secretAccessKey: this.secretKey,
+    });
+  }
 
   async uploadFile(file: any): Promise<string> {
     const location = await this.uploadS3(file);
@@ -16,8 +23,6 @@ export class S3UploaderService {
   }
 
   private async uploadS3(file: any): Promise<string> {
-    const s3 = this.getS3();
-
     const params = {
       Bucket: this.bucketName,
       Key: file.originalname,
@@ -26,18 +31,10 @@ export class S3UploaderService {
     };
 
     return new Promise((resolve, reject) => {
-      s3.upload(params, (err, data) => {
+      this.sdk.upload(params, (err, data) => {
         if (err) reject(err.message);
         resolve(data.Location);
       });
-    });
-  }
-
-  private getS3() {
-    return new S3({
-      region: this.region,
-      accessKeyId: this.accessKey,
-      secretAccessKey: this.secretKey,
     });
   }
 }
