@@ -4,4 +4,5 @@ export class MessageDto {
   statusCode?: number;
   token?: string;
   maxAge?: number;
+  data?: any;
 }
