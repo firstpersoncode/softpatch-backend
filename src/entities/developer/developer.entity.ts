@@ -57,7 +57,9 @@ export class DeveloperEntity {
   @JoinColumn()
   agency: AgencyEntity;
 
-  @ManyToOne(() => UserEntity, { nullable: true })
+  @ManyToOne(() => AgencyEntity, (agency) => agency.developers, {
+    nullable: true,
+  })
   @JoinColumn()
   invited_by: AgencyEntity;
 

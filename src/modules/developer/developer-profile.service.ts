@@ -101,7 +101,15 @@ export class DeveloperProfileService {
           );
 
         await developerProfileRepository.save({
-          ...body.profile,
+          name: body.profile.name,
+          age: body.profile.age,
+          country: body.profile.country,
+          job_title: body.profile.job_title,
+          years_of_experience: body.profile.years_of_experience,
+          nationality: body.profile.nationality,
+          phonenumber: body.profile.phonenumber,
+          about: body.profile.about,
+          draft: body.profile.draft,
           developer: entity,
         });
       },

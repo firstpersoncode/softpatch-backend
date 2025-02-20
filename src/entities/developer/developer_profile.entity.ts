@@ -71,14 +71,3 @@ export class DeveloperProfileEntity {
   })
   developer: DeveloperEntity;
 }
-
-// {
-// 	"name": "Name",
-// 	"age": 17,
-// 	"country": "SG",
-// 	"years_of_experience": 2,
-// 	"location": "SG",
-// 	"visibility": "Public",
-// 	"preferences": ".",
-// 	"phonenumber": "12345678"
-// }
