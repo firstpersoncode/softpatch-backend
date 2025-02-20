@@ -4,7 +4,7 @@ export class InvitedUserDto {
 }
 
 export class UsersFiltersDto {
-  username?: string;
+  search?: string;
   roles?: string;
   statuses?: string;
   registered_start?: string;

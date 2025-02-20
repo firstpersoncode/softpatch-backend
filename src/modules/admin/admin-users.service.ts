@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
+  And,
   Between,
   EntityManager,
   ILike,
@@ -60,7 +61,8 @@ export class AdminUsersService {
       filters.statuses
         ?.split?.(',')
         .map((r) => r.trim())
-        .filter(Boolean) || [];
+        .filter(Boolean)
+        .sort() || [];
     const isSortByStatus = filters.sortBy === 'status';
     const filterSort = filters.sort || 'ASC';
     const filterSortBy = filters.sortBy
@@ -80,42 +82,85 @@ export class AdminUsersService {
       },
     };
 
-    const where = { id: Not(session.user.id) };
-    if (filterRoles.length) where['entity_role'] = In(filterRoles);
-    if (filterStatuses.length) {
-      if (
-        filterStatuses.includes('invited') &&
-        filterStatuses.includes('registered')
-      ) {
-      } else if (filterStatuses.includes('invited'))
-        where['registered_at'] = IsNull();
-      else if (filterStatuses.includes('registered'))
-        where['registered_at'] = Not(IsNull());
+    let where: any = { id: Not(session.user.id) };
+    const wheres = [];
+
+    if (filters.search) {
+      where = {
+        ...where,
+        username: ILike(`%${filters.search.toLowerCase()}%`),
+      };
     }
 
-    if (filters.registered_start && filters.registered_end)
-      where['registered_at'] = Between(
-        new Date(filters.registered_start),
-        new Date(filters.registered_end),
-      );
-    else if (filters.registered_start)
-      where['registered_at'] = MoreThanOrEqual(
-        new Date(filters.registered_start),
-      );
-    else if (filters.registered_end)
-      where['registered_at'] = LessThanOrEqual(
-        new Date(filters.registered_end),
-      );
+    if (filters.registered_start && filters.registered_end) {
+      where = {
+        ...where,
+        registered_at: Between(
+          new Date(filters.registered_start),
+          new Date(filters.registered_end),
+        ),
+      };
+    } else if (filters.registered_start) {
+      where = {
+        ...where,
+        registered_at: MoreThanOrEqual(new Date(filters.registered_start)),
+      };
+    } else if (filters.registered_end) {
+      where = {
+        ...where,
+        registered_at: LessThanOrEqual(new Date(filters.registered_end)),
+      };
+    }
 
-    if (filters.username)
-      where['username'] = ILike(`%${filters.username.toLowerCase()}%`);
+    if (filterRoles.length) {
+      where = {
+        ...where,
+        entity_role: In(filterRoles),
+      };
+    }
+
+    if (filterStatuses.length) {
+      if (filterStatuses.includes('invited')) {
+        if (where.registered_at) {
+          where = {
+            ...where,
+            registered_at: And(IsNull(), where.registered_at),
+          };
+
+          wheres.push(where);
+        } else {
+          wheres.push({
+            ...where,
+            registered_at: IsNull(),
+          });
+        }
+      }
+
+      if (filterStatuses.includes('registered')) {
+        if (where.registered_at) {
+          where = {
+            ...where,
+            registered_at: And(Not(IsNull()), where.registered_at),
+          };
+
+          wheres.push(where);
+        } else {
+          wheres.push({
+            ...where,
+            registered_at: Not(IsNull()),
+          });
+        }
+      }
+    }
+
+    if (!wheres.length) wheres.push(where);
 
     const page = parseInt(filters.page || '0');
     const limit = parseInt(filters.limit || '10');
     const skip = page * limit;
 
     const records = await this.userRepository.find({
-      where,
+      where: wheres,
       select: {
         id: true,
         created_at: true,
@@ -142,45 +187,87 @@ export class AdminUsersService {
         ?.split?.(',')
         .map((r) => r.trim())
         .filter(Boolean) || [];
-
-    const where = { id: Not(session.user.id) };
-    if (filterRoles.length) where['entity_role'] = In(filterRoles);
-
     const filterStatuses =
       filters.statuses
         ?.split?.(',')
         .map((r) => r.trim())
-        .filter(Boolean) || [];
+        .filter(Boolean)
+        .sort() || [];
 
-    if (filterStatuses.length) {
-      if (
-        filterStatuses.includes('invited') &&
-        filterStatuses.includes('registered')
-      ) {
-      } else if (filterStatuses.includes('invited'))
-        where['registered_at'] = IsNull();
-      else if (filterStatuses.includes('registered'))
-        where['registered_at'] = Not(IsNull());
+    let where: any = { id: Not(session.user.id) };
+    const wheres = [];
+
+    if (filters.search) {
+      where = {
+        ...where,
+        username: ILike(`%${filters.search.toLowerCase()}%`),
+      };
     }
 
-    if (filters.registered_start && filters.registered_end)
-      where['registered_at'] = Between(
-        new Date(filters.registered_start),
-        new Date(filters.registered_end),
-      );
-    else if (filters.registered_start)
-      where['registered_at'] = MoreThanOrEqual(
-        new Date(filters.registered_start),
-      );
-    else if (filters.registered_end)
-      where['registered_at'] = LessThanOrEqual(
-        new Date(filters.registered_end),
-      );
+    if (filters.registered_start && filters.registered_end) {
+      where = {
+        ...where,
+        registered_at: Between(
+          new Date(filters.registered_start),
+          new Date(filters.registered_end),
+        ),
+      };
+    } else if (filters.registered_start) {
+      where = {
+        ...where,
+        registered_at: MoreThanOrEqual(new Date(filters.registered_start)),
+      };
+    } else if (filters.registered_end) {
+      where = {
+        ...where,
+        registered_at: LessThanOrEqual(new Date(filters.registered_end)),
+      };
+    }
 
-    if (filters.username)
-      where['username'] = ILike(`%${filters.username.toLowerCase()}%`);
+    if (filterRoles.length) {
+      where = {
+        ...where,
+        entity_role: In(filterRoles),
+      };
+    }
 
-    return this.userRepository.count({ where });
+    if (filterStatuses.length) {
+      if (filterStatuses.includes('invited')) {
+        if (where.registered_at) {
+          where = {
+            ...where,
+            registered_at: And(IsNull(), where.registered_at),
+          };
+
+          wheres.push(where);
+        } else {
+          wheres.push({
+            ...where,
+            registered_at: IsNull(),
+          });
+        }
+      }
+
+      if (filterStatuses.includes('registered')) {
+        if (where.registered_at) {
+          where = {
+            ...where,
+            registered_at: And(Not(IsNull()), where.registered_at),
+          };
+
+          wheres.push(where);
+        } else {
+          wheres.push({
+            ...where,
+            registered_at: Not(IsNull()),
+          });
+        }
+      }
+    }
+
+    if (!wheres.length) wheres.push(where);
+
+    return this.userRepository.count({ where: wheres });
   }
 
   async inviteUser(body: InvitedUserDto): Promise<void> {
@@ -197,6 +284,7 @@ export class AdminUsersService {
         break;
       }
       case 'developer': {
+        // todo: should sync with zoho
         await this.inviteDeveloper(body);
         break;
       }
