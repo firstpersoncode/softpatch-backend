@@ -75,7 +75,22 @@ export class AgencyDeveloperProfileService {
           );
 
         await developerProfileRepository.save({
-          ...body.profile,
+          name: body.profile.name,
+          age: body.profile.age,
+          country: body.profile.country,
+          job_title: body.profile.job_title,
+          years_of_experience: body.profile.years_of_experience,
+          nationality: body.profile.nationality,
+          phonenumber: body.profile.phonenumber,
+          about: body.profile.about,
+          setting_status: body.profile.setting_status,
+          setting_location: body.profile.setting_location,
+          setting_work_setup: body.profile.setting_work_setup,
+          setting_employment_status: body.profile.setting_employment_status,
+          setting_start_work_hours: body.profile.setting_start_work_hours,
+          setting_end_work_hours: body.profile.setting_end_work_hours,
+          setting_start_work_date: body.profile.setting_start_work_date,
+          draft: body.profile.draft,
           developer: entity,
         });
       },
