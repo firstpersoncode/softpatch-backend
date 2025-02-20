@@ -102,6 +102,7 @@ export class AgencyDeveloperProfileService {
     repository: DeveloperEducationRepository,
     educations: EducationDto[],
   ): Promise<void> {
+    await repository.delete({ developer: { id: entity.id } });
     for (const education of educations) {
       await repository.save({
         ...education,
@@ -115,6 +116,7 @@ export class AgencyDeveloperProfileService {
     repository: DeveloperCertificationRepository,
     certifications: CertificationDto[],
   ): Promise<void> {
+    await repository.delete({ developer: { id: entity.id } });
     for (const certification of certifications) {
       await repository.save({
         ...certification,
@@ -128,6 +130,7 @@ export class AgencyDeveloperProfileService {
     repository: DeveloperExperienceRepository,
     experiences: ExperienceDto[],
   ): Promise<void> {
+    await repository.delete({ developer: { id: entity.id } });
     for (const experience of experiences) {
       await repository.save({
         ...experience,
@@ -141,6 +144,7 @@ export class AgencyDeveloperProfileService {
     repository: DeveloperProjectRepository,
     projects: ProjectDto[],
   ): Promise<void> {
+    await repository.delete({ developer: { id: entity.id } });
     for (const project of projects) {
       const frameworks = project.frameworks.filter((f) => f.id);
       const customFrameworks = project.frameworks.filter((f) => !f.id);
