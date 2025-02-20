@@ -321,7 +321,7 @@ export class AdminUsersService {
           <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
           <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-          <a href="https://admin.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+          <div style="text-align:center"><a href="${process.env.APP_FRONTEND_ADMIN_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
           `,
         };
 
@@ -364,7 +364,7 @@ export class AdminUsersService {
           <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
           <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-          <a href="https://agency.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+          <div style="text-align:center"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
           `,
         };
 
@@ -409,7 +409,7 @@ export class AdminUsersService {
           <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
           <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-          <a href="https://developers.softpatch.online/signin" target="_blank"><button style="width: 100%; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a>
+          <div style="text-align:center"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
           `,
         };
 
