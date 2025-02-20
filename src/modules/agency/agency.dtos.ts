@@ -90,6 +90,7 @@ export class DevProfileDto {
   country?: string;
   years_of_experience?: number;
   nationality?: string;
+  job_title?: string;
 
   setting_status?: string;
   setting_location?: string;
@@ -99,7 +100,7 @@ export class DevProfileDto {
   setting_end_work_hours?: string;
   setting_start_work_date?: Date;
 
-  phonenumbers?: string;
+  phonenumber?: string;
   linkedin?: string;
   about?: string;
   draft?: boolean;
