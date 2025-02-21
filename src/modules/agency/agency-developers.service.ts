@@ -75,12 +75,55 @@ export class AgencyDevelopersService {
     },
     filters: DevelopersFiltersDto,
   ): Promise<DeveloperEntity[]> {
+    const query = this.developerRepository
+      .createQueryBuilder('developer')
+      .select([
+        'developer.id',
+        'developer.created_at',
+        'developer.zoho_ref',
+        'user.id',
+        'user.username',
+        'user.created_at',
+        'user.registered_at',
+        'profile.id',
+        'profile.name',
+        'profile.job_title',
+        'profile.draft',
+        'agency.id',
+        'agency.created_at',
+      ])
+      .leftJoin('developer.user', 'user')
+      .leftJoin('developer.profile', 'profile')
+      .leftJoin('developer.agency', 'agency');
+
+    let where: string = 'agency.id = :agencyId';
+    let params: any = { agencyId: session.user.entity.id };
+
+    if (filters.search) {
+      where +=
+        ' AND (LOWER(user.username) LIKE :search OR LOWER(profile.name) LIKE :search OR LOWER(profile.job_title) LIKE :search)';
+      params = { ...params, search: `%${filters.search.toLowerCase()}%` };
+    }
+
     const filterStatuses =
       filters.statuses
         ?.split?.(',')
         .map((r) => r.trim())
         .filter(Boolean)
         .sort() || [];
+
+    if (filterStatuses.length) {
+      if (
+        filterStatuses.includes('accepted') &&
+        filterStatuses.includes('invited')
+      ) {
+        // ignore this filters
+      } else if (filterStatuses.includes('accepted')) {
+        where += ' AND user.registered_at IS NOT NULL';
+      } else if (filterStatuses.includes('invited')) {
+        where += ' AND user.registered_at IS NULL';
+      }
+    }
 
     const filterProfileStatuses =
       filters.profileStatuses
@@ -89,120 +132,54 @@ export class AgencyDevelopersService {
         .filter(Boolean)
         .sort() || [];
 
-    const isSortByStatus = filters.sortBy === 'status';
-    const filterSort = filters.sort || 'ASC';
-    const sorter = {
-      direction: filterSort,
-      nulls: isSortByStatus
-        ? filterSort === 'ASC'
-          ? 'FIRST'
-          : 'LAST'
-        : 'LAST',
-    };
-
-    let order: any = {
-      created_at: sorter,
-    };
-
-    if (filters.sortBy)
-      order = filters.sortBy.split('.').reduceRight((acc: any, cur: string) => {
-        if (cur === 'status') return { user: { registered_at: acc } };
-        return { [cur]: acc };
-      }, sorter);
-
-    let where: any = {
-      agency: { id: session.user.entity.id },
-    };
-
-    const wheres = [];
-
-    if (filterStatuses.length) {
-      if (filterStatuses.includes('accepted')) {
-        where = {
-          ...where,
-          user: [{ registered_at: Not(IsNull()) }],
-        };
-      }
-
-      if (filterStatuses.includes('invited')) {
-        where = {
-          ...where,
-          user: [...(where.user || []), { registered_at: IsNull() }],
-        };
-      }
-    }
-
     if (filterProfileStatuses.length) {
-      if (filterProfileStatuses.includes('created')) {
-        wheres.push({
-          ...where,
-          profile: { draft: false },
-        });
-      }
+      const profileStatusConditions = {
+        created: 'profile.draft = false',
+        draft: 'profile.draft = true',
+        empty: 'profile.id IS NULL',
+      };
 
-      if (filterProfileStatuses.includes('draft')) {
-        wheres.push({
-          ...where,
-          profile: { draft: true },
-        });
-      }
+      const activeProfileStatuses = filterProfileStatuses.filter(
+        (status) => profileStatusConditions[status],
+      );
 
-      if (filterProfileStatuses.includes('empty')) {
-        wheres.push({
-          ...where,
-          profile: IsNull(),
-        });
+      if (activeProfileStatuses.length && activeProfileStatuses.length < 3) {
+        const conditions = activeProfileStatuses
+          .map((status) => profileStatusConditions[status])
+          .join(' OR ');
+        where += ` AND (${conditions})`;
       }
     }
 
-    if (filters.search) {
-      wheres.push({
-        ...where,
-        user: Array.isArray(where.user)
-          ? where.user.map((wu) => ({
-              ...wu,
-              username: ILike(`%${filters.search.toLowerCase()}%`),
-            }))
-          : { username: ILike(`%${filters.search.toLowerCase()}%`) },
-      });
-
-      wheres.push({
-        ...where,
-        profile: {
-          ...where.profile,
-          name: ILike(`%${filters.search.toLowerCase()}%`),
-        },
-      });
-
-      wheres.push({
-        ...where,
-        profile: {
-          ...where.profile,
-          job_title: ILike(`%${filters.search.toLowerCase()}%`),
-        },
-      });
-    }
-
-    if (!wheres.length) wheres.push(where);
+    query.where(where, params);
 
     const page = parseInt(filters.page || '0');
     const limit = parseInt(filters.limit || '10');
     const skip = page * limit;
 
-    const records = await this.developerRepository.find({
-      where: wheres,
-      relations: { user: true, profile: true, agency: true },
-      select: {
-        id: true,
-        created_at: true,
-        user: { username: true, created_at: true, registered_at: true },
-      },
-      order,
-      skip,
-      take: limit,
-    });
+    query.skip(skip).take(limit);
 
-    return records;
+    const isSortByStatus = filters.sortBy === 'status';
+    const sortBy = filters.sortBy
+      ? !isSortByStatus
+        ? filters.sortBy
+        : 'developer.created_at'
+      : 'developer.created_at';
+    const sortDirection = filters.sort || 'ASC';
+    query.orderBy(
+      // sortBy === 'profile.draft'
+      //   ? `(CASE WHEN "profile_draft" IS NULL THEN 1 ELSE 0 END)`
+      //   : sortBy,
+      sortBy,
+      sortDirection,
+      isSortByStatus
+        ? sortDirection === 'ASC'
+          ? 'NULLS FIRST'
+          : 'NULLS LAST'
+        : 'NULLS LAST',
+    );
+
+    return query.getMany();
   }
 
   async countDevelopers(
@@ -211,12 +188,55 @@ export class AgencyDevelopersService {
     },
     filters: DevelopersFiltersDto,
   ): Promise<number> {
+    const query = this.developerRepository
+      .createQueryBuilder('developer')
+      .select([
+        'developer.id',
+        'developer.created_at',
+        'developer.zoho_ref',
+        'user.id',
+        'user.username',
+        'user.created_at',
+        'user.registered_at',
+        'profile.id',
+        'profile.name',
+        'profile.job_title',
+        'profile.draft',
+        'agency.id',
+        'agency.created_at',
+      ])
+      .leftJoin('developer.user', 'user')
+      .leftJoin('developer.profile', 'profile')
+      .leftJoin('developer.agency', 'agency');
+
+    let where: string = 'agency.id = :agencyId';
+    let params: any = { agencyId: session.user.entity.id };
+
+    if (filters.search) {
+      where +=
+        ' AND (LOWER(user.username) LIKE :search OR LOWER(profile.name) LIKE :search OR LOWER(profile.job_title) LIKE :search)';
+      params = { ...params, search: `%${filters.search.toLowerCase()}%` };
+    }
+
     const filterStatuses =
       filters.statuses
         ?.split?.(',')
         .map((r) => r.trim())
         .filter(Boolean)
         .sort() || [];
+
+    if (filterStatuses.length) {
+      if (
+        filterStatuses.includes('accepted') &&
+        filterStatuses.includes('invited')
+      ) {
+        // ignore this filters
+      } else if (filterStatuses.includes('accepted')) {
+        where += ' AND user.registered_at IS NOT NULL';
+      } else if (filterStatuses.includes('invited')) {
+        where += ' AND user.registered_at IS NULL';
+      }
+    }
 
     const filterProfileStatuses =
       filters.profileStatuses
@@ -225,82 +245,34 @@ export class AgencyDevelopersService {
         .filter(Boolean)
         .sort() || [];
 
-    let where: any = {
-      agency: { id: session.user.entity.id },
-    };
-
-    const wheres = [];
-
-    if (filterStatuses.length) {
-      if (filterStatuses.includes('accepted')) {
-        where = {
-          ...where,
-          user: [{ registered_at: Not(IsNull()) }],
-        };
-      }
-
-      if (filterStatuses.includes('invited')) {
-        where = {
-          ...where,
-          user: [...(where.user || []), { registered_at: IsNull() }],
-        };
-      }
-    }
-
     if (filterProfileStatuses.length) {
-      if (filterProfileStatuses.includes('created')) {
-        wheres.push({
-          ...where,
-          profile: { draft: false },
-        });
-      }
+      const profileStatusConditions = {
+        created: 'profile.draft = false',
+        draft: 'profile.draft = true',
+        empty: 'profile.id IS NULL',
+      };
 
-      if (filterProfileStatuses.includes('draft')) {
-        wheres.push({
-          ...where,
-          profile: { draft: true },
-        });
-      }
+      const activeProfileStatuses = filterProfileStatuses.filter(
+        (status) => profileStatusConditions[status],
+      );
 
-      if (filterProfileStatuses.includes('empty')) {
-        wheres.push({
-          ...where,
-          profile: IsNull(),
-        });
+      if (activeProfileStatuses.length && activeProfileStatuses.length < 3) {
+        const conditions = activeProfileStatuses
+          .map((status) => profileStatusConditions[status])
+          .join(' OR ');
+        where += ` AND (${conditions})`;
       }
     }
 
-    if (filters.search) {
-      wheres.push({
-        ...where,
-        user: Array.isArray(where.user)
-          ? where.user.map((wu) => ({
-              ...wu,
-              username: ILike(`%${filters.search.toLowerCase()}%`),
-            }))
-          : { username: ILike(`%${filters.search.toLowerCase()}%`) },
-      });
+    query.where(where, params);
 
-      wheres.push({
-        ...where,
-        profile: {
-          ...where.profile,
-          name: ILike(`%${filters.search.toLowerCase()}%`),
-        },
-      });
+    // const page = parseInt(filters.page || '0');
+    // const limit = parseInt(filters.limit || '10');
+    // const skip = page * limit;
 
-      wheres.push({
-        ...where,
-        profile: {
-          ...where.profile,
-          job_title: ILike(`%${filters.search.toLowerCase()}%`),
-        },
-      });
-    }
+    // query.skip(skip).take(limit);
 
-    if (!wheres.length) wheres.push(where);
-
-    return this.developerRepository.count({ where: wheres });
+    return query.getCount();
   }
 
   async inviteDeveloper(
