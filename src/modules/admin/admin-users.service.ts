@@ -32,6 +32,7 @@ import { AuthRepository } from 'src/repositories/auth.repository';
 import { UserRepository } from 'src/repositories/user.repository';
 import { SessionRepository } from 'src/repositories/session.repository';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { add, sub } from 'date-fns';
 
 @Injectable()
 export class AdminUsersService {
@@ -96,19 +97,23 @@ export class AdminUsersService {
       where = {
         ...where,
         registered_at: Between(
-          new Date(filters.registered_start),
-          new Date(filters.registered_end),
+          sub(new Date(filters.registered_start), { days: 1 }),
+          add(new Date(filters.registered_end), { days: 1 }),
         ),
       };
     } else if (filters.registered_start) {
       where = {
         ...where,
-        registered_at: MoreThanOrEqual(new Date(filters.registered_start)),
+        registered_at: MoreThanOrEqual(
+          sub(new Date(filters.registered_start), { days: 1 }),
+        ),
       };
     } else if (filters.registered_end) {
       where = {
         ...where,
-        registered_at: LessThanOrEqual(new Date(filters.registered_end)),
+        registered_at: LessThanOrEqual(
+          add(new Date(filters.registered_end), { days: 1 }),
+        ),
       };
     }
 
