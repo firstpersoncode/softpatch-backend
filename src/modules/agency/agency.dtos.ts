@@ -122,6 +122,7 @@ export class SkillTestDto {
   duration_days: number;
   category: CategoryEntity;
   files?: any[];
+  description?: string;
 }
 
 export class DevelopersFiltersDto {
