@@ -283,6 +283,20 @@ export class AgencyController {
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id')
+  async getTest(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<AgencyTestEntity> {
+    return this.agencyTestService.getTest(session, Number(id));
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('create-test')
   async createTest(
     @Session()

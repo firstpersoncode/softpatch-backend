@@ -149,6 +149,7 @@ export class AgencyTestService {
 
     return this.agencyTestRepository.save({
       title: skillTest.title,
+      description: skillTest.description,
       duration_minutes: skillTest.duration_minutes,
       duration_hours: skillTest.duration_hours,
       duration_days: skillTest.duration_days,
@@ -196,31 +197,23 @@ export class AgencyTestService {
     // });
   }
 
-  // private async uploader(files: any[], test: AgencyTestEntity) {
-  //   await this.entityTransactionService.transaction<void>(
-  //     async (entityManager) => {
-  //       const { agencyTestFileRepository } =
-  //         this.transactionalRepositories(entityManager);
+  async getTest(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    id: AgencyTestEntity['id'],
+  ): Promise<AgencyTestEntity> {
+    const skillTest = await this.agencyTestRepository.findOne({
+      where: { id, agency: { id: session.user.entity.id } },
+      relations: {
+        files: true,
+        category: true,
+        agency: { profile: true },
+      },
+    });
 
-  //       if (files.length) {
-  //         for (const file of files) {
-  //           try {
-  //             const fileLocation =
-  //               await this.s3UploaderService.uploadFile(file);
-
-  //             await agencyTestFileRepository.save({
-  //               name: file.originalname,
-  //               location: fileLocation,
-  //               test,
-  //             });
-  //           } catch (err) {
-  //             console.error(err);
-  //           }
-  //         }
-  //       }
-  //     },
-  //   );
-  // }
+    return skillTest;
+  }
 
   private transactionalRepositories(entityManager: EntityManager) {
     return {

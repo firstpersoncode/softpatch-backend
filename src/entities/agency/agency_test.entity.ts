@@ -19,6 +19,9 @@ export class AgencyTestEntity {
   title: string;
 
   @Column({ nullable: true })
+  description: string;
+
+  @Column({ nullable: true })
   link?: string;
 
   @Column({ nullable: true })
