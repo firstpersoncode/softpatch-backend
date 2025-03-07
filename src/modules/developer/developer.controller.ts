@@ -3,11 +3,16 @@ import {
   Controller,
   Delete,
   Get,
+  Param,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { DeveloperDto, DeveloperZohoContactDto } from './developer.dtos';
+import {
+  DeveloperDto,
+  DeveloperZohoContactDto,
+  TestsFiltersDto,
+} from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import {
@@ -30,6 +35,9 @@ import { DeveloperProfileService } from './developer-profile.service';
 import { HeaderGuard } from 'src/guards/header.guard';
 import { DeveloperZohoService } from './developer-zoho.service';
 import { ZohoConsumerGuard } from 'src/guards/zoho-consumer.guard';
+import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { CategoryEntity } from 'src/entities/category.entity';
+import { DeveloperTestService } from './developer-test.service';
 
 @Controller('api/developer')
 export class DeveloperController {
@@ -38,6 +46,7 @@ export class DeveloperController {
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
     private readonly developerProfileService: DeveloperProfileService,
     private readonly developerZohoService: DeveloperZohoService,
+    private readonly developerTestService: DeveloperTestService,
   ) {}
 
   @Roles(['developer'])
@@ -162,6 +171,55 @@ export class DeveloperController {
   ): Promise<MessageDto> {
     await this.developerProfileService.close(session);
     return { message: 'Close account successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests')
+  async getTests(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Query() filters: TestsFiltersDto,
+  ): Promise<AgencyTestEntity[]> {
+    return this.developerTestService.getTests(session, filters);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/count')
+  async countTests(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Query() filters: TestsFiltersDto,
+  ): Promise<number> {
+    return this.developerTestService.countTests(session, filters);
+  }
+
+  @Roles(['developer'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Get('tests/categories')
+  async getCategories(): Promise<CategoryEntity[]> {
+    return this.developerTestService.getCategories();
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id')
+  async getTest(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<AgencyTestEntity> {
+    return this.developerTestService.getTest(session, Number(id));
   }
 
   @UseGuards(ZohoConsumerGuard)
