@@ -7,6 +7,7 @@ import {
   CreateDateColumn,
   ManyToOne,
   Column,
+  ManyToMany,
 } from 'typeorm';
 import { DeveloperProfileEntity } from './developer_profile.entity';
 import { DeveloperEducationEntity } from './developer_education.entity';
@@ -15,6 +16,7 @@ import { DeveloperExperienceEntity } from './developer_experience.entity';
 import { DeveloperProjectEntity } from './developer_project.entity';
 import { UserEntity } from '../user.entity';
 import { AgencyEntity } from '../agency/agency.entity';
+import { AgencyTestEntity } from '../agency/agency_test.entity';
 
 @Entity({ name: 'developers' })
 export class DeveloperEntity {
@@ -68,4 +70,7 @@ export class DeveloperEntity {
   })
   @JoinColumn()
   user: UserEntity<DeveloperEntity>;
+
+  @ManyToMany(() => AgencyTestEntity, (agency_tests) => agency_tests.developers)
+  agency_tests: AgencyTestEntity[];
 }
