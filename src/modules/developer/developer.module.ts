@@ -30,6 +30,11 @@ import { DeveloperCertificationRepository } from 'src/repositories/developer/dev
 import { DeveloperExperienceRepository } from 'src/repositories/developer/developer_experience.repository';
 import { DeveloperProjectRepository } from 'src/repositories/developer/developer_project.repository';
 import { DeveloperZohoService } from './developer-zoho.service';
+import { DeveloperTestService } from './developer-test.service';
+import { AgencyTestRepository } from 'src/repositories/agency/agency_test.repository';
+import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { CategoryRepository } from 'src/repositories/category.repository';
+import { CategoryEntity } from 'src/entities/category.entity';
 
 const ENTITIES = [
   UserEntity,
@@ -37,7 +42,9 @@ const ENTITIES = [
   AuthEntity,
   AdminEntity,
   AgencyEntity,
+  AgencyTestEntity,
   DeveloperEntity,
+  CategoryEntity,
 ];
 
 const RELATIONAL_ENTITIES = [
@@ -54,7 +61,9 @@ const REPOSITORIES = [
   AuthRepository,
   AdminRepository,
   AgencyRepository,
+  AgencyTestRepository,
   DeveloperRepository,
+  CategoryRepository,
 ];
 
 const RELATIONAL_REPOSITORIES = [
@@ -70,6 +79,7 @@ const SERVICES = [
   DeveloperRequestPasswordService,
   DeveloperProfileService,
   DeveloperZohoService,
+  DeveloperTestService,
 ];
 
 const ADD_ONS = [EntityTransactionService, SendgridService, JWTService];

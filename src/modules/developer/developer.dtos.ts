@@ -1,3 +1,5 @@
+import { CategoryEntity } from 'src/entities/category.entity';
+
 export class EducationDto {
   id?: number;
   name: string;
@@ -94,4 +96,23 @@ export class DeveloperZohoContactDto {
   Certifications: string;
   Experiences: string;
   Projects: string;
+}
+
+export class SkillTestDto {
+  title: string;
+  duration_minutes: number;
+  duration_hours: number;
+  duration_days: number;
+  category: CategoryEntity;
+  files?: any[];
+  description?: string;
+}
+
+export class TestsFiltersDto {
+  search?: string;
+  categories?: string;
+  sort: 'ASC' | 'DESC';
+  sortBy: string;
+  page: string;
+  limit: string;
 }
