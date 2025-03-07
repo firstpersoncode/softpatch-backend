@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -320,6 +321,38 @@ export class AgencyController {
   ): Promise<MessageDto> {
     await this.agencyTestService.uploadTestFile(testId, files);
     return { message: 'Test saved successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('assign-test')
+  async assignTest(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('testId') testId: string,
+    @Query('developerIds') developerIds: string,
+  ): Promise<MessageDto> {
+    await this.agencyTestService.assignTest(session, testId, developerIds);
+    return { message: 'Test assigned successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('unassign-test')
+  async unassignTest(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('testId') testId: string,
+    @Query('developerId') developerId: string,
+  ): Promise<MessageDto> {
+    await this.agencyTestService.unassignTest(session, testId, developerId);
+    return { message: 'Test unassigned successfully' };
   }
 
   @Roles(['agency'])

@@ -10,10 +10,12 @@ import { AgencyTestFileRepository } from 'src/repositories/agency/agency_test-fi
 import { CategoryRepository } from 'src/repositories/category.repository';
 import { SkillTestDto, TestsFiltersDto } from './agency.dtos';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
+import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
 // import NodeSchedule from 'node-schedule';
 @Injectable()
 export class AgencyTestService {
   constructor(
+    private readonly developerRepository: DeveloperRepository,
     private readonly agencyTestRepository: AgencyTestRepository,
     private readonly agencyTestFileRepository: AgencyTestFileRepository,
     private readonly categoryRepository: CategoryRepository,
@@ -209,14 +211,134 @@ export class AgencyTestService {
         files: true,
         category: true,
         agency: { profile: true },
+        developers: { profile: true, user: true },
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        duration_minutes: true,
+        duration_hours: true,
+        duration_days: true,
+        created_at: true,
+        files: true,
+        category: { id: true, name: true },
+        agency: { id: true, profile: { id: true, contact_name: true } },
+        developers: {
+          id: true,
+          profile: { id: true, name: true },
+          user: { id: true, username: true },
+        },
       },
     });
 
     return skillTest;
   }
 
+  async assignTest(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    stestId: string,
+    sdevelopersId: string,
+  ): Promise<void> {
+    const testId: number = parseInt(stestId);
+    const developersId: number[] = sdevelopersId
+      .split(',')
+      .map((id) => parseInt(id));
+
+    const test = await this.agencyTestRepository.findOne({
+      where: { id: testId, agency: { id: session.user.entity.id } },
+      relations: {
+        files: true,
+        category: true,
+        agency: { profile: true },
+        developers: { profile: true, user: true },
+      },
+      select: {
+        id: true,
+        files: true,
+        category: { id: true, name: true },
+        agency: { id: true, profile: { id: true, contact_name: true } },
+        developers: {
+          id: true,
+          profile: { id: true, name: true },
+          user: { id: true, username: true },
+        },
+      },
+    });
+
+    if (!test) throw new BadRequestException('Test is required');
+    const selectedDevelopers = await this.developerRepository.find({
+      where: { id: In(developersId) },
+    });
+
+    if (selectedDevelopers.length) {
+      const currentDevelopers = test.developers || [];
+
+      const newDevelopers = selectedDevelopers.filter(
+        (d) => !currentDevelopers.find((cd) => cd.id === d.id),
+      );
+
+      if (newDevelopers.length) {
+        const assignedDevelopers = [...currentDevelopers, ...newDevelopers];
+        test.developers = assignedDevelopers;
+        await this.agencyTestRepository.save(test);
+      }
+    }
+  }
+
+  async unassignTest(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    stestId: string,
+    sdeveloperId: string,
+  ): Promise<void> {
+    const testId: number = parseInt(stestId);
+    const developerId: number = parseInt(sdeveloperId);
+
+    const test = await this.agencyTestRepository.findOne({
+      where: { id: testId, agency: { id: session.user.entity.id } },
+      relations: {
+        files: true,
+        category: true,
+        agency: { profile: true },
+        developers: { profile: true, user: true },
+      },
+      select: {
+        id: true,
+        files: true,
+        category: { id: true, name: true },
+        agency: { id: true, profile: { id: true, contact_name: true } },
+        developers: {
+          id: true,
+          profile: { id: true, name: true },
+          user: { id: true, username: true },
+        },
+      },
+    });
+
+    if (!test) throw new BadRequestException('Test is required');
+    const selectedDeveloper = await this.developerRepository.findOne({
+      where: { id: developerId },
+    });
+
+    if (!selectedDeveloper)
+      throw new BadRequestException('Developer is required');
+
+    const currentDevelopers = test.developers || [];
+    const assignedDevelopers = currentDevelopers.filter(
+      (d) => d.id !== selectedDeveloper.id,
+    );
+    test.developers = assignedDevelopers;
+    await this.agencyTestRepository.save(test);
+  }
+
   private transactionalRepositories(entityManager: EntityManager) {
     return {
+      agencyTestRepository:
+        this.agencyTestRepository.transactional(entityManager),
       agencyTestFileRepository:
         this.agencyTestFileRepository.transactional(entityManager),
     };

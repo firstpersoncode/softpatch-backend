@@ -5,10 +5,13 @@ import {
   ManyToOne,
   CreateDateColumn,
   OneToMany,
+  JoinTable,
+  ManyToMany,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
 import { CategoryEntity } from '../category.entity';
 import { AgencyTestFileEntity } from './agency_test-file.entity';
+import { DeveloperEntity } from '../developer/developer.entity';
 
 @Entity({ name: 'agency_tests' })
 export class AgencyTestEntity {
@@ -52,4 +55,10 @@ export class AgencyTestEntity {
 
   @OneToMany(() => AgencyTestFileEntity, (file) => file.test)
   files: AgencyTestFileEntity[];
+
+  @ManyToMany(() => DeveloperEntity, (developer) => developer.agency_tests, {
+    cascade: true,
+  })
+  @JoinTable()
+  developers: DeveloperEntity[];
 }
