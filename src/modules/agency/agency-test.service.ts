@@ -11,6 +11,7 @@ import { CategoryRepository } from 'src/repositories/category.repository';
 import { SkillTestDto, TestsFiltersDto } from './agency.dtos';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
+import { CategoryEntity } from 'src/entities/category.entity';
 // import NodeSchedule from 'node-schedule';
 @Injectable()
 export class AgencyTestService {
@@ -140,14 +141,22 @@ export class AgencyTestService {
   ): Promise<AgencyTestEntity> {
     const user = session.user.entity;
 
-    if (!skillTest.category?.id)
+    let category: CategoryEntity;
+
+    if (!skillTest.category)
       throw new BadRequestException('Category is required');
 
-    const category = await this.categoryRepository.findOne({
-      where: { id: skillTest.category.id },
-    });
+    if (!skillTest.category.id) {
+      category = await this.categoryRepository.save({
+        name: skillTest.category.name,
+      });
+    } else {
+      category = await this.categoryRepository.findOne({
+        where: { id: skillTest.category.id },
+      });
 
-    if (!category) throw new BadRequestException('Category is required');
+      if (!category) throw new BadRequestException('Category is required');
+    }
 
     return this.agencyTestRepository.save({
       title: skillTest.title,
@@ -333,6 +342,10 @@ export class AgencyTestService {
     );
     test.developers = assignedDevelopers;
     await this.agencyTestRepository.save(test);
+  }
+
+  async getCategories(): Promise<CategoryEntity[]> {
+    return this.categoryRepository.find({});
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

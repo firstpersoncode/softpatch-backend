@@ -282,23 +282,16 @@ export class AgencyController {
   }
 
   @Roles(['agency'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('tests/:id')
-  async getTest(
-    @Session()
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Param('id') id: string,
-  ): Promise<AgencyTestEntity> {
-    return this.agencyTestService.getTest(session, Number(id));
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Get('tests/categories')
+  async getCategories(): Promise<CategoryEntity[]> {
+    return this.agencyService.getCategories();
   }
 
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('create-test')
+  @Post('tests/create')
   async createTest(
     @Session()
     session: SessionEntity & {
@@ -313,7 +306,7 @@ export class AgencyController {
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('upload-test-file')
+  @Post('tests/files')
   @UseInterceptors(FilesInterceptor('files', 10))
   async uploadTestFile(
     @Query('testId') testId: number,
@@ -326,7 +319,7 @@ export class AgencyController {
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('assign-test')
+  @Post('tests/assign')
   async assignTest(
     @Session()
     session: SessionEntity & {
@@ -342,7 +335,7 @@ export class AgencyController {
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Delete('unassign-test')
+  @Delete('tests/unassign')
   async unassignTest(
     @Session()
     session: SessionEntity & {
@@ -356,9 +349,16 @@ export class AgencyController {
   }
 
   @Roles(['agency'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
-  @Get('categories')
-  async getCategories(): Promise<CategoryEntity[]> {
-    return this.agencyService.getCategories();
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id')
+  async getTest(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<AgencyTestEntity> {
+    return this.agencyTestService.getTest(session, Number(id));
   }
 }
