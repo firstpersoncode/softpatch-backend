@@ -167,7 +167,7 @@ export class ZohoMiddlewareService {
     const Experiences = developer.experiences?.length
       ? developer.experiences
           .map((experience) => {
-            return `${experience.title}:${experience.company}:${experience.end_year}`;
+            return `${experience.title}:${experience.company}:${experience.start_year}:${experience.is_current ? 'PRESENT' : experience.end_year}`;
           })
           .join('|')
       : undefined;
