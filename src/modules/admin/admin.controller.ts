@@ -179,4 +179,20 @@ export class AdminController {
     await this.adminUsersService.inviteUser(body);
     return { message: 'User invited successfully' };
   }
+
+  @Roles(['admin'])
+  @AdminRoles(['root'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AdminRolesGuard,
+    AuthStateGuard,
+  )
+  @Post('users/reinvite')
+  async resendInvite(@Body() body: InvitedUserDto[]): Promise<MessageDto> {
+    await this.adminUsersService.resendInvite(body);
+    return { message: 'User reinvited successfully' };
+  }
 }
