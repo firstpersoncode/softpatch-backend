@@ -54,6 +54,7 @@ const environment = [
   { name: 'APP_AWS_ACCESS_KEY', value: process.env.APP_AWS_ACCESS_KEY },
   { name: 'APP_AWS_SECRET_KEY', value: process.env.APP_AWS_SECRET_KEY },
   { name: 'APP_AWS_S3_NAME', value: process.env.APP_AWS_S3_NAME },
+  { name: 'ZOHO_CONSUMER_URI', value: process.env.ZOHO_CONSUMER_URI },
   { name: 'ZOHO_CONSUMER_KEY', value: process.env.ZOHO_CONSUMER_KEY },
 
   { name: 'APP_FRONTEND_ADMIN_URI', value: process.env.APP_FRONTEND_ADMIN_URI },
