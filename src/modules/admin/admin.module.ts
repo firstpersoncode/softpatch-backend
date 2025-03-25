@@ -1,32 +1,30 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AdminEntity } from 'src/entities/admin/admin.entity';
 import { AdminController } from './admin.controller';
 import { SendgridService } from 'src/services/sendgrid.service';
-import { AgencyEntity } from 'src/entities/agency/agency.entity';
-import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { AdminAuthService } from './admin-auth.service';
 import { AdminRequestPasswordService } from './admin-request-password.service';
 import { AdminUsersService } from './admin-users.service';
 import { JWTService } from 'src/services/jwt.service';
-import { UserEntity } from 'src/entities/user.entity';
-import { SessionEntity } from 'src/entities/session.entity';
-import { AuthEntity } from 'src/entities/auth.entity';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { AuthEntity, AuthRepository } from 'src/entities/auth.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { UserRepository } from 'src/repositories/user.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
-import { AuthRepository } from 'src/repositories/auth.repository';
-import { AdminRepository } from 'src/repositories/admin/admin.repository';
-import { AgencyRepository } from 'src/repositories/agency/agency.repository';
-import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
+import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+import { adminEntities, adminRepositories } from 'src/entities/admin';
+import { agencyEntities, agencyRepositories } from 'src/entities/agency';
+import {
+  developerEntities,
+  developerRepositories,
+} from 'src/entities/developer';
 
 const ENTITIES = [
   UserEntity,
   SessionEntity,
   AuthEntity,
-  AdminEntity,
-  AgencyEntity,
-  DeveloperEntity,
+  ...adminEntities,
+  ...agencyEntities,
+  ...developerEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -35,9 +33,9 @@ const REPOSITORIES = [
   UserRepository,
   SessionRepository,
   AuthRepository,
-  AdminRepository,
-  AgencyRepository,
-  DeveloperRepository,
+  ...adminRepositories,
+  ...agencyRepositories,
+  ...developerRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -48,7 +46,12 @@ const SERVICES = [
   AdminUsersService,
 ];
 
-const ADD_ONS = [EntityTransactionService, SendgridService, JWTService];
+const ADD_ONS = [
+  EntityTransactionService,
+  SendgridService,
+  JWTService,
+  ZohoMiddlewareService,
+];
 
 @Module({
   controllers: [AdminController],

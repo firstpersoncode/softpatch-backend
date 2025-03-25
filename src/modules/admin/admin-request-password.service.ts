@@ -16,13 +16,11 @@ import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { JWTService } from 'src/services/jwt.service';
-import { SessionEntity } from 'src/entities/session.entity';
-import { UserEntity } from 'src/entities/user.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { add, isAfter } from 'date-fns';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AuthRepository } from 'src/repositories/auth.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
+import { AuthRepository } from 'src/entities/auth.entity';
 
 @Injectable()
 export class AdminRequestPasswordService {

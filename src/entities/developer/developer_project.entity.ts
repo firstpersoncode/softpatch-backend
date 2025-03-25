@@ -9,6 +9,10 @@ import {
 } from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
 import { FrameworkEntity } from '../framework.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
 
 @Entity({ name: 'developer_projects' })
 export class DeveloperProjectEntity {
@@ -37,4 +41,24 @@ export class DeveloperProjectEntity {
     onDelete: 'CASCADE',
   })
   developer: DeveloperEntity;
+}
+
+@Injectable()
+export class DeveloperProjectRepository extends TransactionalRepository<
+  DeveloperProjectEntity,
+  DeveloperProjectRepository
+> {
+  constructor(
+    @InjectRepository(DeveloperProjectEntity)
+    repository: Repository<DeveloperProjectEntity>,
+  ) {
+    super(DeveloperProjectEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): DeveloperProjectRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new DeveloperProjectRepository(repository),
+    );
+  }
 }

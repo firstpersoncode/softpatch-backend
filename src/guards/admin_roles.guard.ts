@@ -5,20 +5,17 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Request } from 'express';
-import { SessionEntity } from 'src/entities/session.entity';
-import { AdminRepository } from 'src/repositories/admin/admin.repository';
+import { SessionRepository } from 'src/entities/session.entity';
+import { AdminRepository } from 'src/entities/admin/admin.entity';
 import { JWTService } from 'src/services/jwt.service';
-import { Repository } from 'typeorm';
 
 export const AdminRoles = Reflector.createDecorator<string[]>();
 
 @Injectable()
 export class AdminRolesGuard implements CanActivate {
   constructor(
-    @InjectRepository(SessionEntity)
-    private readonly sessionRepository: Repository<SessionEntity>,
+    private readonly sessionRepository: SessionRepository,
     private readonly adminRepository: AdminRepository,
     private reflector: Reflector,
     private readonly jwtService: JWTService,
@@ -51,7 +48,7 @@ export class AdminRolesGuard implements CanActivate {
         relations: { user: true },
         select: {
           id: true,
-          user: { active: true, entity_role: true },
+          user: { id: true, active: true, entity_role: true },
         },
       });
 

@@ -17,6 +17,10 @@ import { DeveloperProjectEntity } from './developer_project.entity';
 import { UserEntity } from '../user.entity';
 import { AgencyEntity } from '../agency/agency.entity';
 import { AgencyTestEntity } from '../agency/agency_test.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
 
 @Entity({ name: 'developers' })
 export class DeveloperEntity {
@@ -73,4 +77,24 @@ export class DeveloperEntity {
 
   @ManyToMany(() => AgencyTestEntity, (agency_tests) => agency_tests.developers)
   agency_tests: AgencyTestEntity[];
+}
+
+@Injectable()
+export class DeveloperRepository extends TransactionalRepository<
+  DeveloperEntity,
+  DeveloperRepository
+> {
+  constructor(
+    @InjectRepository(DeveloperEntity)
+    repository: Repository<DeveloperEntity>,
+  ) {
+    super(DeveloperEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): DeveloperRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new DeveloperRepository(repository),
+    );
+  }
 }

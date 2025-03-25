@@ -1,16 +1,13 @@
 import { UnauthorizedException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { AdminEntity } from 'src/entities/admin/admin.entity';
+import { AdminEntity, AdminRepository } from 'src/entities/admin/admin.entity';
 import { TokenDto, UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { JWTService } from 'src/services/jwt.service';
-import { SessionEntity } from 'src/entities/session.entity';
-import { UserEntity } from 'src/entities/user.entity';
-import { AdminRepository } from 'src/repositories/admin/admin.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { AuthRepository } from 'src/repositories/auth.repository';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { AuthRepository } from 'src/entities/auth.entity';
 
 @Injectable()
 export class AdminAuthService {
@@ -53,7 +50,7 @@ export class AdminAuthService {
 
         await adminRepository.save({ user: newUser });
 
-        const maxAge = 1 * 60 * 60;
+        const maxAge = 60 * 60 * 24 * 30;
 
         const token = this.jwtService.createToken(
           {
@@ -146,7 +143,7 @@ export class AdminAuthService {
             });
         }
 
-        const maxAge = 1 * 60 * 60;
+        const maxAge = 60 * 60 * 24 * 30;
 
         const token = this.jwtService.createToken(
           {

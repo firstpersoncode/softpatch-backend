@@ -12,6 +12,10 @@ import { AgencyEntity } from './agency.entity';
 import { CategoryEntity } from '../category.entity';
 import { AgencyTestFileEntity } from './agency_test-file.entity';
 import { DeveloperEntity } from '../developer/developer.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
 
 @Entity({ name: 'agency_tests' })
 export class AgencyTestEntity {
@@ -61,4 +65,24 @@ export class AgencyTestEntity {
   })
   @JoinTable()
   developers: DeveloperEntity[];
+}
+
+@Injectable()
+export class AgencyTestRepository extends TransactionalRepository<
+  AgencyTestEntity,
+  AgencyTestRepository
+> {
+  constructor(
+    @InjectRepository(AgencyTestEntity)
+    repository: Repository<AgencyTestEntity>,
+  ) {
+    super(AgencyTestEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): AgencyTestRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new AgencyTestRepository(repository),
+    );
+  }
 }

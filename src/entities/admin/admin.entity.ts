@@ -5,9 +5,14 @@ import {
   OneToOne,
   JoinColumn,
   Column,
+  Repository,
+  EntityManager,
 } from 'typeorm';
 import { UserEntity } from '../user.entity';
 import { AdminProfileEntity } from './admin_profile.entity';
+import { Injectable } from '@nestjs/common';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
+import { InjectRepository } from '@nestjs/typeorm';
 
 @Entity({ name: 'admins' })
 export class AdminEntity {
@@ -31,4 +36,24 @@ export class AdminEntity {
   })
   @JoinColumn()
   user: UserEntity<AdminEntity>;
+}
+
+@Injectable()
+export class AdminRepository extends TransactionalRepository<
+  AdminEntity,
+  AdminRepository
+> {
+  constructor(
+    @InjectRepository(AdminEntity)
+    repository: Repository<AdminEntity>,
+  ) {
+    super(AdminEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): AdminRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new AdminRepository(repository),
+    );
+  }
 }

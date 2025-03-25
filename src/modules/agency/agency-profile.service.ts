@@ -3,7 +3,7 @@ import { AgencyDto } from './agency.dtos';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { AgencyProfileRepository } from 'src/repositories/agency/agency_profile.repository';
+import { AgencyProfileRepository } from 'src/entities/agency/agency_profile.entity';
 
 @Injectable()
 export class AgencyProfileService {

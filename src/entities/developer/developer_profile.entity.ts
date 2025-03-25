@@ -6,6 +6,10 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
 
 @Entity({ name: 'developer_profiles' })
 export class DeveloperProfileEntity {
@@ -17,6 +21,9 @@ export class DeveloperProfileEntity {
 
   @Column({ nullable: true })
   age: number;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  dob: Date;
 
   @Column({ nullable: true })
   country: string;
@@ -70,4 +77,24 @@ export class DeveloperProfileEntity {
     onDelete: 'CASCADE',
   })
   developer: DeveloperEntity;
+}
+
+@Injectable()
+export class DeveloperProfileRepository extends TransactionalRepository<
+  DeveloperProfileEntity,
+  DeveloperProfileRepository
+> {
+  constructor(
+    @InjectRepository(DeveloperProfileEntity)
+    repository: Repository<DeveloperProfileEntity>,
+  ) {
+    super(DeveloperProfileEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): DeveloperProfileRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new DeveloperProfileRepository(repository),
+    );
+  }
 }

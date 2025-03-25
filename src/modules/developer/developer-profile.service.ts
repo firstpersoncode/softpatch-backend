@@ -6,21 +6,24 @@ import {
   ExperienceDto,
   ProjectDto,
 } from './developer.dtos';
-import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { SessionEntity } from 'src/entities/session.entity';
-import { UserEntity } from 'src/entities/user.entity';
-import { SessionRepository } from 'src/repositories/session.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { DeveloperProfileRepository } from 'src/repositories/developer/developer_profile.repository';
-import { DeveloperEducationRepository } from 'src/repositories/developer/developer_education.repository';
-import { DeveloperCertificationRepository } from 'src/repositories/developer/developer_certification.repository';
-import { DeveloperExperienceRepository } from 'src/repositories/developer/developer_experience.repository';
-import { DeveloperProjectRepository } from 'src/repositories/developer/developer_project.repository';
+import {
+  DeveloperEntity,
+  DeveloperRepository,
+} from 'src/entities/developer/developer.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityManager } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AgencyEntity } from 'src/entities/agency/agency.entity';
-import { AgencyRepository } from 'src/repositories/agency/agency.repository';
-import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
+import {
+  AgencyEntity,
+  AgencyRepository,
+} from 'src/entities/agency/agency.entity';
+import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
+import { DeveloperEducationRepository } from 'src/entities/developer/developer_education.entity';
+import { DeveloperCertificationRepository } from 'src/entities/developer/developer_certification.entity';
+import { DeveloperExperienceRepository } from 'src/entities/developer/developer_experience.entity';
+import { DeveloperProjectRepository } from 'src/entities/developer/developer_project.entity';
 
 @Injectable()
 export class DeveloperProfileService {
@@ -35,6 +38,7 @@ export class DeveloperProfileService {
     private readonly developerProjectRepository: DeveloperProjectRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly entityTransactionService: EntityTransactionService,
+    private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   async saveProfile(
@@ -100,18 +104,57 @@ export class DeveloperProfileService {
             },
           );
 
-        await developerProfileRepository.save({
+        const profile = {
           name: body.profile.name,
-          age: body.profile.age,
+          dob: new Date(body.profile.dob),
+          age: body.profile.age
+            ? Number(body.profile.age)
+            : body.profile.dob
+              ? new Date().getFullYear() -
+                new Date(body.profile.dob).getFullYear()
+              : undefined,
           country: body.profile.country,
           job_title: body.profile.job_title,
-          years_of_experience: body.profile.years_of_experience,
+          years_of_experience: body.profile.years_of_experience
+            ? Number(body.profile.years_of_experience)
+            : undefined,
           nationality: body.profile.nationality,
           phonenumber: body.profile.phonenumber,
           about: body.profile.about,
           draft: body.profile.draft,
-          developer: entity,
-        });
+        };
+
+        if (entity.profile?.id)
+          await developerProfileRepository.update(
+            { id: entity.profile.id },
+            profile,
+          );
+        else
+          await developerProfileRepository.save({
+            ...profile,
+            developer: entity,
+          });
+
+        if (entity.zoho_ref)
+          await this.zohoMiddlewareService.updateContact({
+            ...entity,
+            ...body,
+            user: session.user,
+          } as DeveloperEntity);
+        else {
+          const zoho_ref = await this.zohoMiddlewareService.createContact({
+            ...entity,
+            ...body,
+            user: session.user,
+          } as DeveloperEntity);
+
+          await developerRepository.update(
+            { id: entity.id },
+            {
+              zoho_ref,
+            },
+          );
+        }
       },
     );
   }
