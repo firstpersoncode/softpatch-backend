@@ -1,16 +1,17 @@
 import { UnauthorizedException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { DeveloperEntity } from 'src/entities/developer/developer.entity';
+import {
+  DeveloperEntity,
+  DeveloperRepository,
+} from 'src/entities/developer/developer.entity';
 import { TokenDto, UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { JWTService } from 'src/services/jwt.service';
-import { SessionEntity } from 'src/entities/session.entity';
-import { UserEntity } from 'src/entities/user.entity';
-import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { AuthRepository } from 'src/repositories/auth.repository';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+import { AuthRepository } from 'src/entities/auth.entity';
 
 @Injectable()
 export class DeveloperAuthService {
@@ -21,6 +22,7 @@ export class DeveloperAuthService {
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
+    private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   async signUp(body: UserDto): Promise<TokenDto> {
@@ -51,9 +53,16 @@ export class DeveloperAuthService {
           signed_at: now,
         });
 
-        await developerRepository.save({ user: newUser });
+        const newDeveloper = await developerRepository.save({ user: newUser });
 
-        const maxAge = 1 * 60 * 60;
+        const zoho_ref = await this.zohoMiddlewareService.createContact({
+          ...newDeveloper,
+          user: newUser as UserEntity<DeveloperEntity>,
+        });
+
+        await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
+
+        const maxAge = 60 * 60 * 24 * 30;
 
         const token = this.jwtService.createToken(
           {
@@ -146,7 +155,7 @@ export class DeveloperAuthService {
             });
         }
 
-        const maxAge = 1 * 60 * 60;
+        const maxAge = 60 * 60 * 24 * 30;
 
         const token = this.jwtService.createToken(
           {

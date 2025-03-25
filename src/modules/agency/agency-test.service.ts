@@ -1,17 +1,21 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
-import { AgencyTestRepository } from 'src/repositories/agency/agency_test.repository';
+import {
+  AgencyTestEntity,
+  AgencyTestRepository,
+} from 'src/entities/agency/agency_test.entity';
 import { SessionEntity } from 'src/entities/session.entity';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { EntityManager, ILike, In } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AgencyTestFileRepository } from 'src/repositories/agency/agency_test-file.repository';
-import { CategoryRepository } from 'src/repositories/category.repository';
 import { SkillTestDto, TestsFiltersDto } from './agency.dtos';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
-import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
-import { CategoryEntity } from 'src/entities/category.entity';
+import {
+  CategoryEntity,
+  CategoryRepository,
+} from 'src/entities/category.entity';
+import { DeveloperRepository } from 'src/entities/developer/developer.entity';
+import { AgencyTestFileRepository } from 'src/entities/agency/agency_test-file.entity';
 // import NodeSchedule from 'node-schedule';
 @Injectable()
 export class AgencyTestService {

@@ -5,14 +5,11 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import {
-  DeveloperDto,
-  DeveloperZohoContactDto,
-  TestsFiltersDto,
-} from './developer.dtos';
+import { DeveloperDto, TestsFiltersDto } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import {
@@ -33,11 +30,16 @@ import { UserEntity } from 'src/entities/user.entity';
 import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { DeveloperProfileService } from './developer-profile.service';
 import { HeaderGuard } from 'src/guards/header.guard';
-import { DeveloperZohoService } from './developer-zoho.service';
 import { ZohoConsumerGuard } from 'src/guards/zoho-consumer.guard';
 import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
 import { DeveloperTestService } from './developer-test.service';
+import {
+  ContactRef,
+  DeveloperZohoContactDto,
+  QueryContactsDto,
+  ZohoMiddlewareService,
+} from 'src/services/zoho-middleware.service';
 
 @Controller('api/developer')
 export class DeveloperController {
@@ -45,8 +47,8 @@ export class DeveloperController {
     private readonly developerAuthService: DeveloperAuthService,
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
     private readonly developerProfileService: DeveloperProfileService,
-    private readonly developerZohoService: DeveloperZohoService,
     private readonly developerTestService: DeveloperTestService,
+    private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   @Roles(['developer'])
@@ -223,18 +225,31 @@ export class DeveloperController {
   }
 
   @UseGuards(ZohoConsumerGuard)
+  @Get('zoho/contacts')
+  async getContacts(@Query() query: QueryContactsDto) {
+    return this.zohoMiddlewareService.getContacts(query);
+  }
+
+  @UseGuards(ZohoConsumerGuard)
   @Post('zoho/contacts')
   async syncContacts(
     @Body() body: DeveloperZohoContactDto[],
   ): Promise<MessageDto> {
-    await this.developerZohoService.syncContacts(body);
+    await this.zohoMiddlewareService.syncContacts(body);
     return { message: 'Zoho contacts sync successfully' };
   }
 
   @UseGuards(ZohoConsumerGuard)
   @Delete('zoho/contacts')
   async deleteContacts(@Query('refs') refs: string): Promise<MessageDto> {
-    await this.developerZohoService.deleteContacts(refs);
-    return { message: 'Zoho contacts delete successfully' };
+    await this.zohoMiddlewareService.deleteContacts(refs);
+    return { message: 'Zoho contact references delete successfully' };
+  }
+
+  @UseGuards(ZohoConsumerGuard)
+  @Put('zoho/contacts')
+  async updateContactRefs(@Body() body: ContactRef[]): Promise<MessageDto> {
+    await this.zohoMiddlewareService.updateContactRefs(body);
+    return { message: 'Zoho contact refs updated successfully' };
   }
 }

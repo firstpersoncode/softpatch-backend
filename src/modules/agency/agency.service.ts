@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { AgencyRepository } from 'src/repositories/agency/agency.repository';
-import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import {
+  AgencyEntity,
+  AgencyRepository,
+} from 'src/entities/agency/agency.entity';
 import { IsNull, Not } from 'typeorm';
-import { CategoryEntity } from 'src/entities/category.entity';
-import { CategoryRepository } from 'src/repositories/category.repository';
+import {
+  CategoryEntity,
+  CategoryRepository,
+} from 'src/entities/category.entity';
 
 @Injectable()
 export class AgencyService {

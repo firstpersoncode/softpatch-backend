@@ -1,5 +1,4 @@
 import { CategoryEntity } from 'src/entities/category.entity';
-
 export class EducationDto {
   id?: number;
   name: string;
@@ -41,6 +40,7 @@ export class AgencyDto {
 export class ProfileDto {
   id?: number;
   name?: string;
+  dob?: string;
   age?: number;
   country?: string;
   years_of_experience?: number;
@@ -69,35 +69,6 @@ export class DeveloperDto {
   projects?: ProjectDto[];
   agency?: AgencyDto;
 }
-
-export class DeveloperZohoContactDto {
-  id: string;
-  Email: string;
-  First_Name: string;
-  Last_Name: string;
-  Phone: string;
-  Mobile: string;
-  Date_of_Birth: string;
-  Description: string;
-  Mailing_Street: string;
-  Mailing_City: string;
-  Mailing_State: string;
-  Mailing_Zip: string;
-  Mailing_Country: string;
-  Nationality: string;
-  Years_of_Experience: number;
-  Work_Setup: string;
-  Employment_Status: string;
-  Work_Start_Hour: string;
-  Work_End_Hour: string;
-  Work_Start_Date: string;
-  Title: string;
-  Education: string;
-  Certifications: string;
-  Experiences: string;
-  Projects: string;
-}
-
 export class SkillTestDto {
   title: string;
   duration_minutes: number;

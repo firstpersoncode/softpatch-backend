@@ -16,6 +16,7 @@ export class EntityTransactionService {
       })
       .catch((err) => {
         console.error(`Transaction failed {err=${err}}`);
+        console.error(err);
         if (err.code == 'ER_DUP_ENTRY') {
           throw new ConflictException();
         }

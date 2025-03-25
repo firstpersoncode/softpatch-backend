@@ -3,20 +3,21 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { EntityManager, ILike, IsNull, Not } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
-import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { UserEntity } from 'src/entities/user.entity';
-import { SessionEntity } from 'src/entities/session.entity';
-import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
+import {
+  DeveloperEntity,
+  DeveloperRepository,
+} from 'src/entities/developer/developer.entity';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { DevelopersFiltersDto, InvitedDeveloperDto } from './agency.dtos';
+import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 
 @Injectable()
 export class AgencyDevelopersService {
@@ -26,6 +27,7 @@ export class AgencyDevelopersService {
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
+    private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   async getDeveloper(
@@ -301,11 +303,19 @@ export class AgencyDevelopersService {
           entity_role: 'developer',
         });
 
-        await developerRepository.save({
+        const newDeveloper = await developerRepository.save({
           user: invitedUser,
           invited_by: session.user.entity,
           agency: session.user.entity,
         });
+
+        const zoho_ref = await this.zohoMiddlewareService.createContact({
+          ...newDeveloper,
+          user: invitedUser as UserEntity<DeveloperEntity>,
+          agency: session.user.entity,
+        });
+
+        await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
 
         const emailTemplate = {
           subject: 'You are invited as a Developer of Softpatch',

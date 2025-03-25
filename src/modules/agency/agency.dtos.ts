@@ -86,6 +86,7 @@ export class AgencyDto {
 export class DevProfileDto {
   id?: number;
   name?: string;
+  dob?: string;
   age?: number;
   country?: string;
   years_of_experience?: number;

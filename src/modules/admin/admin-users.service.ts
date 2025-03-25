@@ -3,36 +3,28 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import {
-  And,
-  Between,
-  EntityManager,
-  ILike,
-  In,
-  IsNull,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-  Not,
-} from 'typeorm';
-import { AdminEntity } from 'src/entities/admin/admin.entity';
+import { EntityManager } from 'typeorm';
+import { AdminEntity, AdminRepository } from 'src/entities/admin/admin.entity';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
-import { AgencyEntity } from 'src/entities/agency/agency.entity';
-import { DeveloperEntity } from 'src/entities/developer/developer.entity';
+import {
+  AgencyEntity,
+  AgencyRepository,
+} from 'src/entities/agency/agency.entity';
+import {
+  DeveloperEntity,
+  DeveloperRepository,
+} from 'src/entities/developer/developer.entity';
 import { InvitedUserDto, UsersFiltersDto } from './admin.dtos';
 import { AVAILABLE_ROLES } from 'src/utils/const';
-import { UserEntity } from 'src/entities/user.entity';
-import { SessionEntity } from 'src/entities/session.entity';
-import { DeveloperRepository } from 'src/repositories/developer/developer.repository';
-import { AgencyRepository } from 'src/repositories/agency/agency.repository';
-import { AdminRepository } from 'src/repositories/admin/admin.repository';
-import { AuthRepository } from 'src/repositories/auth.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { add, sub } from 'date-fns';
+import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+import { AuthRepository } from 'src/entities/auth.entity';
 
 @Injectable()
 export class AdminUsersService {
@@ -45,6 +37,7 @@ export class AdminUsersService {
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
+    private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   async getUsers(
@@ -149,6 +142,39 @@ export class AdminUsersService {
     );
 
     return query.getMany();
+
+    // const res = [];
+    // const users = await query.getMany();
+
+    // for (const user of users) {
+    //   if (user.entity_role === 'developer') {
+    //     const entity = await this.developerRepository.findOne({
+    //       where: { user: { id: user.id } },
+    //       select: { id: true, zoho_ref: true },
+    //     });
+    //     user.entity = entity;
+    //   }
+
+    //   if (user.entity_role === 'agency') {
+    //     const entity = await this.agencyRepository.findOne({
+    //       where: { user: { id: user.id } },
+    //       select: { id: true },
+    //     });
+    //     user.entity = entity;
+    //   }
+
+    //   if (user.entity_role === 'admin') {
+    //     const entity = await this.adminRepository.findOne({
+    //       where: { user: { id: user.id } },
+    //       select: { id: true },
+    //     });
+    //     user.entity = entity;
+    //   }
+
+    //   res.push(user);
+    // }
+
+    // return res;
   }
 
   async countUsers(
@@ -354,15 +380,22 @@ export class AdminUsersService {
         const { userRepository, developerRepository } =
           this.transactionalRepositories(entityManager);
 
-        // todo: should sync with zoho
-
         const invitedUser = await userRepository.save({
           username: body.username,
           password: encryptedPassword,
           entity_role: 'developer',
         });
 
-        await developerRepository.save({ user: invitedUser });
+        const newDeveloper = await developerRepository.save({
+          user: invitedUser,
+        });
+
+        const zoho_ref = await this.zohoMiddlewareService.createContact({
+          ...newDeveloper,
+          user: invitedUser as UserEntity<DeveloperEntity>,
+        });
+
+        await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
 
         const emailTemplate = {
           subject: 'You are invited as a Developer of Softpatch',

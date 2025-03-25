@@ -4,17 +4,14 @@ import {
   ExecutionContext,
   UnauthorizedException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Request } from 'express';
-import { SessionEntity } from 'src/entities/session.entity';
+import { SessionRepository } from 'src/entities/session.entity';
 import { JWTService } from 'src/services/jwt.service';
-import { Repository } from 'typeorm';
 
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
-    @InjectRepository(SessionEntity)
-    private readonly sessionRepository: Repository<SessionEntity>,
+    private readonly sessionRepository: SessionRepository,
     private readonly jwtService: JWTService,
   ) {}
 
