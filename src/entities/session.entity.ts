@@ -11,6 +11,10 @@ import { AuthEntity } from './auth.entity';
 import { AdminEntity } from './admin/admin.entity';
 import { AgencyEntity } from './agency/agency.entity';
 import { DeveloperEntity } from './developer/developer.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
 
 @Entity({ name: 'sessions' })
 export class SessionEntity {
@@ -34,4 +38,24 @@ export class SessionEntity {
   })
   @JoinColumn()
   user: UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>;
+}
+
+@Injectable()
+export class SessionRepository extends TransactionalRepository<
+  SessionEntity,
+  SessionRepository
+> {
+  constructor(
+    @InjectRepository(SessionEntity)
+    repository: Repository<SessionEntity>,
+  ) {
+    super(SessionEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): SessionRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new SessionRepository(repository),
+    );
+  }
 }

@@ -5,19 +5,17 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Request } from 'express';
-import { SessionEntity } from 'src/entities/session.entity';
+import { SessionRepository } from 'src/entities/session.entity';
 import { JWTService } from 'src/services/jwt.service';
-import { IsNull, Not, Repository } from 'typeorm';
+import { IsNull, Not } from 'typeorm';
 
 export const AuthStates = Reflector.createDecorator<string[]>();
 
 @Injectable()
 export class AuthStateGuard implements CanActivate {
   constructor(
-    @InjectRepository(SessionEntity)
-    private readonly sessionRepository: Repository<SessionEntity>,
+    private readonly sessionRepository: SessionRepository,
     private reflector: Reflector,
     private readonly jwtService: JWTService,
   ) {}

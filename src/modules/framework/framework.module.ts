@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FrameworkController } from './framework.controller';
-import { FrameworkEntity } from 'src/entities/framework.entity';
-import { FrameworkRepository } from 'src/repositories/framework.repository';
+import {
+  FrameworkEntity,
+  FrameworkRepository,
+} from 'src/entities/framework.entity';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FrameworkEntity])],

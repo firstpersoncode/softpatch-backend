@@ -6,6 +6,13 @@ import {
   OneToOne,
 } from 'typeorm';
 import { SessionEntity } from './session.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
+import { AdminEntity } from './admin/admin.entity';
+import { AgencyEntity } from './agency/agency.entity';
+import { DeveloperEntity } from './developer/developer.entity';
 
 @Entity({ name: 'users' })
 export class UserEntity<EntityType> {
@@ -34,4 +41,26 @@ export class UserEntity<EntityType> {
   session: SessionEntity;
 
   entity: EntityType;
+}
+
+@Injectable()
+export class UserRepository extends TransactionalRepository<
+  UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>,
+  UserRepository
+> {
+  constructor(
+    @InjectRepository(UserEntity)
+    repository: Repository<
+      UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>
+    >,
+  ) {
+    super(UserEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): UserRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new UserRepository(repository),
+    );
+  }
 }

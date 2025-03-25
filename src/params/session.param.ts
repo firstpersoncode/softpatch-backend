@@ -4,26 +4,26 @@ import {
   Injectable,
   PipeTransform,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { AdminEntity } from 'src/entities/admin/admin.entity';
-import { AgencyEntity } from 'src/entities/agency/agency.entity';
-import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { SessionEntity } from 'src/entities/session.entity';
+import { AdminEntity, AdminRepository } from 'src/entities/admin/admin.entity';
+import {
+  AgencyEntity,
+  AgencyRepository,
+} from 'src/entities/agency/agency.entity';
+import {
+  DeveloperEntity,
+  DeveloperRepository,
+} from 'src/entities/developer/developer.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { JWTService } from 'src/services/jwt.service';
-import { Repository } from 'typeorm';
 
 @Injectable()
 class ParseSessionPipe implements PipeTransform {
   constructor(
-    @InjectRepository(SessionEntity)
-    private readonly sessionRepository: Repository<SessionEntity>,
-    @InjectRepository(AdminEntity)
-    private readonly adminRepository: Repository<AdminEntity>,
-    @InjectRepository(AgencyEntity)
-    private readonly agencyRepository: Repository<AgencyEntity>,
-    @InjectRepository(DeveloperEntity)
-    private readonly developerRepository: Repository<DeveloperEntity>,
+    private readonly sessionRepository: SessionRepository,
+    private readonly adminRepository: AdminRepository,
+    private readonly agencyRepository: AgencyRepository,
+    private readonly developerRepository: DeveloperRepository,
     private readonly jwtService: JWTService,
   ) {}
 

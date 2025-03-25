@@ -6,6 +6,10 @@ import {
   OneToOne,
 } from 'typeorm';
 import { SessionEntity } from './session.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
 
 @Entity({ name: 'auths' })
 export class AuthEntity {
@@ -28,4 +32,24 @@ export class AuthEntity {
     onDelete: 'CASCADE',
   })
   session: SessionEntity;
+}
+
+@Injectable()
+export class AuthRepository extends TransactionalRepository<
+  AuthEntity,
+  AuthRepository
+> {
+  constructor(
+    @InjectRepository(AuthEntity)
+    repository: Repository<AuthEntity>,
+  ) {
+    super(AuthEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): AuthRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new AuthRepository(repository),
+    );
+  }
 }

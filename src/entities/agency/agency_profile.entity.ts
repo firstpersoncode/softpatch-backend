@@ -6,7 +6,10 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
-
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
 @Entity({ name: 'agency_profiles' })
 export class AgencyProfileEntity {
   @PrimaryGeneratedColumn()
@@ -52,4 +55,24 @@ export class AgencyProfileEntity {
     onDelete: 'CASCADE',
   })
   agency: AgencyEntity;
+}
+
+@Injectable()
+export class AgencyProfileRepository extends TransactionalRepository<
+  AgencyProfileEntity,
+  AgencyProfileRepository
+> {
+  constructor(
+    @InjectRepository(AgencyProfileEntity)
+    repository: Repository<AgencyProfileEntity>,
+  ) {
+    super(AgencyProfileEntity, repository);
+  }
+
+  transactional(entityManager: EntityManager): AgencyProfileRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new AgencyProfileRepository(repository),
+    );
+  }
 }

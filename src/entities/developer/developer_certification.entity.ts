@@ -6,6 +6,10 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TransactionalRepository } from 'src/services/transactional-repository.service';
 
 @Entity({ name: 'developer_certifications' })
 export class DeveloperCertificationEntity {
@@ -28,4 +32,26 @@ export class DeveloperCertificationEntity {
     onDelete: 'CASCADE',
   })
   developer: DeveloperEntity;
+}
+
+@Injectable()
+export class DeveloperCertificationRepository extends TransactionalRepository<
+  DeveloperCertificationEntity,
+  DeveloperCertificationRepository
+> {
+  constructor(
+    @InjectRepository(DeveloperCertificationEntity)
+    repository: Repository<DeveloperCertificationEntity>,
+  ) {
+    super(DeveloperCertificationEntity, repository);
+  }
+
+  transactional(
+    entityManager: EntityManager,
+  ): DeveloperCertificationRepository {
+    return this.fromEntityManager(
+      entityManager,
+      (repository) => new DeveloperCertificationRepository(repository),
+    );
+  }
 }
