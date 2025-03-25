@@ -417,6 +417,54 @@ export class AdminUsersService {
     );
   }
 
+  async resendInvite(body: InvitedUserDto[]): Promise<void> {
+    const users = body;
+
+    if (!users.length) throw new UnauthorizedException('users not found');
+
+    for (const u of users) {
+      const user = await this.userRepository.findOne({
+        where: { username: u.username, entity_role: u.role },
+      });
+
+      if (!user) throw new UnauthorizedException('user not found');
+
+      const password = generatePassword();
+      const encryptedPassword = await encodePassword(password);
+
+      await this.entityTransactionService.transaction<void>(
+        async (entityManager) => {
+          const { userRepository, sessionRepository } =
+            this.transactionalRepositories(entityManager);
+
+          await sessionRepository.delete({ user: { id: user.id } });
+
+          await userRepository.update(
+            { id: user.id },
+            { password: encryptedPassword },
+          );
+
+          const emailTemplate = {
+            subject: 'You are invited as a Developer of Softpatch',
+            to: user.username,
+            html: `
+            <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
+            <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+            <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+            <div style="text-align:center"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
+            `,
+          };
+
+          try {
+            await this.sendgridService.send(emailTemplate as MailDataRequired);
+          } catch (err) {
+            throw new InternalServerErrorException(err.message);
+          }
+        },
+      );
+    }
+  }
+
   private transactionalRepositories(entityManager: EntityManager) {
     return {
       sessionRepository: this.sessionRepository.transactional(entityManager),
