@@ -181,13 +181,13 @@ export class AdminController {
   }
 
   @Roles(['admin'])
-  @AdminRoles(['root'])
+  // @AdminRoles(['root'])
   @AuthStates(['signin'])
   @UseGuards(
     HeaderGuard,
     SessionGuard,
     RolesGuard,
-    AdminRolesGuard,
+    // AdminRolesGuard,
     AuthStateGuard,
   )
   @Post('users/reinvite')
