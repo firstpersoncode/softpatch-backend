@@ -25,8 +25,8 @@ export class DeveloperExperienceEntity {
   @Column()
   start_year: string;
 
-  @Column()
-  end_year: string;
+  @Column({ nullable: true })
+  end_year?: string;
 
   @Column({ default: false })
   is_current?: boolean;
