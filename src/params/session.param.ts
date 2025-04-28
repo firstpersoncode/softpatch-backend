@@ -10,6 +10,10 @@ import {
   AgencyRepository,
 } from 'src/entities/agency/agency.entity';
 import {
+  ClientEntity,
+  ClientRepository,
+} from 'src/entities/client/client.entity';
+import {
   DeveloperEntity,
   DeveloperRepository,
 } from 'src/entities/developer/developer.entity';
@@ -24,12 +28,15 @@ class ParseSessionPipe implements PipeTransform {
     private readonly adminRepository: AdminRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly developerRepository: DeveloperRepository,
+    private readonly clientRepository: ClientRepository,
     private readonly jwtService: JWTService,
   ) {}
 
   async transform(token: any): Promise<
     SessionEntity & {
-      user: UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>;
+      user: UserEntity<
+        AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+      >;
     }
   > {
     if (!token) return null;
@@ -77,7 +84,7 @@ class ParseSessionPipe implements PipeTransform {
     }
 
     const role = user.entity_role;
-    let entity: AdminEntity | AgencyEntity | DeveloperEntity;
+    let entity: AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity;
 
     if (role === 'admin')
       entity = await this.adminRepository.findOne({
@@ -134,6 +141,20 @@ class ParseSessionPipe implements PipeTransform {
             id: 'ASC',
           },
           projects: {
+            id: 'ASC',
+          },
+        },
+      });
+
+    if (role === 'client')
+      entity = await this.clientRepository.findOne({
+        where: { user: { id: user.id } },
+        relations: {
+          profile: true,
+          jobs: true,
+        },
+        order: {
+          jobs: {
             id: 'ASC',
           },
         },

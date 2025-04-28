@@ -24,6 +24,7 @@ import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
 import { AdminRegisterGuard } from 'src/guards/admin-register.guard';
 import { AdminRoles, AdminRolesGuard } from 'src/guards/admin_roles.guard';
+import { ClientEntity } from 'src/entities/client/client.entity';
 
 @Controller('api/admin')
 export class AdminController {
@@ -145,7 +146,9 @@ export class AdminController {
       user: UserEntity<AdminEntity>;
     },
     @Query() filters: UsersFiltersDto,
-  ): Promise<UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>[]> {
+  ): Promise<
+    UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>[]
+  > {
     return this.adminUsersService.getUsers(session, filters);
   }
 

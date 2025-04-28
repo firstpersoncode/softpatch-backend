@@ -25,6 +25,7 @@ import { EntityTransactionService } from 'src/services/entity-transaction.servic
 import { add, sub } from 'date-fns';
 import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { AuthRepository } from 'src/entities/auth.entity';
+import { ClientEntity } from 'src/entities/client/client.entity';
 
 @Injectable()
 export class AdminUsersService {
@@ -45,7 +46,9 @@ export class AdminUsersService {
       user: UserEntity<AdminEntity>;
     },
     filters: UsersFiltersDto,
-  ): Promise<UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>[]> {
+  ): Promise<
+    UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>[]
+  > {
     const query = this.userRepository
       .createQueryBuilder('user')
       .select([
