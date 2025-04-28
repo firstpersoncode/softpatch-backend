@@ -16,6 +16,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
+import { ClientJobEntity } from '../client/client_job.entity';
 
 @Entity({ name: 'agency_tests' })
 export class AgencyTestEntity {
@@ -65,6 +66,11 @@ export class AgencyTestEntity {
   })
   @JoinTable()
   developers: DeveloperEntity[];
+
+  @ManyToMany(() => ClientJobEntity, (client_job) => client_job.agency_tests, {
+    cascade: true,
+  })
+  client_jobs: ClientJobEntity[];
 }
 
 @Injectable()

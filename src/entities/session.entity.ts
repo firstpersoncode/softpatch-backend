@@ -15,6 +15,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
+import { ClientEntity } from './client/client.entity';
 
 @Entity({ name: 'sessions' })
 export class SessionEntity {
@@ -37,7 +38,7 @@ export class SessionEntity {
     onDelete: 'CASCADE',
   })
   @JoinColumn()
-  user: UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>;
+  user: UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>;
 }
 
 @Injectable()
