@@ -22,6 +22,7 @@ import {
   developerEntities,
   developerRepositories,
 } from 'src/entities/developer';
+import { clientEntities, clientRepositories } from 'src/entities/client';
 
 const ENTITIES = [
   UserEntity,
@@ -31,6 +32,7 @@ const ENTITIES = [
   ...adminEntities,
   ...agencyEntities,
   ...developerEntities,
+  ...clientEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -43,6 +45,7 @@ const REPOSITORIES = [
   ...adminRepositories,
   ...agencyRepositories,
   ...developerRepositories,
+  ...clientRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];

@@ -13,6 +13,7 @@ import { TransactionalRepository } from 'src/services/transactional-repository.s
 import { AdminEntity } from './admin/admin.entity';
 import { AgencyEntity } from './agency/agency.entity';
 import { DeveloperEntity } from './developer/developer.entity';
+import { ClientEntity } from './client/client.entity';
 
 @Entity({ name: 'users' })
 export class UserEntity<EntityType> {
@@ -29,7 +30,7 @@ export class UserEntity<EntityType> {
   active: boolean;
 
   @Column()
-  entity_role: 'admin' | 'agency' | 'developer';
+  entity_role: 'admin' | 'agency' | 'developer' | 'client';
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
@@ -45,13 +46,13 @@ export class UserEntity<EntityType> {
 
 @Injectable()
 export class UserRepository extends TransactionalRepository<
-  UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>,
+  UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>,
   UserRepository
 > {
   constructor(
     @InjectRepository(UserEntity)
     repository: Repository<
-      UserEntity<AdminEntity | AgencyEntity | DeveloperEntity>
+      UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>
     >,
   ) {
     super(UserEntity, repository);
