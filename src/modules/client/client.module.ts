@@ -17,6 +17,7 @@ import { clientEntities, clientRepositories } from 'src/entities/client';
 import { ClientController } from './client.controller';
 import { ClientAuthService } from './client-auth.service';
 import { ClientRequestPasswordService } from './client-request-password.service';
+import { ClientProfileService } from './client-profile.service';
 
 const ENTITIES = [
   UserEntity,
@@ -42,7 +43,11 @@ const REPOSITORIES = [
 
 const RELATIONAL_REPOSITORIES = [];
 
-const SERVICES = [ClientAuthService, ClientRequestPasswordService];
+const SERVICES = [
+  ClientAuthService,
+  ClientRequestPasswordService,
+  ClientProfileService,
+];
 
 const ADD_ONS = [
   EntityTransactionService,
