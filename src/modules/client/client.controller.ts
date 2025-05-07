@@ -18,12 +18,15 @@ import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
 import { ClientEntity } from 'src/entities/client/client.entity';
 import { ClientRequestPasswordService } from './client-request-password.service';
+import { ProfileDto } from './client.dtos';
+import { ClientProfileService } from './client-profile.service';
 
 @Controller('api/client')
 export class ClientController {
   constructor(
     private readonly clientAuthService: ClientAuthService,
     private readonly clientRequestPasswordService: ClientRequestPasswordService,
+    private readonly clientProfileService: ClientProfileService,
   ) {}
 
   @Roles(['client'])
@@ -121,5 +124,19 @@ export class ClientController {
   ): Promise<MessageDto> {
     await this.clientRequestPasswordService.updatePassword(session, body);
     return { message: 'Password updated successfully' };
+  }
+
+  @Roles(['client'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Post('profile')
+  async saveProfile(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Body() body: ProfileDto,
+  ): Promise<MessageDto> {
+    await this.clientProfileService.saveProfile(session, body);
+    return { message: 'Profile saved successfully' };
   }
 }
