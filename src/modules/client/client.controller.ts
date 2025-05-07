@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UploadedFiles,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   OTPDto,
   UserDto,
@@ -18,8 +28,11 @@ import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
 import { ClientEntity } from 'src/entities/client/client.entity';
 import { ClientRequestPasswordService } from './client-request-password.service';
-import { ProfileDto } from './client.dtos';
+import { ClientJobDto, JobsFiltersDto, ProfileDto } from './client.dtos';
 import { ClientProfileService } from './client-profile.service';
+import { ClientJobEntity } from 'src/entities/client/client_job.entity';
+import { ClientJobService } from './client-job.service';
+import { FilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/client')
 export class ClientController {
@@ -27,6 +40,7 @@ export class ClientController {
     private readonly clientAuthService: ClientAuthService,
     private readonly clientRequestPasswordService: ClientRequestPasswordService,
     private readonly clientProfileService: ClientProfileService,
+    private readonly clientJobService: ClientJobService,
   ) {}
 
   @Roles(['client'])
@@ -138,5 +152,75 @@ export class ClientController {
   ): Promise<MessageDto> {
     await this.clientProfileService.saveProfile(session, body);
     return { message: 'Profile saved successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('jobs')
+  async getJobs(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Query() filters: JobsFiltersDto,
+  ): Promise<ClientJobEntity[]> {
+    return this.clientJobService.getJobs(session, filters);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('jobs/count')
+  async countJobs(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Query() filters: JobsFiltersDto,
+  ): Promise<number> {
+    return this.clientJobService.countJobs(session, filters);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('jobs/create')
+  async createJob(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Body() body: ClientJobDto,
+  ): Promise<MessageDto> {
+    const test = await this.clientJobService.createJob(session, body);
+    return { message: 'Job saved successfully', data: test.id };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('jobs/files')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  async uploadJobFile(
+    @Query('jobId') jobId: number,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    await this.clientJobService.uploadJobFile(jobId, files);
+    return { message: 'Job Files saved successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('jobs/:id')
+  async getJob(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<ClientJobEntity> {
+    return this.clientJobService.getJob(session, Number(id));
   }
 }

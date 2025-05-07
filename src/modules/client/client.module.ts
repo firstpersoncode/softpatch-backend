@@ -18,6 +18,8 @@ import { ClientController } from './client.controller';
 import { ClientAuthService } from './client-auth.service';
 import { ClientRequestPasswordService } from './client-request-password.service';
 import { ClientProfileService } from './client-profile.service';
+import { ClientJobService } from './client-job.service';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
 
 const ENTITIES = [
   UserEntity,
@@ -47,6 +49,7 @@ const SERVICES = [
   ClientAuthService,
   ClientRequestPasswordService,
   ClientProfileService,
+  ClientJobService,
 ];
 
 const ADD_ONS = [
@@ -54,6 +57,7 @@ const ADD_ONS = [
   SendgridService,
   JWTService,
   ZohoMiddlewareService,
+  S3UploaderService,
 ];
 
 @Module({

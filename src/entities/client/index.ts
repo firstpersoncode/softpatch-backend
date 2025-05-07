@@ -3,10 +3,6 @@ import {
   ClientJobFileEntity,
   ClientJobFileRepository,
 } from './client_job-file.entity';
-import {
-  ClientJobStackEntity,
-  ClientJobStackRepository,
-} from './client_job-stack.entity';
 import { ClientJobEntity, ClientJobRepository } from './client_job.entity';
 import {
   ClientProfileEntity,
@@ -18,7 +14,6 @@ export const clientEntities = [
   ClientProfileEntity,
   ClientJobEntity,
   ClientJobFileEntity,
-  ClientJobStackEntity,
 ];
 
 export const clientRepositories = [
@@ -26,5 +21,4 @@ export const clientRepositories = [
   ClientProfileRepository,
   ClientJobRepository,
   ClientJobFileRepository,
-  ClientJobStackRepository,
 ];
