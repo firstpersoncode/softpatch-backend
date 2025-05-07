@@ -5,18 +5,17 @@ import {
   Column,
   CreateDateColumn,
   OneToMany,
-  ManyToMany,
   Repository,
   EntityManager,
+  ManyToMany,
   JoinTable,
 } from 'typeorm';
 import { ClientEntity } from './client.entity';
-import { ClientJobStackEntity } from './client_job-stack.entity';
 import { ClientJobFileEntity } from './client_job-file.entity';
-import { AgencyTestEntity } from '../agency/agency_test.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Injectable } from '@nestjs/common';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
+import { FrameworkEntity } from '../framework.entity';
 
 @Entity({ name: 'client_jobs' })
 export class ClientJobEntity {
@@ -29,11 +28,11 @@ export class ClientJobEntity {
   @Column()
   description: string;
 
-  @Column({ nullable: true })
-  salary_min: string;
+  @Column()
+  salary_min: number;
 
   @Column({ nullable: true })
-  salary_max: string;
+  salary_max: number;
 
   @Column()
   years_of_experience: number;
@@ -47,6 +46,15 @@ export class ClientJobEntity {
   @Column()
   work_setup: string;
 
+  @Column()
+  job_arrangement: string;
+
+  @Column()
+  salary_currency: string;
+
+  @Column()
+  salary_frequency: string;
+
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
@@ -55,18 +63,32 @@ export class ClientJobEntity {
   })
   client: ClientEntity;
 
-  @OneToMany(() => ClientJobStackEntity, (stack) => stack.job)
-  stacks: ClientJobStackEntity[];
+  @ManyToMany(() => FrameworkEntity)
+  @JoinTable()
+  frameworks: FrameworkEntity[];
+
+  @Column({
+    type: 'jsonb',
+    array: false,
+    default: () => "'[]'",
+    nullable: false,
+  })
+  custom_frameworks: { name: string }[];
+
+  @ManyToMany(() => FrameworkEntity)
+  @JoinTable()
+  optional_frameworks: FrameworkEntity[];
+
+  @Column({
+    type: 'jsonb',
+    array: false,
+    default: () => "'[]'",
+    nullable: false,
+  })
+  optional_custom_frameworks: { name: string }[];
 
   @OneToMany(() => ClientJobFileEntity, (file) => file.job)
   files: ClientJobFileEntity[];
-
-  @ManyToMany(
-    () => AgencyTestEntity,
-    (agency_tests) => agency_tests.client_jobs,
-  )
-  @JoinTable()
-  agency_tests: AgencyTestEntity[];
 }
 
 @Injectable()
