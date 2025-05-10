@@ -256,7 +256,7 @@ export class DeveloperAuthService {
         name: 'PROFILE_COMPLETION_REMINDER',
         payload: {
           subject: 'Softpatch Profile Completion Reminder',
-          message: `Hey there! Your profile is <strong style="font-size:18px;color:#6E8F59;">${total}%</strong> complete!<br>Developers with complete profiles are <strong>5x more likely</strong> to get matched with top opportunities. <a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/profile?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="color: #6E8F59; font-weight: bold; cursor: pointer;">Take a few minutes now to stand out from the crowd.</button></a>`,
+          message: `Hey there! Your profile is <strong style="font-size:18px;color:#6E8F59;">${total}%</strong> complete!<br>Developers with complete profiles are <strong>5x more likely</strong> to get matched with top opportunities. <a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/profile?uid=${encodeURIComponent(user.username)}" target="_blank" style="color: #6E8F59; font-weight: bold; cursor: pointer;">Take a few minutes now to stand out from the crowd.</a>`,
         },
       });
 
