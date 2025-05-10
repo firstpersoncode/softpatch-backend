@@ -23,7 +23,7 @@ import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { add, sub } from 'date-fns';
-import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+// import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { AuthRepository } from 'src/entities/auth.entity';
 import { ClientEntity } from 'src/entities/client/client.entity';
 
@@ -38,7 +38,7 @@ export class AdminUsersService {
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
-    private readonly zohoMiddlewareService: ZohoMiddlewareService,
+    // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   async getUsers(
@@ -393,12 +393,12 @@ export class AdminUsersService {
           user: invitedUser,
         });
 
-        const zoho_ref = await this.zohoMiddlewareService.createContact({
-          ...newDeveloper,
-          user: invitedUser as UserEntity<DeveloperEntity>,
-        });
+        // const zoho_ref = await this.zohoMiddlewareService.createContact({
+        //   ...newDeveloper,
+        //   user: invitedUser as UserEntity<DeveloperEntity>,
+        // });
 
-        await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
+        // await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
 
         const emailTemplate = {
           subject: 'You are invited as a Developer of Softpatch',

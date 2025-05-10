@@ -5,7 +5,7 @@ import {
   Get,
   Param,
   Post,
-  Put,
+  // Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -30,16 +30,16 @@ import { UserEntity } from 'src/entities/user.entity';
 import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { DeveloperProfileService } from './developer-profile.service';
 import { HeaderGuard } from 'src/guards/header.guard';
-import { ZohoConsumerGuard } from 'src/guards/zoho-consumer.guard';
+// import { ZohoConsumerGuard } from 'src/guards/zoho-consumer.guard';
 import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
 import { DeveloperTestService } from './developer-test.service';
-import {
-  ContactRef,
-  DeveloperZohoContactDto,
-  QueryContactsDto,
-  ZohoMiddlewareService,
-} from 'src/services/zoho-middleware.service';
+// import {
+//   ContactRef,
+//   DeveloperZohoContactDto,
+//   QueryContactsDto,
+//   // ZohoMiddlewareService,
+// } from 'src/services/zoho-middleware.service';
 
 @Controller('api/developer')
 export class DeveloperController {
@@ -48,7 +48,7 @@ export class DeveloperController {
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
     private readonly developerProfileService: DeveloperProfileService,
     private readonly developerTestService: DeveloperTestService,
-    private readonly zohoMiddlewareService: ZohoMiddlewareService,
+    // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   @Roles(['developer'])
@@ -164,6 +164,19 @@ export class DeveloperController {
 
   @Roles(['developer'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Get('profile/completion')
+  async getCompletion(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<{ total: number; missing: { field: string; value: number }[] }> {
+    delete session.user.password;
+    return this.developerProfileService.getCompletion(session);
+  }
+
+  @Roles(['developer'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Delete('close')
   async close(
     @Session()
@@ -224,32 +237,32 @@ export class DeveloperController {
     return this.developerTestService.getTest(session, Number(id));
   }
 
-  @UseGuards(ZohoConsumerGuard)
-  @Get('zoho/contacts')
-  async getContacts(@Query() query: QueryContactsDto) {
-    return this.zohoMiddlewareService.getContacts(query);
-  }
+  // @UseGuards(ZohoConsumerGuard)
+  // @Get('zoho/contacts')
+  // async getContacts(@Query() query: QueryContactsDto) {
+  //   return this.zohoMiddlewareService.getContacts(query);
+  // }
 
-  @UseGuards(ZohoConsumerGuard)
-  @Post('zoho/contacts')
-  async syncContacts(
-    @Body() body: DeveloperZohoContactDto[],
-  ): Promise<MessageDto> {
-    await this.zohoMiddlewareService.syncContacts(body);
-    return { message: 'Zoho contacts sync successfully' };
-  }
+  // @UseGuards(ZohoConsumerGuard)
+  // @Post('zoho/contacts')
+  // async syncContacts(
+  //   @Body() body: DeveloperZohoContactDto[],
+  // ): Promise<MessageDto> {
+  //   await this.zohoMiddlewareService.syncContacts(body);
+  //   return { message: 'Zoho contacts sync successfully' };
+  // }
 
-  @UseGuards(ZohoConsumerGuard)
-  @Delete('zoho/contacts')
-  async deleteContacts(@Query('refs') refs: string): Promise<MessageDto> {
-    await this.zohoMiddlewareService.deleteContacts(refs);
-    return { message: 'Zoho contact references delete successfully' };
-  }
+  // @UseGuards(ZohoConsumerGuard)
+  // @Delete('zoho/contacts')
+  // async deleteContacts(@Query('refs') refs: string): Promise<MessageDto> {
+  //   await this.zohoMiddlewareService.deleteContacts(refs);
+  //   return { message: 'Zoho contact references delete successfully' };
+  // }
 
-  @UseGuards(ZohoConsumerGuard)
-  @Put('zoho/contacts')
-  async updateContactRefs(@Body() body: ContactRef[]): Promise<MessageDto> {
-    await this.zohoMiddlewareService.updateContactRefs(body);
-    return { message: 'Zoho contact refs updated successfully' };
-  }
+  // @UseGuards(ZohoConsumerGuard)
+  // @Put('zoho/contacts')
+  // async updateContactRefs(@Body() body: ContactRef[]): Promise<MessageDto> {
+  //   await this.zohoMiddlewareService.updateContactRefs(body);
+  //   return { message: 'Zoho contact refs updated successfully' };
+  // }
 }

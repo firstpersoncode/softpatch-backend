@@ -15,7 +15,7 @@ import {
   CategoryEntity,
   CategoryRepository,
 } from 'src/entities/category.entity';
-import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+// import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { adminEntities, adminRepositories } from 'src/entities/admin';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
 import {
@@ -23,12 +23,17 @@ import {
   developerRepositories,
 } from 'src/entities/developer';
 import { clientEntities, clientRepositories } from 'src/entities/client';
+import {
+  NotificationEntity,
+  NotificationRepository,
+} from 'src/entities/notification.entity';
 
 const ENTITIES = [
   UserEntity,
   SessionEntity,
   AuthEntity,
   CategoryEntity,
+  NotificationEntity,
   ...adminEntities,
   ...agencyEntities,
   ...developerEntities,
@@ -42,6 +47,7 @@ const REPOSITORIES = [
   SessionRepository,
   AuthRepository,
   CategoryRepository,
+  NotificationRepository,
   ...adminRepositories,
   ...agencyRepositories,
   ...developerRepositories,
@@ -61,7 +67,7 @@ const ADD_ONS = [
   EntityTransactionService,
   SendgridService,
   JWTService,
-  ZohoMiddlewareService,
+  // ZohoMiddlewareService,
 ];
 
 @Module({

@@ -6,7 +6,7 @@ import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { AuthEntity, AuthRepository } from 'src/entities/auth.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+// import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { adminEntities, adminRepositories } from 'src/entities/admin';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
 import {
@@ -56,7 +56,7 @@ const ADD_ONS = [
   EntityTransactionService,
   SendgridService,
   JWTService,
-  ZohoMiddlewareService,
+  // ZohoMiddlewareService,
   S3UploaderService,
 ];
 
