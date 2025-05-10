@@ -31,6 +31,11 @@ export class ClientJobDto {
   work_setup: string;
   frameworks: FrameworkDto[];
   optional_frameworks: FrameworkDto[];
+  files?: {
+    id?: number;
+    name: string;
+    location: string;
+  }[];
 }
 
 export class JobsFiltersDto {

@@ -262,6 +262,76 @@ export class ClientJobService {
     return job;
   }
 
+  async updateJob(
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    id: ClientJobEntity['id'],
+    job: ClientJobDto,
+  ): Promise<void> {
+    const entity = session.user.entity;
+
+    const jobEntity = await this.clientJobRepository.findOne({
+      where: { id, client: { id: entity.id } },
+      relations: { files: true },
+    });
+
+    if (!jobEntity) throw new BadRequestException('Job is required');
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { clientJobRepository, clientJobFileRepository } =
+          this.transactionalRepositories(entityManager);
+
+        const currFiles = jobEntity.files.map((f) => f.id);
+        const deletedFiles = job.files.length
+          ? currFiles.filter((id) => !job.files.map((f) => f.id).includes(id))
+          : currFiles;
+
+        if (deletedFiles.length) {
+          await clientJobFileRepository.delete({ id: In(deletedFiles) });
+        }
+
+        const frameworks = job.frameworks.filter((f) => f.id);
+        const customFrameworks = job.frameworks.filter((f) => !f.id);
+
+        const oframeworks = job.optional_frameworks.filter((f) => f.id);
+        const ocustomFrameworks = job.optional_frameworks.filter((f) => !f.id);
+
+        await clientJobRepository.save({
+          id,
+          title: job.title,
+          description: job.description,
+          work_setup: job.work_setup,
+          location: job.location,
+          salary_min: job.salary_min,
+          salary_max: job.salary_max,
+          years_of_experience: job.years_of_experience,
+          timezone: job.timezone,
+          job_arrangement: job.job_arrangement,
+          salary_currency: job.salary_currency,
+          salary_frequency: job.salary_frequency,
+          frameworks,
+          custom_frameworks: customFrameworks,
+          optional_frameworks: oframeworks,
+          optional_custom_frameworks: ocustomFrameworks,
+        });
+      },
+    );
+  }
+
+  async deleteJobs(
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    ids: ClientJobEntity['id'][],
+  ): Promise<void> {
+    await this.clientJobRepository.delete({
+      id: In(ids),
+      client: { id: session.user.entity.id },
+    });
+  }
+
   private transactionalRepositories(entityManager: EntityManager) {
     return {
       clientJobRepository:
