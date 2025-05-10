@@ -4,6 +4,7 @@ import {
   Column,
   CreateDateColumn,
   OneToOne,
+  OneToMany,
 } from 'typeorm';
 import { SessionEntity } from './session.entity';
 import { Injectable } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { AdminEntity } from './admin/admin.entity';
 import { AgencyEntity } from './agency/agency.entity';
 import { DeveloperEntity } from './developer/developer.entity';
 import { ClientEntity } from './client/client.entity';
+import { NotificationEntity } from './notification.entity';
 
 @Entity({ name: 'users' })
 export class UserEntity<EntityType> {
@@ -40,6 +42,9 @@ export class UserEntity<EntityType> {
 
   @OneToOne(() => SessionEntity, (session) => session.user)
   session: SessionEntity;
+
+  @OneToMany(() => NotificationEntity, (notification) => notification.user)
+  notifications: NotificationEntity[];
 
   entity: EntityType;
 }

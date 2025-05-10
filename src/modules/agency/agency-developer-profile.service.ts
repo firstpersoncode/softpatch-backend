@@ -12,7 +12,7 @@ import {
 } from 'src/entities/developer/developer.entity';
 import { EntityManager } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+// import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
 import { DeveloperEducationRepository } from 'src/entities/developer/developer_education.entity';
 import { DeveloperCertificationRepository } from 'src/entities/developer/developer_certification.entity';
@@ -29,7 +29,7 @@ export class AgencyDeveloperProfileService {
     private readonly developerExperienceRepository: DeveloperExperienceRepository,
     private readonly developerProjectRepository: DeveloperProjectRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly zohoMiddlewareService: ZohoMiddlewareService,
+    // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   async saveProfile(
@@ -121,26 +121,26 @@ export class AgencyDeveloperProfileService {
             developer: entity,
           });
 
-        if (entity.zoho_ref)
-          await this.zohoMiddlewareService.updateContact({
-            ...entity,
-            ...body,
-            user,
-          } as DeveloperEntity);
-        else {
-          const zoho_ref = await this.zohoMiddlewareService.createContact({
-            ...entity,
-            ...body,
-            user,
-          } as DeveloperEntity);
+        // if (entity.zoho_ref)
+        //   await this.zohoMiddlewareService.updateContact({
+        //     ...entity,
+        //     ...body,
+        //     user,
+        //   } as DeveloperEntity);
+        // else {
+        //   const zoho_ref = await this.zohoMiddlewareService.createContact({
+        //     ...entity,
+        //     ...body,
+        //     user,
+        //   } as DeveloperEntity);
 
-          await this.developerRepository.update(
-            { id: entity.id },
-            {
-              zoho_ref,
-            },
-          );
-        }
+        //   await this.developerRepository.update(
+        //     { id: entity.id },
+        //     {
+        //       zoho_ref,
+        //     },
+        //   );
+        // }
       },
     );
   }

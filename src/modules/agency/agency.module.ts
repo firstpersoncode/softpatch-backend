@@ -19,7 +19,7 @@ import {
   CategoryRepository,
 } from 'src/entities/category.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
-import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+// import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { adminEntities, adminRepositories } from 'src/entities/admin';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
 import {
@@ -69,7 +69,7 @@ const ADD_ONS = [
   SendgridService,
   JWTService,
   S3UploaderService,
-  ZohoMiddlewareService,
+  // ZohoMiddlewareService,
 ];
 
 @Module({
