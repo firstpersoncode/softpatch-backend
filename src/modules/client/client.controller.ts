@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
+  Put,
   Query,
   UploadedFiles,
   UseGuards,
@@ -168,6 +170,22 @@ export class ClientController {
     return this.clientJobService.getJobs(session, filters);
   }
 
+  // delete bulk jobs endpoint
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('jobs')
+  async deleteJobs(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Query('ids') ids: string,
+  ): Promise<MessageDto> {
+    await this.clientJobService.deleteJobs(session, ids.split(',').map(Number));
+    return { message: 'Jobs deleted successfully' };
+  }
+
   @Roles(['client'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
@@ -222,5 +240,21 @@ export class ClientController {
     @Param('id') id: string,
   ): Promise<ClientJobEntity> {
     return this.clientJobService.getJob(session, Number(id));
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('jobs/:id')
+  async updateJob(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+    @Body() body: ClientJobDto,
+  ): Promise<MessageDto> {
+    await this.clientJobService.updateJob(session, Number(id), body);
+    return { message: 'Job updated successfully' };
   }
 }
