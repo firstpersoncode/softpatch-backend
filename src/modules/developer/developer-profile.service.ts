@@ -18,13 +18,12 @@ import {
   AgencyEntity,
   AgencyRepository,
 } from 'src/entities/agency/agency.entity';
-import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+// import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
 import { DeveloperEducationRepository } from 'src/entities/developer/developer_education.entity';
 import { DeveloperCertificationRepository } from 'src/entities/developer/developer_certification.entity';
 import { DeveloperExperienceRepository } from 'src/entities/developer/developer_experience.entity';
 import { DeveloperProjectRepository } from 'src/entities/developer/developer_project.entity';
-
 @Injectable()
 export class DeveloperProfileService {
   constructor(
@@ -38,7 +37,7 @@ export class DeveloperProfileService {
     private readonly developerProjectRepository: DeveloperProjectRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly zohoMiddlewareService: ZohoMiddlewareService,
+    // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   async saveProfile(
@@ -106,7 +105,7 @@ export class DeveloperProfileService {
 
         const profile = {
           name: body.profile.name,
-          dob: new Date(body.profile.dob),
+          dob: body.profile.dob ? new Date(body.profile.dob) : undefined,
           age: body.profile.age
             ? Number(body.profile.age)
             : body.profile.dob
@@ -135,26 +134,26 @@ export class DeveloperProfileService {
             developer: entity,
           });
 
-        if (entity.zoho_ref)
-          await this.zohoMiddlewareService.updateContact({
-            ...entity,
-            ...body,
-            user: session.user,
-          } as DeveloperEntity);
-        else {
-          const zoho_ref = await this.zohoMiddlewareService.createContact({
-            ...entity,
-            ...body,
-            user: session.user,
-          } as DeveloperEntity);
+        // if (entity.zoho_ref)
+        //   await this.zohoMiddlewareService.updateContact({
+        //     ...entity,
+        //     ...body,
+        //     user: session.user,
+        //   } as DeveloperEntity);
+        // else {
+        //   const zoho_ref = await this.zohoMiddlewareService.createContact({
+        //     ...entity,
+        //     ...body,
+        //     user: session.user,
+        //   } as DeveloperEntity);
 
-          await developerRepository.update(
-            { id: entity.id },
-            {
-              zoho_ref,
-            },
-          );
-        }
+        //   await developerRepository.update(
+        //     { id: entity.id },
+        //     {
+        //       zoho_ref,
+        //     },
+        //   );
+        // }
       },
     );
   }
@@ -256,6 +255,118 @@ export class DeveloperProfileService {
         await sessionRepository.delete({ id: session.id });
       },
     );
+  }
+
+  calculateProfileCompletion(developer: DeveloperEntity): {
+    total: number;
+    missing: { field: string; value: number }[];
+  } {
+    const entity = developer;
+    const profile = entity.profile;
+    if (!profile) return { total: 0, missing: [] };
+    let total = 0;
+    let completed = 0;
+
+    const totalBasicFields = 50;
+
+    const _basicFields = [
+      'name',
+      'dob',
+      'country',
+      'nationality',
+      'years_of_experience',
+      'job_title',
+      'about',
+    ];
+
+    const basicFields = _basicFields.map((field) => {
+      return {
+        field,
+        value: Math.ceil(totalBasicFields / _basicFields.length),
+      };
+    });
+
+    const missingFields = [];
+
+    basicFields.forEach((field) => {
+      total += field.value;
+      if (!!profile?.[field.field]) completed += field.value;
+      else missingFields.push(field);
+    });
+
+    total += 10;
+    if (entity?.educations?.length > 0) completed += 10;
+    else
+      missingFields.push({
+        field: 'educations',
+        value: 10,
+      });
+
+    total += 10;
+    if (entity?.certifications?.length > 0) completed += 10;
+    else
+      missingFields.push({
+        field: 'certifications',
+        value: 10,
+      });
+
+    total += 10;
+    if (entity?.experiences?.length > 0) completed += 10;
+    else
+      missingFields.push({
+        field: 'experiences',
+        value: 10,
+      });
+
+    total += 10;
+    if (entity?.projects?.length > 0) {
+      completed += 5;
+      const frameworks = entity.projects.reduce((acc, project) => {
+        if (project.frameworks) {
+          project.frameworks.forEach((framework) => {
+            if (!acc.includes(framework.id)) {
+              acc.push(framework.id);
+            }
+          });
+        }
+        return acc;
+      }, []);
+      if (frameworks.length > 0) completed += 5;
+      else
+        missingFields.push({
+          field: 'projects.frameworks',
+          value: 5,
+        });
+    } else
+      missingFields.push({
+        field: 'projects',
+        value: 10,
+      });
+
+    total += 10;
+    if (entity?.skills?.length > 0) completed += 10;
+    else
+      missingFields.push({
+        field: 'skills',
+        value: 10,
+      });
+
+    return {
+      total: Math.min(Math.round((completed / total) * 100), 100),
+      missing: missingFields,
+    };
+  }
+
+  getCompletion(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): {
+    total: number;
+    missing: { field: string; value: number }[];
+  } {
+    const entity = session.user.entity;
+    return this.calculateProfileCompletion(entity);
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

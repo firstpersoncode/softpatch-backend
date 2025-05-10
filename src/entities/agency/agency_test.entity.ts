@@ -62,6 +62,7 @@ export class AgencyTestEntity {
 
   @ManyToMany(() => DeveloperEntity, (developer) => developer.agency_tests, {
     cascade: true,
+    onDelete: 'NO ACTION',
   })
   @JoinTable()
   developers: DeveloperEntity[];

@@ -21,6 +21,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
+import { DeveloperSkillEntity } from './developer_skill.entity';
 
 @Entity({ name: 'developers' })
 export class DeveloperEntity {
@@ -57,6 +58,9 @@ export class DeveloperEntity {
   @OneToMany(() => DeveloperProjectEntity, (project) => project.developer)
   projects: DeveloperProjectEntity[];
 
+  @OneToMany(() => DeveloperSkillEntity, (skill) => skill.developer)
+  skills: DeveloperSkillEntity[];
+
   @ManyToOne(() => AgencyEntity, (agency) => agency.developers, {
     nullable: true,
   })
@@ -75,7 +79,13 @@ export class DeveloperEntity {
   @JoinColumn()
   user: UserEntity<DeveloperEntity>;
 
-  @ManyToMany(() => AgencyTestEntity, (agency_tests) => agency_tests.developers)
+  @ManyToMany(
+    () => AgencyTestEntity,
+    (agency_tests) => agency_tests.developers,
+    {
+      onDelete: 'NO ACTION',
+    },
+  )
   agency_tests: AgencyTestEntity[];
 }
 
