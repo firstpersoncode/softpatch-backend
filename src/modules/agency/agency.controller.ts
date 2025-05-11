@@ -225,7 +225,6 @@ export class AgencyController {
     return { message: 'Developers reinvited successfully' };
   }
 
-  // delete bulk developers endpoint
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
@@ -235,6 +234,20 @@ export class AgencyController {
       ids.split(',').map(Number),
     );
     return { message: 'Developers deleted successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('developers/count')
+  async countDevelopers(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query() filters: DevelopersFiltersDto,
+  ): Promise<number> {
+    return this.agencyDevelopersService.countDevelopers(session, filters);
   }
 
   @Roles(['agency'])
@@ -261,20 +274,6 @@ export class AgencyController {
   ): Promise<MessageDto> {
     await this.agencyDeveloperProfileService.saveProfile(Number(id), body);
     return { message: 'Profile saved successfully' };
-  }
-
-  @Roles(['agency'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('developers/count')
-  async countDevelopers(
-    @Session()
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Query() filters: DevelopersFiltersDto,
-  ): Promise<number> {
-    return this.agencyDevelopersService.countDevelopers(session, filters);
   }
 
   @Roles(['agency'])
