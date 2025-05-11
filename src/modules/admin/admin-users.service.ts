@@ -3,7 +3,7 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { AdminEntity, AdminRepository } from 'src/entities/admin/admin.entity';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
@@ -59,7 +59,7 @@ export class AdminUsersService {
         'user.entity_role',
       ]);
 
-    let where: string = 'user.id != :id';
+    let where: string = "user.id != :id AND user.entity_role != 'client'";
     let params: any = { id: session.user.id };
 
     if (filters.search) {
@@ -282,15 +282,25 @@ export class AdminUsersService {
   }
 
   async inviteAdmin(
-    body: InvitedUserDto,
+    body:
+      | InvitedUserDto
+      | UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>,
     isReinvite: boolean = false,
   ): Promise<void> {
-    const user = await this.userRepository.findOne({
-      where: { username: body.username, entity_role: 'admin' },
-    });
+    let user: UserEntity<
+      AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+    >;
 
-    if (user && !isReinvite)
-      throw new UnauthorizedException('user already exists');
+    if (!isReinvite) {
+      user = await this.userRepository.findOne({
+        where: { username: body.username, entity_role: 'admin' },
+      });
+
+      if (user) throw new UnauthorizedException('user already exists');
+    } else
+      user = body as UserEntity<
+        AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+      >;
 
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
@@ -300,9 +310,7 @@ export class AdminUsersService {
         const { userRepository, adminRepository } =
           this.transactionalRepositories(entityManager);
 
-        let invitedUser: UserEntity<
-          AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
-        > = user;
+        let invitedUser = user;
 
         if (!!invitedUser) {
           invitedUser.password = encryptedPassword;
@@ -355,15 +363,25 @@ export class AdminUsersService {
   }
 
   async inviteAgency(
-    body: InvitedUserDto,
+    body:
+      | InvitedUserDto
+      | UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>,
     isReinvite: boolean = false,
   ): Promise<void> {
-    const user = await this.userRepository.findOne({
-      where: { username: body.username, entity_role: 'agency' },
-    });
+    let user: UserEntity<
+      AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+    >;
 
-    if (user && !isReinvite)
-      throw new UnauthorizedException('user already exists');
+    if (!isReinvite) {
+      user = await this.userRepository.findOne({
+        where: { username: body.username, entity_role: 'agency' },
+      });
+
+      if (user) throw new UnauthorizedException('user already exists');
+    } else
+      user = body as UserEntity<
+        AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+      >;
 
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
@@ -428,15 +446,25 @@ export class AdminUsersService {
   }
 
   async inviteDeveloper(
-    body: InvitedUserDto,
+    body:
+      | InvitedUserDto
+      | UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>,
     isReinvite: boolean = false,
   ): Promise<void> {
-    const user = await this.userRepository.findOne({
-      where: { username: body.username, entity_role: 'developer' },
-    });
+    let user: UserEntity<
+      AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+    >;
 
-    if (user && !isReinvite)
-      throw new UnauthorizedException('user already exists');
+    if (!isReinvite) {
+      user = await this.userRepository.findOne({
+        where: { username: body.username, entity_role: 'developer' },
+      });
+
+      if (user) throw new UnauthorizedException('user already exists');
+    } else
+      user = body as UserEntity<
+        AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+      >;
 
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
@@ -507,13 +535,19 @@ export class AdminUsersService {
     );
   }
 
-  async resendInvite(body: InvitedUserDto[]): Promise<void> {
-    const users = body;
+  async resendInvite(
+    ids: UserEntity<
+      AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+    >['id'][],
+  ): Promise<void> {
+    const users = await this.userRepository.find({
+      where: { id: In(ids) },
+    });
 
     if (!users.length) throw new UnauthorizedException('users not found');
 
     for (const u of users) {
-      switch (u.role) {
+      switch (u.entity_role) {
         case 'admin': {
           await this.inviteAdmin(u, true);
           break;
@@ -528,6 +562,41 @@ export class AdminUsersService {
         }
       }
     }
+  }
+
+  async deleteUsers(
+    ids: UserEntity<
+      AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+    >['id'][],
+  ): Promise<void> {
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { userRepository } =
+          this.transactionalRepositories(entityManager);
+
+        await userRepository.delete({ id: In(ids) });
+      },
+    );
+  }
+
+  async revokeUsers(
+    ids: UserEntity<
+      AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+    >['id'][],
+  ): Promise<void> {
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { userRepository } =
+          this.transactionalRepositories(entityManager);
+        await userRepository.update(
+          { id: In(ids) },
+          {
+            registered_at: null,
+            active: false,
+          },
+        );
+      },
+    );
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

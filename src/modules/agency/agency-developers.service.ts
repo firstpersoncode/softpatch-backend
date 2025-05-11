@@ -3,7 +3,7 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
 import { SendgridService } from 'src/services/sendgrid.service';
@@ -343,6 +343,85 @@ export class AgencyDevelopersService {
         }
       },
     );
+  }
+
+  async reinviteDevelopers(
+    userIds: UserEntity<DeveloperEntity>['id'][],
+  ): Promise<void> {
+    const users = await this.userRepository.find({
+      where: { id: In(userIds), entity_role: 'developer' },
+    });
+
+    if (!users.length)
+      throw new UnauthorizedException('No developer to reinvite');
+
+    for (const user of users) {
+      const invitedUser = user;
+      const password = generatePassword();
+      const encryptedPassword = await encodePassword(password);
+
+      await this.entityTransactionService.transaction<void>(
+        async (entityManager) => {
+          const { userRepository } =
+            this.transactionalRepositories(entityManager);
+          invitedUser.password = encryptedPassword;
+          invitedUser.registered_at = null;
+          invitedUser.active = true;
+          await userRepository.update(
+            { id: invitedUser.id },
+            {
+              password: invitedUser.password,
+              registered_at: invitedUser.registered_at,
+              active: invitedUser.active,
+            },
+          );
+          const emailTemplate = {
+            subject: 'You are invited as a Developer of Softpatch',
+            to: invitedUser.username,
+            html: `
+            <div style="text-align: left;">
+              <span style="vertical-align: middle;">
+                <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+              </span>
+              <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+            </div>
+            <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as a Developer of Softpatch!</p>
+            <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+            <p style="text-align:center;">Use the following credentials to sign up.</p>
+            <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
+            <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+            <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(
+              invitedUser.username,
+            )}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
+            `,
+          };
+          try {
+            await this.sendgridService.send(emailTemplate as MailDataRequired);
+          } catch (err) {
+            throw new InternalServerErrorException(err.message);
+          }
+        },
+      );
+    }
+  }
+
+  async deleteDevelopers(
+    userIds: UserEntity<DeveloperEntity>['id'][],
+  ): Promise<void> {
+    const users = await this.userRepository.find({
+      where: { id: In(userIds), entity_role: 'developer' },
+    });
+    if (!users.length)
+      throw new UnauthorizedException('No developer to delete');
+    for (const user of users) {
+      await this.entityTransactionService.transaction<void>(
+        async (entityManager) => {
+          const { userRepository } =
+            this.transactionalRepositories(entityManager);
+          await userRepository.delete({ id: user.id });
+        },
+      );
+    }
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

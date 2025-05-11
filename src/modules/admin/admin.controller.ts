@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AdminEntity } from 'src/entities/admin/admin.entity';
 import {
   OTPDto,
@@ -153,20 +162,6 @@ export class AdminController {
   }
 
   @Roles(['admin'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('users/count')
-  async countUsers(
-    @Session()
-    session: SessionEntity & {
-      user: UserEntity<AdminEntity>;
-    },
-    @Query() filters: UsersFiltersDto,
-  ): Promise<number> {
-    return this.adminUsersService.countUsers(session, filters);
-  }
-
-  @Roles(['admin'])
   @AdminRoles(['root'])
   @AuthStates(['signin'])
   @UseGuards(
@@ -184,18 +179,58 @@ export class AdminController {
   }
 
   @Roles(['admin'])
-  // @AdminRoles(['root'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('users')
+  async resendInvite(@Query('ids') ids: string): Promise<MessageDto> {
+    console.log('ids', ids);
+    await this.adminUsersService.resendInvite(ids.split(',').map(Number));
+    return { message: 'Users reinvited successfully' };
+  }
+
+  @Roles(['admin'])
+  @AdminRoles(['root'])
   @AuthStates(['signin'])
   @UseGuards(
     HeaderGuard,
     SessionGuard,
     RolesGuard,
-    // AdminRolesGuard,
+    AdminRolesGuard,
     AuthStateGuard,
   )
-  @Post('users/reinvite')
-  async resendInvite(@Body() body: InvitedUserDto[]): Promise<MessageDto> {
-    await this.adminUsersService.resendInvite(body);
-    return { message: 'User reinvited successfully' };
+  @Delete('users')
+  async deleteUsers(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.adminUsersService.deleteUsers(ids.split(',').map(Number));
+    return { message: 'User deleted successfully' };
+  }
+
+  @Roles(['admin'])
+  @AdminRoles(['root'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AdminRolesGuard,
+    AuthStateGuard,
+  )
+  @Delete('users/access')
+  async revokeUsers(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.adminUsersService.revokeUsers(ids.split(',').map(Number));
+    return { message: 'Users revoked successfully' };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('users/count')
+  async countUsers(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AdminEntity>;
+    },
+    @Query() filters: UsersFiltersDto,
+  ): Promise<number> {
+    return this.adminUsersService.countUsers(session, filters);
   }
 }
