@@ -321,10 +321,18 @@ export class AgencyDevelopersService {
           subject: 'You are invited as a Developer of Softpatch',
           to: invitedUser.username,
           html: `
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+          <div style="text-align: left;">
+            <span style="vertical-align: middle;">
+              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            </span>
+            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+          </div>
+          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as a Developer of Softpatch!</p>
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <p style="text-align:center;">Use the following credentials to sign up.</p>
+          <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-          <div style="text-align:center"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
           `,
         };
 

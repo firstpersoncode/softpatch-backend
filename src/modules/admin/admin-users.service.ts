@@ -275,19 +275,22 @@ export class AdminUsersService {
         break;
       }
       case 'developer': {
-        // todo: should sync with zoho
         await this.inviteDeveloper(body);
         break;
       }
     }
   }
 
-  async inviteAdmin(body: InvitedUserDto): Promise<void> {
+  async inviteAdmin(
+    body: InvitedUserDto,
+    isReinvite: boolean = false,
+  ): Promise<void> {
     const user = await this.userRepository.findOne({
       where: { username: body.username, entity_role: 'admin' },
     });
 
-    if (user) throw new UnauthorizedException('user already exists');
+    if (user && !isReinvite)
+      throw new UnauthorizedException('user already exists');
 
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
@@ -297,22 +300,48 @@ export class AdminUsersService {
         const { userRepository, adminRepository } =
           this.transactionalRepositories(entityManager);
 
-        const invitedUser = await userRepository.save({
-          username: body.username,
-          password: encryptedPassword,
-          entity_role: 'admin',
-        });
+        let invitedUser: UserEntity<
+          AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+        > = user;
 
-        await adminRepository.save({ user: invitedUser });
+        if (!!invitedUser) {
+          invitedUser.password = encryptedPassword;
+          invitedUser.registered_at = null;
+          invitedUser.active = true;
+          await userRepository.update(
+            { id: invitedUser.id },
+            {
+              password: invitedUser.password,
+              registered_at: invitedUser.registered_at,
+              active: invitedUser.active,
+            },
+          );
+        } else {
+          invitedUser = await userRepository.save({
+            username: body.username,
+            password: encryptedPassword,
+            entity_role: 'admin',
+          });
+
+          await adminRepository.save({ user: invitedUser });
+        }
 
         const emailTemplate = {
           subject: 'You are invited as an Admin of Softpatch',
           to: invitedUser.username,
           html: `
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+          <div style="text-align: left;">
+            <span style="vertical-align: middle;">
+              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            </span>
+            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+          </div>
+          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as an Admin of Softpatch!</p>
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <p style="text-align:center;">Use the following credentials to sign up.</p>
+          <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-          <div style="text-align:center"><a href="${process.env.APP_FRONTEND_ADMIN_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_ADMIN_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
           `,
         };
 
@@ -325,12 +354,16 @@ export class AdminUsersService {
     );
   }
 
-  async inviteAgency(body: InvitedUserDto): Promise<void> {
+  async inviteAgency(
+    body: InvitedUserDto,
+    isReinvite: boolean = false,
+  ): Promise<void> {
     const user = await this.userRepository.findOne({
       where: { username: body.username, entity_role: 'agency' },
     });
 
-    if (user) throw new UnauthorizedException('user already exists');
+    if (user && !isReinvite)
+      throw new UnauthorizedException('user already exists');
 
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
@@ -340,22 +373,48 @@ export class AdminUsersService {
         const { userRepository, agencyRepository } =
           this.transactionalRepositories(entityManager);
 
-        const invitedUser = await userRepository.save({
-          username: body.username,
-          password: encryptedPassword,
-          entity_role: 'agency',
-        });
+        let invitedUser: UserEntity<
+          AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+        > = user;
 
-        await agencyRepository.save({ user: invitedUser });
+        if (!!invitedUser) {
+          invitedUser.password = encryptedPassword;
+          invitedUser.registered_at = null;
+          invitedUser.active = true;
+          await userRepository.update(
+            { id: invitedUser.id },
+            {
+              password: invitedUser.password,
+              registered_at: invitedUser.registered_at,
+              active: invitedUser.active,
+            },
+          );
+        } else {
+          invitedUser = await userRepository.save({
+            username: body.username,
+            password: encryptedPassword,
+            entity_role: 'agency',
+          });
+
+          await agencyRepository.save({ user: invitedUser });
+        }
 
         const emailTemplate = {
           subject: 'You are invited as an Agency of Softpatch',
           to: invitedUser.username,
           html: `
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+          <div style="text-align: left;">
+            <span style="vertical-align: middle;">
+              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            </span>
+            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+          </div>
+          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as an Agency of Softpatch!</p>
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <p style="text-align:center;">Use the following credentials to sign up.</p>
+          <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-          <div style="text-align:center"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
           `,
         };
 
@@ -368,12 +427,16 @@ export class AdminUsersService {
     );
   }
 
-  async inviteDeveloper(body: InvitedUserDto): Promise<void> {
+  async inviteDeveloper(
+    body: InvitedUserDto,
+    isReinvite: boolean = false,
+  ): Promise<void> {
     const user = await this.userRepository.findOne({
       where: { username: body.username, entity_role: 'developer' },
     });
 
-    if (user) throw new UnauthorizedException('user already exists');
+    if (user && !isReinvite)
+      throw new UnauthorizedException('user already exists');
 
     const password = generatePassword();
     const encryptedPassword = await encodePassword(password);
@@ -383,15 +446,31 @@ export class AdminUsersService {
         const { userRepository, developerRepository } =
           this.transactionalRepositories(entityManager);
 
-        const invitedUser = await userRepository.save({
-          username: body.username,
-          password: encryptedPassword,
-          entity_role: 'developer',
-        });
+        let invitedUser: UserEntity<
+          AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+        > = user;
 
-        const newDeveloper = await developerRepository.save({
-          user: invitedUser,
-        });
+        if (!!invitedUser) {
+          invitedUser.password = encryptedPassword;
+          invitedUser.registered_at = null;
+          invitedUser.active = true;
+          await userRepository.update(
+            { id: invitedUser.id },
+            {
+              password: invitedUser.password,
+              registered_at: invitedUser.registered_at,
+              active: invitedUser.active,
+            },
+          );
+        } else {
+          invitedUser = await userRepository.save({
+            username: body.username,
+            password: encryptedPassword,
+            entity_role: 'developer',
+          });
+
+          await developerRepository.save({ user: invitedUser });
+        }
 
         // const zoho_ref = await this.zohoMiddlewareService.createContact({
         //   ...newDeveloper,
@@ -404,10 +483,18 @@ export class AdminUsersService {
           subject: 'You are invited as a Developer of Softpatch',
           to: invitedUser.username,
           html: `
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-          <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
+          <div style="text-align: left;">
+            <span style="vertical-align: middle;">
+              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            </span>
+            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+          </div>
+          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as a Developer of Softpatch!</p>
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <p style="text-align:center;">Use the following credentials to sign up.</p>
+          <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-          <div style="text-align:center"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
           `,
         };
 
@@ -426,45 +513,20 @@ export class AdminUsersService {
     if (!users.length) throw new UnauthorizedException('users not found');
 
     for (const u of users) {
-      const user = await this.userRepository.findOne({
-        where: { username: u.username, entity_role: u.role },
-      });
-
-      if (!user) throw new UnauthorizedException('user not found');
-
-      const password = generatePassword();
-      const encryptedPassword = await encodePassword(password);
-
-      await this.entityTransactionService.transaction<void>(
-        async (entityManager) => {
-          const { userRepository, sessionRepository } =
-            this.transactionalRepositories(entityManager);
-
-          await sessionRepository.delete({ user: { id: user.id } });
-
-          await userRepository.update(
-            { id: user.id },
-            { password: encryptedPassword },
-          );
-
-          const emailTemplate = {
-            subject: 'You are invited as a Developer of Softpatch',
-            to: user.username,
-            html: `
-            <p style="text-align:center;font-size:24px;font-weight:600;">You are invited!</p>
-            <p style="text-align:center;">Lorem ipsum dolor sit amet, consectur adipiscing elit, sed do eiusmod tempor.</p>
-            <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-            <div style="text-align:center"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff;">Sign up here</button></a></div>
-            `,
-          };
-
-          try {
-            await this.sendgridService.send(emailTemplate as MailDataRequired);
-          } catch (err) {
-            throw new InternalServerErrorException(err.message);
-          }
-        },
-      );
+      switch (u.role) {
+        case 'admin': {
+          await this.inviteAdmin(u, true);
+          break;
+        }
+        case 'agency': {
+          await this.inviteAgency(u, true);
+          break;
+        }
+        case 'developer': {
+          await this.inviteDeveloper(u, true);
+          break;
+        }
+      }
     }
   }
 
