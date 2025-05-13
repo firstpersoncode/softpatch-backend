@@ -129,6 +129,7 @@ class ParseSessionPipe implements PipeTransform {
           projects: { frameworks: true },
           agency: { profile: true },
           invited_by: { profile: true },
+          skill_tests: { frameworks: true },
         },
         order: {
           educations: {
