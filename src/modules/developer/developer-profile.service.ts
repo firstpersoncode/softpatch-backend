@@ -343,13 +343,13 @@ export class DeveloperProfileService {
         value: 15,
       });
 
-    // total += 10;
-    // if (entity?.skills?.length > 0) completed += 10;
-    // else
-    //   missingFields.push({
-    //     field: 'skills',
-    //     value: 10,
-    //   });
+    total += 10;
+    if (entity?.skill_tests?.length > 0) completed += 10;
+    else
+      missingFields.push({
+        field: 'skill_tests',
+        value: 10,
+      });
 
     return {
       total: Math.min(Math.round((completed / total) * 100), 100),
