@@ -22,7 +22,6 @@ export class AuthStateGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: Request = context.switchToHttp().getRequest();
-
     const authStates = this.reflector.get(AuthStates, context.getHandler());
     if (!authStates?.length) {
       return true;
@@ -32,33 +31,29 @@ export class AuthStateGuard implements CanActivate {
 
     if (!token) throw new UnauthorizedException('Unauthorized.');
 
-    try {
-      const decodedSession = this.jwtService.decodeToken<{ id: number }>(
-        token as string,
-      );
+    const decodedSession = this.jwtService.decodeToken<{ id: number }>(
+      token as string,
+    );
 
-      const session = decodedSession.payload;
-      const savedSession = await this.sessionRepository.findOne({
-        where: {
-          id: session.id,
-          user: { active: true },
-          auth: Not(IsNull()),
-        },
-        relations: { user: true, auth: true },
-        select: { user: { active: true }, auth: { state: true } },
-      });
+    const session = decodedSession.payload;
+    const savedSession = await this.sessionRepository.findOne({
+      where: {
+        id: session.id,
+        user: { active: true },
+        auth: Not(IsNull()),
+      },
+      relations: { user: true, auth: true },
+      select: { user: { active: true }, auth: { state: true } },
+    });
 
-      if (
-        !(
-          savedSession &&
-          savedSession.auth &&
-          authStates.includes(savedSession.auth.state)
-        )
+    if (
+      !(
+        savedSession &&
+        savedSession.auth &&
+        authStates.includes(savedSession.auth.state)
       )
-        throw new UnauthorizedException('Unauthorized.');
-    } catch (err) {
+    )
       throw new UnauthorizedException('Unauthorized.');
-    }
 
     return true;
   }

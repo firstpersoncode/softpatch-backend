@@ -21,25 +21,21 @@ export class SessionGuard implements CanActivate {
     const token = request.headers?.['x-token'];
     if (!token) throw new UnauthorizedException('Session not found.');
 
-    try {
-      const decodedSession = this.jwtService.decodeToken<{ id: number }>(
-        token as string,
-      );
-      const session = decodedSession.payload;
-      if (!session) throw new UnauthorizedException('Session not found.');
-      const savedSession = await this.sessionRepository.findOne({
-        where: {
-          id: session.id,
-          user: { active: true },
-        },
-        relations: { user: true },
-        select: { user: { active: true } },
-      });
-      if (!(savedSession && savedSession.user))
-        throw new UnauthorizedException('Session not found.');
-    } catch (err) {
+    const decodedSession = this.jwtService.decodeToken<{ id: number }>(
+      token as string,
+    );
+    const session = decodedSession.payload;
+    if (!session) throw new UnauthorizedException('Session not found.');
+    const savedSession = await this.sessionRepository.findOne({
+      where: {
+        id: session.id,
+        user: { active: true },
+      },
+      relations: { user: true },
+      select: { user: { active: true } },
+    });
+    if (!(savedSession && savedSession.user))
       throw new UnauthorizedException('Session not found.');
-    }
 
     return true;
   }

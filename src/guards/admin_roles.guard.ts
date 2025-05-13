@@ -23,7 +23,6 @@ export class AdminRolesGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: Request = context.switchToHttp().getRequest();
-
     const roles = this.reflector.get(AdminRoles, context.getHandler());
     if (!roles?.length) {
       return true;
@@ -32,41 +31,37 @@ export class AdminRolesGuard implements CanActivate {
     const token = request.headers?.['x-token'];
     if (!token) throw new UnauthorizedException('Unauthorized.');
 
-    try {
-      const decodedSession = this.jwtService.decodeToken<{ id: number }>(
-        token as string,
-      );
+    const decodedSession = this.jwtService.decodeToken<{ id: number }>(
+      token as string,
+    );
 
-      const session = decodedSession?.payload;
-      if (!session) throw new UnauthorizedException('Unauthorized.');
+    const session = decodedSession?.payload;
+    if (!session) throw new UnauthorizedException('Unauthorized.');
 
-      const savedSession = await this.sessionRepository.findOne({
-        where: {
-          id: session.id,
-          user: { active: true },
-        },
-        relations: { user: true },
-        select: {
-          id: true,
-          user: { id: true, active: true, entity_role: true },
-        },
-      });
+    const savedSession = await this.sessionRepository.findOne({
+      where: {
+        id: session.id,
+        user: { active: true },
+      },
+      relations: { user: true },
+      select: {
+        id: true,
+        user: { id: true, active: true, entity_role: true },
+      },
+    });
 
-      if (!(savedSession && savedSession.user))
-        throw new UnauthorizedException('Unauthorized.');
-
-      const admin = await this.adminRepository.findOne({
-        where: { user: { id: savedSession.user.id } },
-      });
-
-      if (!admin) throw new UnauthorizedException('Unauthorized.');
-
-      if (!roles.includes(admin.role))
-        throw new UnauthorizedException('Unauthorized.');
-    } catch (err) {
+    if (!(savedSession && savedSession.user))
       throw new UnauthorizedException('Unauthorized.');
-    }
 
+    const admin = await this.adminRepository.findOne({
+      where: { user: { id: savedSession.user.id } },
+    });
+
+    if (!admin) throw new UnauthorizedException('Unauthorized.');
+
+    if (!roles.includes(admin.role))
+      throw new UnauthorizedException('Unauthorized.');
+    
     return true;
   }
 }

@@ -310,17 +310,17 @@ export class DeveloperProfileService {
         value: 10,
       });
 
-    total += 10;
-    if (entity?.experiences?.length > 0) completed += 10;
+    total += 15;
+    if (entity?.experiences?.length > 0) completed += 15;
     else
       missingFields.push({
         field: 'experiences',
-        value: 10,
+        value: 15,
       });
 
-    total += 10;
+    total += 15;
     if (entity?.projects?.length > 0) {
-      completed += 5;
+      completed += 7.5;
       const frameworks = entity.projects.reduce((acc, project) => {
         if (project.frameworks) {
           project.frameworks.forEach((framework) => {
@@ -331,25 +331,25 @@ export class DeveloperProfileService {
         }
         return acc;
       }, []);
-      if (frameworks.length > 0) completed += 5;
+      if (frameworks.length > 0) completed += 7.5;
       else
         missingFields.push({
           field: 'projects.frameworks',
-          value: 5,
+          value: 7.5,
         });
     } else
       missingFields.push({
         field: 'projects',
-        value: 10,
+        value: 15,
       });
 
-    total += 10;
-    if (entity?.skills?.length > 0) completed += 10;
-    else
-      missingFields.push({
-        field: 'skills',
-        value: 10,
-      });
+    // total += 10;
+    // if (entity?.skills?.length > 0) completed += 10;
+    // else
+    //   missingFields.push({
+    //     field: 'skills',
+    //     value: 10,
+    //   });
 
     return {
       total: Math.min(Math.round((completed / total) * 100), 100),
