@@ -18,6 +18,12 @@ import {
   developerRepositories,
 } from 'src/entities/developer';
 import { clientEntities, clientRepositories } from 'src/entities/client';
+import { AdminTestService } from './admin-test.service';
+import {
+  skillTestEntities,
+  skillTestRepositories,
+} from 'src/entities/skill-test';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
 
 const ENTITIES = [
   UserEntity,
@@ -27,6 +33,7 @@ const ENTITIES = [
   ...agencyEntities,
   ...developerEntities,
   ...clientEntities,
+  ...skillTestEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -39,6 +46,7 @@ const REPOSITORIES = [
   ...agencyRepositories,
   ...developerRepositories,
   ...clientRepositories,
+  ...skillTestRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -47,9 +55,11 @@ const SERVICES = [
   AdminAuthService,
   AdminRequestPasswordService,
   AdminUsersService,
+  AdminTestService,
 ];
 
 const ADD_ONS = [
+  S3UploaderService,
   EntityTransactionService,
   SendgridService,
   JWTService,

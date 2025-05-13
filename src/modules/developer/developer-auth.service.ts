@@ -235,7 +235,6 @@ export class DeveloperAuthService {
           certifications: true,
           experiences: true,
           projects: { frameworks: true },
-          skills: true,
         },
       });
 
@@ -264,9 +263,16 @@ export class DeveloperAuthService {
         subject: notification.payload.subject,
         to: user.username,
         html: `
-        <p style="text-align:center;font-size:24px;font-weight:600;">You're Almost There!</p>
-        <p style="text-align:center;">${notification.payload.message}</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/profile?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Complete Your Profile Now</button></a></div>
+          <div style="text-align: left;">
+            <span style="vertical-align: middle;">
+              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            </span>
+            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+          </div>
+          <p style="text-align:center;font-size:24px;font-weight:600;">You're Almost There!</p>
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <p style="text-align:center;">${notification.payload.message}</p>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/profile?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Complete Your Profile Now</button></a></div>
         `,
       };
 

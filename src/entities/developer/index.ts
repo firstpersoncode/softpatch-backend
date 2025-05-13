@@ -19,10 +19,6 @@ import {
   DeveloperProjectEntity,
   DeveloperProjectRepository,
 } from './developer_project.entity';
-import {
-  DeveloperSkillEntity,
-  DeveloperSkillRepository,
-} from './developer_skill.entity';
 
 export const developerEntities = [
   DeveloperEntity,
@@ -31,7 +27,6 @@ export const developerEntities = [
   DeveloperCertificationEntity,
   DeveloperExperienceEntity,
   DeveloperProjectEntity,
-  DeveloperSkillEntity,
 ];
 
 export const developerRepositories = [
@@ -41,5 +36,4 @@ export const developerRepositories = [
   DeveloperCertificationRepository,
   DeveloperExperienceRepository,
   DeveloperProjectRepository,
-  DeveloperSkillRepository,
 ];

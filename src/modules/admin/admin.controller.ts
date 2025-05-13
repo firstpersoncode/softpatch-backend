@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UploadedFiles,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { AdminEntity } from 'src/entities/admin/admin.entity';
 import {
   OTPDto,
@@ -10,7 +22,12 @@ import { MessageDto } from 'src/dtos/response.dtos';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { InvitedUserDto, UsersFiltersDto } from './admin.dtos';
+import {
+  AdminTestDto,
+  InvitedUserDto,
+  TestsFiltersDto,
+  UsersFiltersDto,
+} from './admin.dtos';
 import { Session } from 'src/params/session.param';
 import { ValidatorUsernameGuard } from 'src/guards/validator-username.guard';
 import { ValidatorPasswordGuard } from 'src/guards/validator-password.guard';
@@ -25,6 +42,9 @@ import { HeaderGuard } from 'src/guards/header.guard';
 import { AdminRegisterGuard } from 'src/guards/admin-register.guard';
 import { AdminRoles, AdminRolesGuard } from 'src/guards/admin_roles.guard';
 import { ClientEntity } from 'src/entities/client/client.entity';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
+import { AdminTestService } from './admin-test.service';
 
 @Controller('api/admin')
 export class AdminController {
@@ -32,6 +52,7 @@ export class AdminController {
     private readonly adminAuthService: AdminAuthService,
     private readonly adminRequestPasswordService: AdminRequestPasswordService,
     private readonly adminUsersService: AdminUsersService,
+    private readonly adminTestService: AdminTestService,
   ) {}
 
   @Roles(['admin'])
@@ -153,20 +174,6 @@ export class AdminController {
   }
 
   @Roles(['admin'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('users/count')
-  async countUsers(
-    @Session()
-    session: SessionEntity & {
-      user: UserEntity<AdminEntity>;
-    },
-    @Query() filters: UsersFiltersDto,
-  ): Promise<number> {
-    return this.adminUsersService.countUsers(session, filters);
-  }
-
-  @Roles(['admin'])
   @AdminRoles(['root'])
   @AuthStates(['signin'])
   @UseGuards(
@@ -184,18 +191,126 @@ export class AdminController {
   }
 
   @Roles(['admin'])
-  // @AdminRoles(['root'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('users')
+  async resendInvite(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.adminUsersService.resendInvite(ids.split(',').map(Number));
+    return { message: 'Users reinvited successfully' };
+  }
+
+  @Roles(['admin'])
+  @AdminRoles(['root'])
   @AuthStates(['signin'])
   @UseGuards(
     HeaderGuard,
     SessionGuard,
     RolesGuard,
-    // AdminRolesGuard,
+    AdminRolesGuard,
     AuthStateGuard,
   )
-  @Post('users/reinvite')
-  async resendInvite(@Body() body: InvitedUserDto[]): Promise<MessageDto> {
-    await this.adminUsersService.resendInvite(body);
-    return { message: 'User reinvited successfully' };
+  @Delete('users')
+  async deleteUsers(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.adminUsersService.deleteUsers(ids.split(',').map(Number));
+    return { message: 'User deleted successfully' };
+  }
+
+  @Roles(['admin'])
+  @AdminRoles(['root'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AdminRolesGuard,
+    AuthStateGuard,
+  )
+  @Delete('users/access')
+  async revokeUsers(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.adminUsersService.revokeUsers(ids.split(',').map(Number));
+    return { message: 'Users revoked successfully' };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('users/count')
+  async countUsers(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AdminEntity>;
+    },
+    @Query() filters: UsersFiltersDto,
+  ): Promise<number> {
+    return this.adminUsersService.countUsers(session, filters);
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests')
+  async getTests(
+    @Query() filters: TestsFiltersDto,
+  ): Promise<SkillTestEntity[]> {
+    return this.adminTestService.getTests(filters);
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('tests')
+  async deleteTests(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.adminTestService.deleteTests(ids.split(',').map(Number));
+    return { message: 'Tests deleted successfully' };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/count')
+  async countTests(@Query() filters: TestsFiltersDto): Promise<number> {
+    return this.adminTestService.countTests(filters);
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('tests/create')
+  async createTest(@Body() body: AdminTestDto): Promise<MessageDto> {
+    const tasks = await this.adminTestService.createTest(body);
+    return { message: 'Test created successfully', data: tasks };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('tests/files')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  async uploadTaskFiles(
+    @Query('taskId') taskId: number,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    await this.adminTestService.uploadTaskFiles(taskId, files);
+    return { message: 'Test Files saved successfully' };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id')
+  async getTest(@Param('id') id: string): Promise<SkillTestEntity> {
+    return this.adminTestService.getTest(Number(id));
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('tests/:id')
+  async updateTest(
+    @Param('id') id: string,
+    @Body() body: AdminTestDto,
+  ): Promise<MessageDto> {
+    const tasks = await this.adminTestService.updateTest(Number(id), body);
+    return { message: 'Test updated successfully', data: tasks };
   }
 }

@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   UploadedFiles,
   UseGuards,
@@ -194,20 +195,6 @@ export class AgencyController {
 
   @Roles(['agency'])
   @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('developers/count')
-  async countDevelopers(
-    @Session()
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Query() filters: DevelopersFiltersDto,
-  ): Promise<number> {
-    return this.agencyDevelopersService.countDevelopers(session, filters);
-  }
-
-  @Roles(['agency'])
-  @AuthStates(['signin'])
   @UseGuards(
     HeaderGuard,
     SessionGuard,
@@ -225,6 +212,42 @@ export class AgencyController {
   ): Promise<MessageDto> {
     await this.agencyDevelopersService.inviteDeveloper(session, body);
     return { message: 'Developer invited successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('developers')
+  async reinviteDevelopers(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.agencyDevelopersService.reinviteDevelopers(
+      ids.split(',').map(Number),
+    );
+    return { message: 'Developers reinvited successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('developers')
+  async deleteDevelopers(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.agencyDevelopersService.deleteDevelopers(
+      ids.split(',').map(Number),
+    );
+    return { message: 'Developers deleted successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('developers/count')
+  async countDevelopers(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query() filters: DevelopersFiltersDto,
+  ): Promise<number> {
+    return this.agencyDevelopersService.countDevelopers(session, filters);
   }
 
   @Roles(['agency'])

@@ -30,37 +30,33 @@ export class RolesGuard implements CanActivate {
     const token = request.headers?.['x-token'];
     if (!token) throw new UnauthorizedException('Unauthorized.');
 
-    try {
-      const decodedSession = this.jwtService.decodeToken<{ id: number }>(
-        token as string,
-      );
+    const decodedSession = this.jwtService.decodeToken<{ id: number }>(
+      token as string,
+    );
 
-      const session = decodedSession?.payload;
-      if (!session) throw new UnauthorizedException('Unauthorized.');
+    const session = decodedSession?.payload;
+    if (!session) throw new UnauthorizedException('Unauthorized.');
 
-      const savedSession = await this.sessionRepository.findOne({
-        where: {
-          id: session.id,
-          user: { active: true },
-        },
-        relations: { user: true },
-        select: {
-          id: true,
-          user: { active: true, entity_role: true },
-        },
-      });
+    const savedSession = await this.sessionRepository.findOne({
+      where: {
+        id: session.id,
+        user: { active: true },
+      },
+      relations: { user: true },
+      select: {
+        id: true,
+        user: { active: true, entity_role: true },
+      },
+    });
 
-      if (
-        !(
-          savedSession &&
-          savedSession.user &&
-          roles.includes(savedSession.user.entity_role)
-        )
+    if (
+      !(
+        savedSession &&
+        savedSession.user &&
+        roles.includes(savedSession.user.entity_role)
       )
-        throw new UnauthorizedException('Unauthorized.');
-    } catch (err) {
+    )
       throw new UnauthorizedException('Unauthorized.');
-    }
 
     return true;
   }
