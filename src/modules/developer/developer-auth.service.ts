@@ -235,7 +235,6 @@ export class DeveloperAuthService {
           certifications: true,
           experiences: true,
           projects: { frameworks: true },
-          skills: true,
         },
       });
 

@@ -14,3 +14,59 @@ export class UsersFiltersDto {
   page: string;
   limit: string;
 }
+
+export class FrameworkDto {
+  id?: number;
+  name: string;
+  created_at?: Date | string;
+  is_required?: boolean;
+}
+
+export class TaskDto {
+  temp_ref?: any;
+  id?: number;
+  name: string;
+  published?: boolean;
+  description: string;
+  weight?: number;
+  index?: number;
+  questions?: {
+    id?: number;
+    type: string;
+    description?: string;
+    index?: number;
+    options?: {
+      case: string;
+      is_correct: boolean;
+      case_logic?: string;
+    }[];
+  }[];
+  files?: {
+    id?: number;
+    name: string;
+    location: string;
+    temp_task_ref?: any;
+  }[];
+}
+
+export class AdminTestDto {
+  id?: number;
+  published?: boolean;
+  title: string;
+  description: string;
+  duration_minutes?: number;
+  duration_hours?: number;
+  duration_days?: number;
+  frameworks: FrameworkDto[];
+  tasks?: TaskDto[];
+}
+
+export class TestsFiltersDto {
+  search?: string;
+  published?: string;
+  frameworks?: string;
+  sort: 'ASC' | 'DESC';
+  sortBy: string;
+  page: string;
+  limit: string;
+}
