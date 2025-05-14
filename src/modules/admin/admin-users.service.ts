@@ -25,7 +25,10 @@ import { EntityTransactionService } from 'src/services/entity-transaction.servic
 import { add, sub } from 'date-fns';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { AuthRepository } from 'src/entities/auth.entity';
-import { ClientEntity } from 'src/entities/client/client.entity';
+import {
+  ClientEntity,
+  ClientRepository,
+} from 'src/entities/client/client.entity';
 
 @Injectable()
 export class AdminUsersService {
@@ -34,6 +37,7 @@ export class AdminUsersService {
     private readonly userRepository: UserRepository,
     private readonly authRepository: AuthRepository,
     private readonly adminRepository: AdminRepository,
+    private readonly clientRepository: ClientRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
@@ -59,7 +63,7 @@ export class AdminUsersService {
         'user.entity_role',
       ]);
 
-    let where: string = "user.id != :id AND user.entity_role != 'client'";
+    let where: string = 'user.id != :id';
     let params: any = { id: session.user.id };
 
     if (filters.search) {
@@ -145,39 +149,6 @@ export class AdminUsersService {
     );
 
     return query.getMany();
-
-    // const res = [];
-    // const users = await query.getMany();
-
-    // for (const user of users) {
-    //   if (user.entity_role === 'developer') {
-    //     const entity = await this.developerRepository.findOne({
-    //       where: { user: { id: user.id } },
-    //       select: { id: true, zoho_ref: true },
-    //     });
-    //     user.entity = entity;
-    //   }
-
-    //   if (user.entity_role === 'agency') {
-    //     const entity = await this.agencyRepository.findOne({
-    //       where: { user: { id: user.id } },
-    //       select: { id: true },
-    //     });
-    //     user.entity = entity;
-    //   }
-
-    //   if (user.entity_role === 'admin') {
-    //     const entity = await this.adminRepository.findOne({
-    //       where: { user: { id: user.id } },
-    //       select: { id: true },
-    //     });
-    //     user.entity = entity;
-    //   }
-
-    //   res.push(user);
-    // }
-
-    // return res;
   }
 
   async countUsers(
@@ -276,6 +247,10 @@ export class AdminUsersService {
       }
       case 'developer': {
         await this.inviteDeveloper(body);
+        break;
+      }
+      case 'client': {
+        await this.inviteClient(body);
         break;
       }
     }
@@ -535,6 +510,91 @@ export class AdminUsersService {
     );
   }
 
+  async inviteClient(
+    body:
+      | InvitedUserDto
+      | UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>,
+    isReinvite: boolean = false,
+  ): Promise<void> {
+    let user: UserEntity<
+      AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+    >;
+
+    if (!isReinvite) {
+      user = await this.userRepository.findOne({
+        where: { username: body.username, entity_role: 'client' },
+      });
+
+      if (user) throw new UnauthorizedException('user already exists');
+    } else
+      user = body as UserEntity<
+        AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+      >;
+
+    const password = generatePassword();
+    const encryptedPassword = await encodePassword(password);
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { userRepository, clientRepository } =
+          this.transactionalRepositories(entityManager);
+
+        let invitedUser: UserEntity<
+          AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
+        > = user;
+
+        if (!!invitedUser) {
+          invitedUser.password = encryptedPassword;
+          invitedUser.registered_at = null;
+          invitedUser.active = true;
+          await userRepository.update(
+            { id: invitedUser.id },
+            {
+              password: invitedUser.password,
+              registered_at: invitedUser.registered_at,
+              active: invitedUser.active,
+            },
+          );
+        } else {
+          invitedUser = await userRepository.save({
+            username: body.username,
+            password: encryptedPassword,
+            entity_role: 'client',
+          });
+
+          await clientRepository.save({ user: invitedUser });
+        }
+
+        const emailTemplate = {
+          subject: 'You are invited as a Client of Softpatch',
+          to: invitedUser.username,
+          html: `
+          <div style="text-align: left;">
+            <span style="vertical-align: middle;">
+              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            </span>
+            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+          </div>
+          <p style="text-align
+:center;font-size:24px;font-weight:600;">You are invited as a Client of Softpatch!</p>
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <p style="text-align:center;">Use the following credentials to sign up.</p>
+          <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
+          <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/signin?uid=${encodeURIComponent(
+            invitedUser.username,
+          )}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
+          `,
+        };
+        try {
+          await this.sendgridService.send(emailTemplate as MailDataRequired);
+        } catch (err) {
+          throw new InternalServerErrorException(err.message);
+        }
+      },
+    );
+  }
+
   async resendInvite(
     ids: UserEntity<
       AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity
@@ -558,6 +618,10 @@ export class AdminUsersService {
         }
         case 'developer': {
           await this.inviteDeveloper(u, true);
+          break;
+        }
+        case 'client': {
+          await this.inviteClient(u, true);
           break;
         }
       }
@@ -605,6 +669,7 @@ export class AdminUsersService {
       userRepository: this.userRepository.transactional(entityManager),
       authRepository: this.authRepository.transactional(entityManager),
       adminRepository: this.adminRepository.transactional(entityManager),
+      clientRepository: this.clientRepository.transactional(entityManager),
       agencyRepository: this.agencyRepository.transactional(entityManager),
       developerRepository:
         this.developerRepository.transactional(entityManager),
