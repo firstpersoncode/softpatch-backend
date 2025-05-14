@@ -205,6 +205,7 @@ export class AdminTestService {
           skillTestRepository,
           skillTestTaskRepository,
           skillTestTaskQuestionRepository,
+          skillTestTaskFileRepository,
         } = this.transactionalRepositories(entityManager);
 
         const frameworks = test.frameworks.filter((f) => f.id);
@@ -277,6 +278,25 @@ export class AdminTestService {
             skill_test: testEntity,
           });
 
+          if (task.files.length) {
+            // could happen if the task created by copying
+            const alreadyUploadedFiles = task.files.filter(
+              (f) =>
+                f.location.startsWith('http://') ||
+                f.location.startsWith('https://'),
+            );
+
+            if (alreadyUploadedFiles.length) {
+              for (const file of alreadyUploadedFiles) {
+                await skillTestTaskFileRepository.save({
+                  name: file.name,
+                  location: file.location,
+                  skill_test_task: taskEntity,
+                });
+              }
+            }
+          }
+
           for (const question of task.questions) {
             await skillTestTaskQuestionRepository.save({
               ...question,
@@ -286,6 +306,11 @@ export class AdminTestService {
 
           tasks.push({ ...task, id: taskEntity.id });
         }
+
+        // console.log('currentTasks', currentTasks.length);
+        // console.log('deletedTasks', deletedTasks.length);
+        // console.log('updatedTasks', updatedTasks.length);
+        // console.log('newTasks', newTasks.length);
 
         return tasks;
       },
