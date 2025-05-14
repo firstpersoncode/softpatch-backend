@@ -344,10 +344,10 @@ export class DeveloperProfileService {
       });
 
     total += 10;
-    if (entity?.skill_tests?.length > 0) completed += 10;
+    if (entity?.skills?.length > 0) completed += 10;
     else
       missingFields.push({
-        field: 'skill_tests',
+        field: 'skills',
         value: 10,
       });
 
