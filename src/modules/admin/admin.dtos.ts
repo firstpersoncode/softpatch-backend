@@ -1,6 +1,6 @@
 export class InvitedUserDto {
   username: string;
-  role: 'admin' | 'agency' | 'developer';
+  role: 'admin' | 'agency' | 'developer' | 'client';
 }
 
 export class UsersFiltersDto {
