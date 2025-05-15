@@ -2,9 +2,7 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
-  ManyToMany,
   ManyToOne,
-  JoinTable,
   CreateDateColumn,
 } from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
@@ -13,6 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { SkillTestEntity } from '../skill-test/skill-test.entity';
+import { FrameworkEntity } from '../framework.entity';
 
 @Entity({ name: 'developer_skills' })
 export class DeveloperSkillEntity {
@@ -25,12 +24,15 @@ export class DeveloperSkillEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  @Column({ nullable: true })
-  finished_at: Date;
+  @ManyToOne(() => SkillTestEntity, {
+    onDelete: 'SET NULL',
+  })
+  skill_test: SkillTestEntity;
 
-  @ManyToMany(() => SkillTestEntity)
-  @JoinTable()
-  skill_tests: SkillTestEntity[];
+  @ManyToOne(() => FrameworkEntity, {
+    onDelete: 'SET NULL',
+  })
+  framework: FrameworkEntity;
 
   @ManyToOne(() => DeveloperEntity, (developer) => developer.skills, {
     onDelete: 'CASCADE',
