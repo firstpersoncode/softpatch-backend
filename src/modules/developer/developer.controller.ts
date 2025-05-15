@@ -171,7 +171,6 @@ export class DeveloperController {
       user: UserEntity<DeveloperEntity>;
     },
   ): Promise<{ total: number; missing: { field: string; value: number }[] }> {
-    delete session.user.password;
     return this.developerProfileService.getCompletion(session);
   }
 

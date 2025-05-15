@@ -40,6 +40,9 @@ export class UserEntity<EntityType> {
   @Column({ type: 'timestamp with time zone', nullable: true })
   registered_at: Date;
 
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  last_login_at: Date;
+
   @OneToOne(() => SessionEntity, (session) => session.user)
   session: SessionEntity;
 
