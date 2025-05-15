@@ -12,7 +12,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { DeveloperEntity } from '../developer/developer.entity';
 import { SkillTestTaskEntity } from './skill-test_task.entity';
 
 @Entity({ name: 'skill_tests' })
@@ -44,13 +43,9 @@ export class SkillTestEntity {
   @Column({ nullable: true })
   updated_at: Date;
 
-  @ManyToMany(() => FrameworkEntity, (framework) => framework.skill_tests)
+  @ManyToMany(() => FrameworkEntity)
   @JoinTable()
   frameworks: FrameworkEntity[];
-
-  @ManyToMany(() => DeveloperEntity, (developer) => developer.skill_tests)
-  @JoinTable()
-  developers: DeveloperEntity[];
 
   @OneToMany(() => SkillTestTaskEntity, (task) => task.skill_test)
   tasks: SkillTestTaskEntity[];
