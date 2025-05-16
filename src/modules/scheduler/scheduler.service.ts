@@ -34,7 +34,6 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     this.initScheduledTasks();
-    this.obsoleteProfileSkillsReminder();
   }
 
   onModuleDestroy() {
@@ -200,10 +199,12 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
       if (notifications.length > 3) continue;
 
       const [lastNotification] = notifications;
-      const notificationDate = new Date(lastNotification.created_at);
-      const diff = Math.abs(now.getTime() - notificationDate.getTime());
-      const diffDays = Math.ceil(diff / (1000 * 3600 * 24));
-      if (diffDays < 7) continue;
+      if (lastNotification) {
+        const notificationDate = new Date(lastNotification.created_at);
+        const diff = Math.abs(now.getTime() - notificationDate.getTime());
+        const diffDays = Math.ceil(diff / (1000 * 3600 * 24));
+        if (diffDays < 7) continue;
+      }
 
       const skills = await this.developerSkillRepository.find({
         where: {
