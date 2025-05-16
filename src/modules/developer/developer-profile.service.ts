@@ -265,9 +265,8 @@ export class DeveloperProfileService {
     const profile = entity.profile;
     if (!profile) return { total: 0, missing: [] };
     let total = 0;
-    let completed = 0;
 
-    const totalBasicFields = 50;
+    const totalBasicFields = 35;
 
     const _basicFields = [
       'name',
@@ -289,38 +288,33 @@ export class DeveloperProfileService {
     const missingFields = [];
 
     basicFields.forEach((field) => {
-      total += field.value;
-      if (!!profile?.[field.field]) completed += field.value;
+      if (!!profile?.[field.field]) total += field.value;
       else missingFields.push(field);
     });
 
-    total += 10;
-    if (entity?.educations?.length > 0) completed += 10;
+    if (entity?.educations?.length > 0) total += 10;
     else
       missingFields.push({
         field: 'educations',
         value: 10,
       });
 
-    total += 10;
-    if (entity?.certifications?.length > 0) completed += 10;
+    if (entity?.certifications?.length > 0) total += 10;
     else
       missingFields.push({
         field: 'certifications',
         value: 10,
       });
 
-    total += 15;
-    if (entity?.experiences?.length > 0) completed += 15;
+    if (entity?.experiences?.length > 0) total += 15;
     else
       missingFields.push({
         field: 'experiences',
         value: 15,
       });
 
-    total += 15;
     if (entity?.projects?.length > 0) {
-      completed += 7.5;
+      total += 7.5;
       const frameworks = entity.projects.reduce((acc, project) => {
         if (project.frameworks) {
           project.frameworks.forEach((framework) => {
@@ -331,7 +325,7 @@ export class DeveloperProfileService {
         }
         return acc;
       }, []);
-      if (frameworks.length > 0) completed += 7.5;
+      if (frameworks.length > 0) total += 7.5;
       else
         missingFields.push({
           field: 'projects.frameworks',
@@ -343,16 +337,15 @@ export class DeveloperProfileService {
         value: 15,
       });
 
-    total += 10;
-    if (entity?.skills?.length > 0) completed += 10;
+    if (entity?.skills?.length > 0) total += 15;
     else
       missingFields.push({
         field: 'skills',
-        value: 10,
+        value: 15,
       });
 
     return {
-      total: Math.min(Math.round((completed / total) * 100), 100),
+      total,
       missing: missingFields,
     };
   }
