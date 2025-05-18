@@ -20,9 +20,13 @@ import {
   DeveloperProjectRepository,
 } from './developer_project.entity';
 import {
+  DeveloperSkillHistoryEntity,
+  DeveloperSkillHistoryRepository,
+} from './developer_skill-history.entity';
+import {
   DeveloperSkillEntity,
   DeveloperSkillRepository,
-} from './developer_skills.entity';
+} from './developer_skill.entity';
 
 export const developerEntities = [
   DeveloperEntity,
@@ -32,6 +36,7 @@ export const developerEntities = [
   DeveloperExperienceEntity,
   DeveloperProjectEntity,
   DeveloperSkillEntity,
+  DeveloperSkillHistoryEntity,
 ];
 
 export const developerRepositories = [
@@ -42,4 +47,5 @@ export const developerRepositories = [
   DeveloperExperienceRepository,
   DeveloperProjectRepository,
   DeveloperSkillRepository,
+  DeveloperSkillHistoryRepository,
 ];

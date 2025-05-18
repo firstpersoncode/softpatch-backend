@@ -29,7 +29,7 @@ export class SkillTestTaskEntity {
   description: string;
 
   @Column({ nullable: true })
-  weight: number;
+  points: number;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

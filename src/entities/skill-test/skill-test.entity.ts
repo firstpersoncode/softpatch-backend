@@ -29,6 +29,9 @@ export class SkillTestEntity {
   description: string;
 
   @Column({ nullable: true })
+  min_score?: number;
+
+  @Column({ nullable: true })
   duration_minutes?: number;
 
   @Column({ nullable: true })

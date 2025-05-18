@@ -21,7 +21,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { DeveloperSkillEntity } from './developer_skills.entity';
+import { DeveloperSkillEntity } from './developer_skill.entity';
+
 @Entity({ name: 'developers' })
 export class DeveloperEntity {
   @PrimaryGeneratedColumn()
