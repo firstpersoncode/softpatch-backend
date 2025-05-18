@@ -4,13 +4,14 @@ import {
   Column,
   ManyToOne,
   CreateDateColumn,
+  OneToMany,
 } from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { SkillTestEntity } from '../skill-test/skill-test.entity';
+import { DeveloperSkillHistoryEntity } from './developer_skill-history.entity';
 import { FrameworkEntity } from '../framework.entity';
 
 @Entity({ name: 'developer_skills' })
@@ -18,19 +19,26 @@ export class DeveloperSkillEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Column({ nullable: true })
+  name: string;
+
   @Column({ default: 0 })
   score: number;
+
+  @Column({ nullable: true })
+  status: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  @ManyToOne(() => SkillTestEntity, {
-    onDelete: 'SET NULL',
-  })
-  skill_test: SkillTestEntity;
+  @Column({ nullable: true })
+  updated_at: Date;
+
+  @OneToMany(() => DeveloperSkillHistoryEntity, (history) => history.skill)
+  history: DeveloperSkillHistoryEntity[];
 
   @ManyToOne(() => FrameworkEntity, {
-    onDelete: 'SET NULL',
+    onDelete: 'NO ACTION',
   })
   framework: FrameworkEntity;
 

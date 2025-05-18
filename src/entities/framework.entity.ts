@@ -20,6 +20,9 @@ export class FrameworkEntity {
   @Column({ nullable: true })
   description: string;
 
+  @Column({ nullable: true })
+  icon: string;
+
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 }

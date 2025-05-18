@@ -18,6 +18,7 @@ export class ExperienceDto {
   title: string;
   company: string;
   year: string;
+  frameworks: FrameworkDto[];
 }
 
 export class FrameworkDto {
@@ -81,9 +82,21 @@ export class SkillTestDto {
 
 export class TestsFiltersDto {
   search?: string;
-  categories?: string;
+  suggestedSkills?: string;
   sort: 'ASC' | 'DESC';
   sortBy: string;
   page: string;
   limit: string;
+}
+
+export class TaskQuestionDto {
+  type: string;
+  options: any[];
+}
+
+export class TaskDto {
+  id?: number;
+  points?: number;
+  score?: number;
+  questions: TaskQuestionDto[];
 }
