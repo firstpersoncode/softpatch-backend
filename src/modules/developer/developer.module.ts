@@ -11,10 +11,6 @@ import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { AuthEntity, AuthRepository } from 'src/entities/auth.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { DeveloperTestService } from './developer-test.service';
-import {
-  CategoryEntity,
-  CategoryRepository,
-} from 'src/entities/category.entity';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { adminEntities, adminRepositories } from 'src/entities/admin';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
@@ -24,20 +20,24 @@ import {
 } from 'src/entities/developer';
 import { clientEntities, clientRepositories } from 'src/entities/client';
 import {
-  NotificationEntity,
-  NotificationRepository,
-} from 'src/entities/notification.entity';
+  skillTestEntities,
+  skillTestRepositories,
+} from 'src/entities/skill-test';
+import {
+  FrameworkEntity,
+  FrameworkRepository,
+} from 'src/entities/framework.entity';
 
 const ENTITIES = [
   UserEntity,
   SessionEntity,
   AuthEntity,
-  CategoryEntity,
-  NotificationEntity,
+  FrameworkEntity,
   ...adminEntities,
   ...agencyEntities,
   ...developerEntities,
   ...clientEntities,
+  ...skillTestEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -46,12 +46,12 @@ const REPOSITORIES = [
   UserRepository,
   SessionRepository,
   AuthRepository,
-  CategoryRepository,
-  NotificationRepository,
+  FrameworkRepository,
   ...adminRepositories,
   ...agencyRepositories,
   ...developerRepositories,
   ...clientRepositories,
+  ...skillTestRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];

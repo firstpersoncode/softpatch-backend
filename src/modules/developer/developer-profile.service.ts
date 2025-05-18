@@ -213,8 +213,13 @@ export class DeveloperProfileService {
   ): Promise<void> {
     await repository.delete({ developer: { id: entity.id } });
     for (const experience of experiences) {
+      const frameworks = experience.frameworks.filter((f) => f.id);
+      const customFrameworks = experience.frameworks.filter((f) => !f.id);
+
       await repository.save({
         ...experience,
+        frameworks,
+        custom_frameworks: customFrameworks,
         developer: entity,
       });
     }
@@ -306,8 +311,25 @@ export class DeveloperProfileService {
         value: 10,
       });
 
-    if (entity?.experiences?.length > 0) total += 15;
-    else
+    if (entity?.experiences?.length > 0) {
+      total += 7.5;
+      const frameworks = entity.experiences.reduce((acc, experience) => {
+        if (experience.frameworks) {
+          experience.frameworks.forEach((framework) => {
+            if (!acc.includes(framework.id)) {
+              acc.push(framework.id);
+            }
+          });
+        }
+        return acc;
+      }, []);
+      if (frameworks.length > 0) total += 7.5;
+      else
+        missingFields.push({
+          field: 'experiences.frameworks',
+          value: 7.5,
+        });
+    } else
       missingFields.push({
         field: 'experiences',
         value: 15,

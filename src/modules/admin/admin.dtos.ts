@@ -28,7 +28,7 @@ export class TaskDto {
   name: string;
   published?: boolean;
   description: string;
-  weight?: number;
+  points?: number;
   index?: number;
   questions?: {
     id?: number;

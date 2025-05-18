@@ -168,7 +168,7 @@ export class AdminTestService {
           const taskEntity = await skillTestTaskRepository.save({
             name: task.name,
             description: task.description,
-            weight: task.weight,
+            points: task.points,
             index: task.index,
             skill_test: testEntity,
           });
@@ -249,7 +249,7 @@ export class AdminTestService {
             id: updatedTask.id,
             name: updatedTask.name,
             description: updatedTask.description,
-            weight: updatedTask.weight,
+            points: updatedTask.points,
             index: updatedTask.index,
           });
 
@@ -273,7 +273,7 @@ export class AdminTestService {
           const taskEntity = await skillTestTaskRepository.save({
             name: task.name,
             description: task.description,
-            weight: task.weight,
+            points: task.points,
             index: task.index,
             skill_test: testEntity,
           });

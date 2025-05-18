@@ -9,7 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { DeveloperDto, TestsFiltersDto } from './developer.dtos';
+import { DeveloperDto, TaskDto, TestsFiltersDto } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import {
@@ -31,9 +31,9 @@ import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { DeveloperProfileService } from './developer-profile.service';
 import { HeaderGuard } from 'src/guards/header.guard';
 // import { ZohoConsumerGuard } from 'src/guards/zoho-consumer.guard';
-import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
-import { CategoryEntity } from 'src/entities/category.entity';
 import { DeveloperTestService } from './developer-test.service';
+import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
+import { FrameworkEntity } from 'src/entities/framework.entity';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -197,7 +197,7 @@ export class DeveloperController {
       user: UserEntity<DeveloperEntity>;
     },
     @Query() filters: TestsFiltersDto,
-  ): Promise<AgencyTestEntity[]> {
+  ): Promise<SkillTestEntity[]> {
     return this.developerTestService.getTests(session, filters);
   }
 
@@ -216,10 +216,16 @@ export class DeveloperController {
   }
 
   @Roles(['developer'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
-  @Get('tests/categories')
-  async getCategories(): Promise<CategoryEntity[]> {
-    return this.developerTestService.getCategories();
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/suggestions')
+  async getSuggestedSkills(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<FrameworkEntity[]> {
+    return this.developerTestService.getSuggestedSkills(session);
   }
 
   @Roles(['developer'])
@@ -232,8 +238,24 @@ export class DeveloperController {
       user: UserEntity<DeveloperEntity>;
     },
     @Param('id') id: string,
-  ): Promise<AgencyTestEntity> {
+  ): Promise<SkillTestEntity> {
     return this.developerTestService.getTest(session, Number(id));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('tests/:id')
+  async submitTest(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Body() body: TaskDto[],
+  ): Promise<MessageDto> {
+    await this.developerTestService.submitTest(session, Number(id), body);
+    return { message: 'Test submitted successfully' };
   }
 
   // @UseGuards(ZohoConsumerGuard)
