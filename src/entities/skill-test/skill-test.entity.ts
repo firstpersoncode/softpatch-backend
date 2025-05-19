@@ -28,6 +28,9 @@ export class SkillTestEntity {
   @Column()
   description: string;
 
+  @Column({ default: 'Intermediate' })
+  level: string;
+
   @Column({ nullable: true })
   min_score?: number;
 

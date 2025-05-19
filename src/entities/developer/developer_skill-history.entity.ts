@@ -32,8 +32,14 @@ export class DeveloperSkillHistoryEntity {
   @Column({ default: 0 })
   score: number;
 
+  @Column({ nullable: true })
+  status: string;
+
   @Column()
   title: string;
+
+  @Column()
+  level: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

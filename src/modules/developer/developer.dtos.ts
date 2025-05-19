@@ -83,8 +83,6 @@ export class SkillTestDto {
 export class TestsFiltersDto {
   search?: string;
   suggestedSkills?: string;
-  sort: 'ASC' | 'DESC';
-  sortBy: string;
   page: string;
   limit: string;
 }
