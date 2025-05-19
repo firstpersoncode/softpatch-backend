@@ -32,106 +32,99 @@ export class DeveloperTestService {
   ) {}
 
   async getTests(
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
+    session: SessionEntity & { user: UserEntity<DeveloperEntity> },
     filters: TestsFiltersDto,
   ): Promise<SkillTestEntity[]> {
-    const filterSort = filters.sort || 'ASC';
-    const sorter = {
-      direction: filterSort,
-      nulls: 'LAST',
-    };
-
-    let order: any = {
-      created_at: sorter,
-    };
-
-    if (filters.sortBy) {
-      const sortBys = filters.sortBy.split('.');
-      if (sortBys.length > 1) {
-        order = sortBys.reduceRight((acc: any, cur: string) => {
-          return { [cur]: acc };
-        }, sorter);
-      } else {
-        order = {
-          [filters.sortBy]: sorter,
-        };
-      }
-    }
-
-    let where: any = {};
-    const wheres = [];
-
-    if (filters.suggestedSkills) {
-      const suggestedSkills = filters.suggestedSkills
-        .split(',')
-        .map((c) => c.trim())
-        .filter(Boolean);
-
-      where = { ...where, frameworks: { id: In(suggestedSkills) } };
-    }
+    const query = this.skillTestRepository
+      .createQueryBuilder('skill_test')
+      .leftJoinAndSelect('skill_test.tasks', 'tasks')
+      .leftJoinAndSelect('skill_test.frameworks', 'frameworks')
+      .where('skill_test.published = :published', { published: true });
 
     if (filters.search) {
-      where = {
-        ...where,
-        title: ILike(`%${filters.search}%`),
-      };
+      query.andWhere('skill_test.title ILIKE :search', {
+        search: `%${filters.search}%`,
+      });
     }
 
-    if (!wheres.length) wheres.push(where);
+    if (filters.suggestedSkills) {
+      const filterSkillIds = filters.suggestedSkills
+        .split(',')
+        .map((id) => parseInt(id.trim()))
+        .filter((id) => !isNaN(id));
+
+      if (filterSkillIds.length > 0) {
+        query.innerJoin(
+          'skill_test.frameworks',
+          'filter_frameworks',
+          'filter_frameworks.id IN (:...filterSkillIds)',
+          { filterSkillIds },
+        );
+      }
+    }
 
     const page = parseInt(filters.page || '0');
     const limit = parseInt(filters.limit || '10');
     const skip = page * limit;
+    query.skip(skip).take(limit);
 
-    return this.skillTestRepository.find({
-      where: wheres,
-      relations: { tasks: true, frameworks: true },
-      order,
-      skip,
-      take: limit,
-    });
+    const suggested = this.getPrioritizedFrameworks(session.user.entity);
+    const suggestedSkillIds = suggested.map((skill) => skill.id);
+
+    if (suggestedSkillIds.length > 0) {
+      query
+        .addSelect(
+          `CASE WHEN frameworks.id IN (:...suggestedIds) THEN 1 ELSE 2 END`,
+          'framework_priority',
+        )
+        .setParameter('suggestedIds', suggestedSkillIds)
+        .orderBy('framework_priority', 'ASC')
+        .addOrderBy('skill_test.created_at', 'DESC');
+    } else {
+      query.orderBy('skill_test.created_at', 'DESC');
+    }
+
+    return query.getMany();
   }
 
   async countTests(
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
+    session: SessionEntity & { user: UserEntity<DeveloperEntity> },
     filters: TestsFiltersDto,
   ): Promise<number> {
-    let where: any = {};
-    const wheres = [];
+    // Create a query builder for proper counting with many-to-many relationships
+    const query = this.skillTestRepository
+      .createQueryBuilder('skill_test')
+      .where('skill_test.published = :published', { published: true });
 
-    if (filters.suggestedSkills) {
-      const suggestedSkills = filters.suggestedSkills
-        .split(',')
-        .map((c) => c.trim())
-        .filter(Boolean);
-
-      where = { ...where, frameworks: { id: In(suggestedSkills) } };
-    }
-
+    // Handle search filter
     if (filters.search) {
-      where = {
-        ...where,
-        title: ILike(`%${filters.search}%`),
-      };
+      query.andWhere('skill_test.title ILIKE :search', {
+        search: `%${filters.search}%`,
+      });
     }
 
-    if (!wheres.length) wheres.push(where);
+    // Handle suggested skills filter
+    if (filters.suggestedSkills) {
+      const filterSkillIds = filters.suggestedSkills
+        .split(',')
+        .map((id) => parseInt(id.trim()))
+        .filter((id) => !isNaN(id));
 
-    return this.skillTestRepository.count({
-      where: wheres,
-    });
+      if (filterSkillIds.length > 0) {
+        // Join the junction table to filter by specific frameworks
+        query.innerJoin(
+          'skill_test.frameworks',
+          'filter_frameworks',
+          'filter_frameworks.id IN (:...filterSkillIds)',
+          { filterSkillIds },
+        );
+      }
+    }
+
+    return query.getCount();
   }
 
-  async getTest(
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    id: SkillTestEntity['id'],
-  ): Promise<SkillTestEntity> {
+  async getTest(id: SkillTestEntity['id']): Promise<SkillTestEntity> {
     const skillTest = await this.skillTestRepository.findOne({
       where: { id },
       relations: {
@@ -149,23 +142,9 @@ export class DeveloperTestService {
     },
   ): Promise<FrameworkEntity[]> {
     const entity = session.user.entity;
-    const currentSkills = entity.skills?.map((skill) => skill.framework) || [];
-    const experiencedSkills =
-      entity.experiences?.map((project) => project.frameworks).flat() || [];
-    const projectSkills =
-      entity.projects?.map((project) => project.frameworks).flat() || [];
+    const skills = this.getPrioritizedFrameworks(entity);
 
-    const skills = [];
-
-    [...currentSkills, ...experiencedSkills, ...projectSkills].forEach(
-      (skill) => {
-        if (!skills.find((s) => s.id === skill.id)) {
-          skills.push(skill);
-        }
-      },
-    );
-
-    return skills;
+    return skills.slice(0, 5);
   }
 
   async submitTest(
@@ -189,11 +168,11 @@ export class DeveloperTestService {
       throw new Error('Skill test not found');
     }
 
-    const totalPoints = skillTest.tasks.reduce(
-      (acc, task) => acc + (task.points ?? 0),
-      0,
-    );
-    const taskWithoutPoints = skillTest.tasks.filter((task) => !task.points);
+    // const totalPoints = skillTest.tasks.reduce(
+    //   (acc, task) => acc + (task.points ?? 0),
+    //   0,
+    // );
+    // const taskWithoutPoints = skillTest.tasks.filter((task) => !task.points);
 
     tasks = tasks.map((task) => {
       const correctAnswers = [];
@@ -213,28 +192,28 @@ export class DeveloperTestService {
         }
       });
 
-      const taskWeight =
-        task.points ?? (100 - totalPoints) / taskWithoutPoints.length;
+      // const taskWeight = task.points ?? (100 - totalPoints) / taskWithoutPoints.length;
 
-      const totalQuestions = task.questions.length;
-      const correctAnswersCount = correctAnswers.length;
+      const taskScorePercentage =
+        (correctAnswers.length / task.questions.length) * 100;
 
-      const correctAnswersPercentage =
-        (correctAnswersCount / totalQuestions) * 100;
-
-      const taskScorePercentage = (taskWeight * correctAnswersPercentage) / 100;
       task.score = Math.floor(taskScorePercentage);
 
       return task;
     });
 
-    const score = tasks.reduce((acc, task) => acc + (task.score ?? 0), 0);
+    const totalTasksScore = tasks.reduce(
+      (acc, task) => acc + (task.score ?? 0),
+      0,
+    );
+    const score = Math.floor(totalTasksScore / tasks.length);
 
     const frameworks = skillTest.frameworks;
     const history = {
       score,
       status: score >= (skillTest.min_score ?? 50) ? 'pass' : 'fail',
       title: skillTest.title,
+      level: skillTest.level,
       tasks: skillTest.tasks.map((task) => {
         const selectedTask = tasks.find((t) => t.id === task.id);
 
@@ -278,7 +257,6 @@ export class DeveloperTestService {
             const averageScore = Math.floor(
               (historyScore + score) / (skill.history.length + 1),
             );
-            console.log('averageScore', averageScore);
             await developerSkillRepository.update(
               {
                 developer: { id: entity.id },
@@ -305,6 +283,27 @@ export class DeveloperTestService {
         }
       },
     );
+  }
+
+  private getPrioritizedFrameworks(developer: DeveloperEntity) {
+    const currentSkills =
+      developer.skills?.map((skill) => skill.framework) || [];
+    const experiencedSkills =
+      developer.experiences?.map((project) => project.frameworks).flat() || [];
+    const projectSkills =
+      developer.projects?.map((project) => project.frameworks).flat() || [];
+
+    const skills = [];
+
+    [...currentSkills, ...experiencedSkills, ...projectSkills].forEach(
+      (skill) => {
+        if (!skills.find((s) => s.id === skill.id)) {
+          skills.push(skill);
+        }
+      },
+    );
+
+    return skills;
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

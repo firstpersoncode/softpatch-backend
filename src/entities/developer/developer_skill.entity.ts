@@ -25,9 +25,6 @@ export class DeveloperSkillEntity {
   @Column({ default: 0 })
   score: number;
 
-  @Column({ nullable: true })
-  status: string;
-
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
