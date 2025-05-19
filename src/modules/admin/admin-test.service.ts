@@ -159,6 +159,8 @@ export class AdminTestService {
           duration_minutes: test.duration_minutes,
           duration_hours: test.duration_hours,
           duration_days: test.duration_days,
+          min_score: test.min_score,
+          level: test.level,
           frameworks,
         });
 
@@ -217,6 +219,8 @@ export class AdminTestService {
           duration_minutes: test.duration_minutes,
           duration_hours: test.duration_hours,
           duration_days: test.duration_days,
+          min_score: test.min_score,
+          level: test.level,
           frameworks,
         });
 

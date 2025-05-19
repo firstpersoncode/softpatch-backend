@@ -58,6 +58,8 @@ export class AdminTestDto {
   duration_hours?: number;
   duration_days?: number;
   frameworks: FrameworkDto[];
+  level?: string;
+  min_score?: number;
   tasks?: TaskDto[];
 }
 
