@@ -282,7 +282,7 @@ export class AdminTestService {
             skill_test: testEntity,
           });
 
-          if (task.files.length) {
+          if (task.files?.length) {
             // could happen if the task created by copying
             const alreadyUploadedFiles = task.files.filter(
               (f) =>
@@ -301,11 +301,13 @@ export class AdminTestService {
             }
           }
 
-          for (const question of task.questions) {
-            await skillTestTaskQuestionRepository.save({
-              ...question,
-              skill_test_task: taskEntity,
-            });
+          if (task.questions?.length) {
+            for (const question of task.questions) {
+              await skillTestTaskQuestionRepository.save({
+                ...question,
+                skill_test_task: taskEntity,
+              });
+            }
           }
 
           tasks.push({ ...task, id: taskEntity.id });
