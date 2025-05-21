@@ -82,12 +82,13 @@ export class SkillTestDto {
 
 export class TestsFiltersDto {
   search?: string;
-  suggestedSkills?: string;
+  frameworks?: string;
   page: string;
   limit: string;
 }
 
 export class TaskQuestionDto {
+  id?: number;
   type: string;
   options: any[];
 }
