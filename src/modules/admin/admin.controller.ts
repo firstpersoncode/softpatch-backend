@@ -24,6 +24,8 @@ import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
   AdminTestDto,
+  FrameworkDto,
+  FrameworksFiltersDto,
   InvitedUserDto,
   TestsFiltersDto,
   UsersFiltersDto,
@@ -45,6 +47,8 @@ import { ClientEntity } from 'src/entities/client/client.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 import { AdminTestService } from './admin-test.service';
+import { FrameworkEntity } from 'src/entities/framework.entity';
+import { AdminFrameworkService } from './admin-framework.service';
 
 @Controller('api/admin')
 export class AdminController {
@@ -53,6 +57,7 @@ export class AdminController {
     private readonly adminRequestPasswordService: AdminRequestPasswordService,
     private readonly adminUsersService: AdminUsersService,
     private readonly adminTestService: AdminTestService,
+    private readonly adminFrameworkService: AdminFrameworkService,
   ) {}
 
   @Roles(['admin'])
@@ -312,5 +317,78 @@ export class AdminController {
   ): Promise<MessageDto> {
     const tasks = await this.adminTestService.updateTest(Number(id), body);
     return { message: 'Test updated successfully', data: tasks };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('frameworks')
+  async getFrameworks(
+    @Query() filters: FrameworksFiltersDto,
+  ): Promise<FrameworkEntity[]> {
+    return this.adminFrameworkService.getFrameworks(filters);
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('frameworks/count')
+  async countFrameworks(
+    @Query() filters: FrameworksFiltersDto,
+  ): Promise<number> {
+    return this.adminFrameworkService.countFrameworks(filters);
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('frameworks')
+  async createFramework(@Body() body: FrameworkDto): Promise<MessageDto> {
+    const framework = await this.adminFrameworkService.createFramework(body);
+    return { message: 'Framework created successfully', data: framework };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('frameworks/:id')
+  async updateFramework(
+    @Param('id') id: string,
+    @Body() body: FrameworkDto,
+  ): Promise<MessageDto> {
+    await this.adminFrameworkService.updateFramework(Number(id), body);
+    return { message: 'Framework updated successfully' };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('frameworks')
+  async deleteFrameworks(@Query('ids') ids: string): Promise<MessageDto> {
+    await this.adminFrameworkService.deleteFrameworks(
+      ids.split(',').map(Number),
+    );
+    return { message: 'Frameworks deleted successfully' };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('frameworks/icon')
+  @UseInterceptors(FilesInterceptor('files', 1))
+  async uploadFrameworkIcon(
+    @Query('fid') fid: string,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    await this.adminFrameworkService.uploadFrameworkIcon(Number(fid), files);
+    return { message: 'Framework icon uploaded successfully' };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('frameworks/:id')
+  async getFramework(@Param('id') id: string): Promise<FrameworkEntity> {
+    return this.adminFrameworkService.getFramework(Number(id));
   }
 }

@@ -25,6 +25,9 @@ export class FrameworkEntity {
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
+
+  @Column({ nullable: true })
+  updated_at: Date;
 }
 
 @Injectable()

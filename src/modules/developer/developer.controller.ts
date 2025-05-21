@@ -231,6 +231,19 @@ export class DeveloperController {
   @Roles(['developer'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/suggestion-skills')
+  async getSuggestedSkillTests(
+    @Session()
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<SkillTestEntity[]> {
+    return this.developerTestService.getSuggestedSkillTests(session);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/:id')
   async getTest(@Param('id') id: string): Promise<SkillTestEntity> {
     return this.developerTestService.getTest(Number(id));

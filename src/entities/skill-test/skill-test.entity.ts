@@ -53,6 +53,10 @@ export class SkillTestEntity {
   @JoinTable()
   frameworks: FrameworkEntity[];
 
+  @ManyToMany(() => FrameworkEntity)
+  @JoinTable()
+  tags: FrameworkEntity[];
+
   @OneToMany(() => SkillTestTaskEntity, (task) => task.skill_test)
   tasks: SkillTestTaskEntity[];
 }

@@ -135,14 +135,31 @@ export class AdminTestService {
   async getTest(id: SkillTestEntity['id']): Promise<SkillTestEntity> {
     const test = await this.skillTestRepository.findOne({
       where: { id },
-      relations: { frameworks: true, tasks: { files: true, questions: true } },
+      relations: {
+        frameworks: true,
+        tags: true,
+        tasks: { files: true, questions: true },
+      },
     });
+
+    if (test) {
+      test.tasks.forEach((task) => {
+        task.questions.forEach((question) => {
+          const options = question.options;
+
+          if (options && options.length) {
+            question.options = options.sort(() => Math.random() - 0.5);
+          }
+        });
+      });
+    }
 
     return test;
   }
 
   async createTest(test: AdminTestDto): Promise<TaskDto[]> {
     const frameworks = test.frameworks.filter((f) => f.id);
+    const tags = test.tags.filter((f) => f.id);
 
     return this.entityTransactionService.transaction<TaskDto[]>(
       async (entityManager) => {
@@ -162,6 +179,7 @@ export class AdminTestService {
           min_score: test.min_score,
           level: test.level,
           frameworks,
+          tags,
         });
 
         const tasks = [];
@@ -178,6 +196,9 @@ export class AdminTestService {
           tasks.push({ ...task, id: taskEntity.id });
 
           for (const question of task.questions) {
+            question.options.forEach((option, i) => {
+              option.oid = i;
+            });
             await skillTestTaskQuestionRepository.save({
               ...question,
               skill_test_task: taskEntity,
@@ -196,7 +217,11 @@ export class AdminTestService {
   ): Promise<TaskDto[]> {
     const testEntity = await this.skillTestRepository.findOne({
       where: { id },
-      relations: { frameworks: true, tasks: { files: true, questions: true } },
+      relations: {
+        frameworks: true,
+        tags: true,
+        tasks: { files: true, questions: true },
+      },
     });
 
     if (!testEntity) throw new BadRequestException('Test is required');
@@ -211,6 +236,7 @@ export class AdminTestService {
         } = this.transactionalRepositories(entityManager);
 
         const frameworks = test.frameworks.filter((f) => f.id);
+        const tags = test.tags.filter((f) => f.id);
         await skillTestRepository.save({
           id,
           published: test.published,
@@ -222,6 +248,7 @@ export class AdminTestService {
           min_score: test.min_score,
           level: test.level,
           frameworks,
+          tags,
         });
 
         const tasks = [];
