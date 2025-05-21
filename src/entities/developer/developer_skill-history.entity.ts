@@ -4,6 +4,8 @@ import {
   CreateDateColumn,
   Column,
   ManyToOne,
+  ManyToMany,
+  JoinTable,
 } from 'typeorm';
 
 import { Injectable } from '@nestjs/common';
@@ -11,6 +13,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { DeveloperSkillEntity } from './developer_skill.entity';
+import { FrameworkEntity } from '../framework.entity';
 
 class DeveloperSkillTaskQuestionHistory {
   type: string;
@@ -56,6 +59,10 @@ export class DeveloperSkillHistoryEntity {
     onDelete: 'CASCADE',
   })
   skill: DeveloperSkillEntity;
+
+  @ManyToMany(() => FrameworkEntity)
+  @JoinTable()
+  tags: FrameworkEntity[];
 }
 
 @Injectable()

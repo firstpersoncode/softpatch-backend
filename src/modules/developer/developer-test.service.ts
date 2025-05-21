@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { EntityManager, ILike, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { TaskDto, TestsFiltersDto } from './developer.dtos';
 import {
@@ -38,7 +38,9 @@ export class DeveloperTestService {
     const query = this.skillTestRepository
       .createQueryBuilder('skill_test')
       .leftJoinAndSelect('skill_test.tasks', 'tasks')
+      .leftJoinAndSelect('tasks.questions', 'questions')
       .leftJoinAndSelect('skill_test.frameworks', 'frameworks')
+      .leftJoinAndSelect('skill_test.tags', 'tags')
       .where('skill_test.published = :published', { published: true });
 
     if (filters.search) {
@@ -47,17 +49,21 @@ export class DeveloperTestService {
       });
     }
 
-    if (filters.suggestedSkills) {
-      const filterSkillIds = filters.suggestedSkills
+    if (filters.frameworks) {
+      const filterSkillIds = filters.frameworks
         .split(',')
         .map((id) => parseInt(id.trim()))
         .filter((id) => !isNaN(id));
 
       if (filterSkillIds.length > 0) {
-        query.innerJoin(
-          'skill_test.frameworks',
-          'filter_frameworks',
-          'filter_frameworks.id IN (:...filterSkillIds)',
+        // Use a subquery with OR condition to match either frameworks OR tags
+        query.andWhere(
+          `skill_test.id IN (
+            SELECT st.id FROM skill_tests st
+            LEFT JOIN skill_tests_frameworks_frameworks stf ON st.id = stf."skillTestsId"
+            LEFT JOIN skill_tests_tags_frameworks stt ON st.id = stt."skillTestsId"
+            WHERE stf."frameworksId" IN (:...filterSkillIds) OR stt."frameworksId" IN (:...filterSkillIds)
+          )`,
           { filterSkillIds },
         );
       }
@@ -68,13 +74,13 @@ export class DeveloperTestService {
     const skip = page * limit;
     query.skip(skip).take(limit);
 
-    const suggested = this.getPrioritizedFrameworks(session.user.entity);
+    const suggested = await this.getPrioritizedFrameworks(session.user.entity);
     const suggestedSkillIds = suggested.map((skill) => skill.id);
 
     if (suggestedSkillIds.length > 0) {
       query
         .addSelect(
-          `CASE WHEN frameworks.id IN (:...suggestedIds) THEN 1 ELSE 2 END`,
+          `CASE WHEN frameworks.id IN (:...suggestedIds) OR tags.id IN (:...suggestedIds) THEN 1 ELSE 2 END`,
           'framework_priority',
         )
         .setParameter('suggestedIds', suggestedSkillIds)
@@ -84,7 +90,21 @@ export class DeveloperTestService {
       query.orderBy('skill_test.created_at', 'DESC');
     }
 
-    return query.getMany();
+    const result = await query.getMany();
+
+    if (result.length) {
+      result.forEach((test) => {
+        test.tasks.forEach((task) => {
+          task.questions.forEach((question) => {
+            question.options.forEach((option) => {
+              option.value = undefined;
+            });
+          });
+        });
+      });
+    }
+
+    return result;
   }
 
   async countTests(
@@ -104,18 +124,21 @@ export class DeveloperTestService {
     }
 
     // Handle suggested skills filter
-    if (filters.suggestedSkills) {
-      const filterSkillIds = filters.suggestedSkills
+    if (filters.frameworks) {
+      const filterSkillIds = filters.frameworks
         .split(',')
         .map((id) => parseInt(id.trim()))
         .filter((id) => !isNaN(id));
 
       if (filterSkillIds.length > 0) {
-        // Join the junction table to filter by specific frameworks
-        query.innerJoin(
-          'skill_test.frameworks',
-          'filter_frameworks',
-          'filter_frameworks.id IN (:...filterSkillIds)',
+        // Use a subquery with OR condition to match either frameworks OR tags
+        query.andWhere(
+          `skill_test.id IN (
+            SELECT st.id FROM skill_tests st
+            LEFT JOIN skill_tests_frameworks_frameworks stf ON st.id = stf."skillTestsId"
+            LEFT JOIN skill_tests_tags_frameworks stt ON st.id = stt."skillTestsId"
+            WHERE stf."frameworksId" IN (:...filterSkillIds) OR stt."frameworksId" IN (:...filterSkillIds)
+          )`,
           { filterSkillIds },
         );
       }
@@ -130,8 +153,19 @@ export class DeveloperTestService {
       relations: {
         tasks: { files: true, questions: true },
         frameworks: true,
+        tags: true,
       },
     });
+
+    if (skillTest) {
+      skillTest.tasks.forEach((task) => {
+        task.questions.forEach((question) => {
+          question.options.forEach((option) => {
+            option.value = undefined;
+          });
+        });
+      });
+    }
 
     return skillTest;
   }
@@ -142,9 +176,50 @@ export class DeveloperTestService {
     },
   ): Promise<FrameworkEntity[]> {
     const entity = session.user.entity;
-    const skills = this.getPrioritizedFrameworks(entity);
+    const skills = await this.getPrioritizedFrameworks(entity);
 
-    return skills.slice(0, 5);
+    return skills.slice(0, 20);
+  }
+
+  async getSuggestedSkillTests(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<SkillTestEntity[]> {
+    const entity = session.user.entity;
+    const skills = await this.getPrioritizedFrameworks(entity);
+    const skillIds = skills.map((skill) => skill.id);
+
+    const skillTests = await this.skillTestRepository.find({
+      where: [
+        {
+          frameworks: { id: In(skillIds) },
+        },
+        {
+          tags: { id: In(skillIds) },
+        },
+      ],
+      relations: {
+        tasks: { questions: true },
+        frameworks: true,
+        tags: true,
+      },
+      take: 3,
+    });
+
+    if (skillTests.length) {
+      skillTests.forEach((test) => {
+        test.tasks.forEach((task) => {
+          task.questions.forEach((question) => {
+            question.options.forEach((option) => {
+              option.value = undefined;
+            });
+          });
+        });
+      });
+    }
+
+    return skillTests;
   }
 
   async submitTest(
@@ -161,6 +236,7 @@ export class DeveloperTestService {
       relations: {
         tasks: { questions: true },
         frameworks: true,
+        tags: true,
       },
     });
 
@@ -178,7 +254,21 @@ export class DeveloperTestService {
       const correctAnswers = [];
       const wrongAnswers = [];
 
+      const selectedTask = skillTest.tasks.find((t) => t.id === task.id);
+
       task.questions.forEach((question) => {
+        const selectedQuestion = selectedTask.questions.find(
+          (q) => q.id === question.id,
+        );
+
+        question.options.forEach((option) => {
+          const selectedOption = selectedQuestion.options.find(
+            (o) => o.oid === option.oid,
+          );
+
+          option.value = selectedOption.value;
+        });
+
         if (question.type === 'options') {
           const selectedOption = question.options.find(
             (option) => option.selected,
@@ -209,6 +299,7 @@ export class DeveloperTestService {
     const score = Math.floor(totalTasksScore / tasks.length);
 
     const frameworks = skillTest.frameworks;
+    const tags = skillTest.tags;
     const history = {
       score,
       status: score >= (skillTest.min_score ?? 50) ? 'pass' : 'fail',
@@ -232,6 +323,7 @@ export class DeveloperTestService {
             : [],
         };
       }),
+      tags,
     };
 
     await this.entityTransactionService.transaction(
@@ -285,23 +377,39 @@ export class DeveloperTestService {
     );
   }
 
-  private getPrioritizedFrameworks(developer: DeveloperEntity) {
+  private async getPrioritizedFrameworks(developer: DeveloperEntity) {
     const currentSkills =
-      developer.skills?.map((skill) => skill.framework) || [];
+      developer.skills
+        ?.filter((skill) => !!skill.framework)
+        ?.map((skill) => skill.framework) || [];
+    const currentTags =
+      developer.skills
+        ?.filter((skill) => !!skill.history?.length)
+        ?.map((skill) => skill.history.map((history) => history.tags).flat())
+        .flat() || [];
     const experiencedSkills =
-      developer.experiences?.map((project) => project.frameworks).flat() || [];
+      developer.experiences
+        ?.filter((project) => !!project.frameworks?.length)
+        ?.map((project) => project.frameworks)
+        .flat() || [];
     const projectSkills =
-      developer.projects?.map((project) => project.frameworks).flat() || [];
+      developer.projects
+        ?.filter((project) => !!project.frameworks?.length)
+        ?.map((project) => project.frameworks)
+        .flat() || [];
 
     const skills = [];
 
-    [...currentSkills, ...experiencedSkills, ...projectSkills].forEach(
-      (skill) => {
-        if (!skills.find((s) => s.id === skill.id)) {
-          skills.push(skill);
-        }
-      },
-    );
+    [
+      ...currentSkills,
+      ...currentTags,
+      ...experiencedSkills,
+      ...projectSkills,
+    ].forEach((skill) => {
+      if (!skills.find((s) => s.id === skill.id)) {
+        skills.push(skill);
+      }
+    });
 
     return skills;
   }

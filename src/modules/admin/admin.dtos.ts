@@ -15,11 +15,19 @@ export class UsersFiltersDto {
   limit: string;
 }
 
+export class FrameworksFiltersDto {
+  search?: string;
+  sort: 'ASC' | 'DESC';
+  sortBy: string;
+  page: string;
+  limit: string;
+}
+
 export class FrameworkDto {
   id?: number;
   name: string;
-  created_at?: Date | string;
-  is_required?: boolean;
+  description?: string;
+  icon?: string;
 }
 
 export class TaskDto {
@@ -36,9 +44,9 @@ export class TaskDto {
     description?: string;
     index?: number;
     options?: {
+      oid?: number;
       case: string;
-      is_correct: boolean;
-      case_logic?: string;
+      value: any;
     }[];
   }[];
   files?: {
@@ -58,6 +66,7 @@ export class AdminTestDto {
   duration_hours?: number;
   duration_days?: number;
   frameworks: FrameworkDto[];
+  tags: FrameworkDto[];
   level?: string;
   min_score?: number;
   tasks?: TaskDto[];

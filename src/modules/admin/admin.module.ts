@@ -24,11 +24,17 @@ import {
   skillTestRepositories,
 } from 'src/entities/skill-test';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
+import {
+  FrameworkEntity,
+  FrameworkRepository,
+} from 'src/entities/framework.entity';
+import { AdminFrameworkService } from './admin-framework.service';
 
 const ENTITIES = [
   UserEntity,
   SessionEntity,
   AuthEntity,
+  FrameworkEntity,
   ...adminEntities,
   ...agencyEntities,
   ...developerEntities,
@@ -42,6 +48,7 @@ const REPOSITORIES = [
   UserRepository,
   SessionRepository,
   AuthRepository,
+  FrameworkRepository,
   ...adminRepositories,
   ...agencyRepositories,
   ...developerRepositories,
@@ -56,6 +63,7 @@ const SERVICES = [
   AdminRequestPasswordService,
   AdminUsersService,
   AdminTestService,
+  AdminFrameworkService,
 ];
 
 const ADD_ONS = [
