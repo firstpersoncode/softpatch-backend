@@ -28,7 +28,9 @@ export class AdminRolesGuard implements CanActivate {
       return true;
     }
 
-    const token = request.headers?.['x-token'];
+    const cookies = request.cookies;
+    const token = cookies['token'];
+
     if (!token) throw new UnauthorizedException('Unauthorized.');
 
     const decodedSession = this.jwtService.decodeToken<{ id: number }>(
@@ -61,7 +63,7 @@ export class AdminRolesGuard implements CanActivate {
 
     if (!roles.includes(admin.role))
       throw new UnauthorizedException('Unauthorized.');
-    
+
     return true;
   }
 }

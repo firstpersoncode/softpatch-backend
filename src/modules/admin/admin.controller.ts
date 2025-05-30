@@ -7,6 +7,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
@@ -49,6 +50,7 @@ import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 import { AdminTestService } from './admin-test.service';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { AdminFrameworkService } from './admin-framework.service';
+import { Response } from 'express';
 
 @Controller('api/admin')
 export class AdminController {
@@ -84,16 +86,38 @@ export class AdminController {
     ValidatorPasswordGuard,
   )
   @Post('signup')
-  async signUp(@Body() body: UserDto): Promise<MessageDto> {
+  async signUp(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } = await this.adminAuthService.signUp(body);
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
     return { message: 'Signup successfully', token, maxAge };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signin')
-  async signIn(@Body() body: UserDto): Promise<MessageDto> {
+  async signIn(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } = await this.adminAuthService.signIn(body);
-    return { message: 'Signup successfully', token, maxAge };
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
+    return { message: 'Signin successfully', token, maxAge };
   }
 
   @Roles(['admin'])
@@ -104,16 +128,31 @@ export class AdminController {
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.adminAuthService.signOut(session);
+
+    res.clearCookie('token');
+
     return { message: 'Logged out successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)
   @Post('request-password')
-  async requestPassword(@Body() body: UserEmailDto): Promise<MessageDto> {
+  async requestPassword(
+    @Body() body: UserEmailDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.adminRequestPasswordService.requestPassword(body);
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
     return { message: 'Request password successfully', token, maxAge };
   }
 
@@ -127,12 +166,20 @@ export class AdminController {
       user: UserEntity<AdminEntity>;
     },
     @Body() body: OTPDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.adminRequestPasswordService.requestPasswordVerification(
         session,
         body,
       );
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
 
     return {
       message: 'Request password verification successfully',
@@ -157,8 +204,12 @@ export class AdminController {
       user: UserEntity<AdminEntity>;
     },
     @Body() body: UserPasswordDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.adminRequestPasswordService.updatePassword(session, body);
+
+    res.clearCookie('token');
+
     return { message: 'Password updated successfully' };
   }
 
