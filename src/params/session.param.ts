@@ -173,7 +173,10 @@ class ParseSessionPipe implements PipeTransform {
 const GetSessionToken = createParamDecorator(
   (data: unknown, ctx: ExecutionContext) => {
     const request = ctx.switchToHttp().getRequest();
-    return request.headers?.['x-token'];
+    const cookies = request.cookies;
+    const token = cookies['token'];
+
+    return token;
   },
 );
 

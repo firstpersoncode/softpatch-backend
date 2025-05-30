@@ -18,7 +18,8 @@ export class SessionGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: Request = context.switchToHttp().getRequest();
 
-    const token = request.headers?.['x-token'];
+    const cookies = request.cookies;
+    const token = cookies['token'];
     if (!token) throw new UnauthorizedException('Session not found.');
 
     const decodedSession = this.jwtService.decodeToken<{ id: number }>(

@@ -7,6 +7,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
@@ -35,6 +36,7 @@ import { ClientProfileService } from './client-profile.service';
 import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { ClientJobService } from './client-job.service';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
 
 @Controller('api/client')
 export class ClientController {
@@ -64,16 +66,38 @@ export class ClientController {
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signup')
-  async signUp(@Body() body: UserDto): Promise<MessageDto> {
+  async signUp(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } = await this.clientAuthService.signUp(body);
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
     return { message: 'Signup successfully', token, maxAge };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signin')
-  async signIn(@Body() body: UserDto): Promise<MessageDto> {
+  async signIn(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } = await this.clientAuthService.signIn(body);
-    return { message: 'Signup successfully', token, maxAge };
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
+    return { message: 'Signin successfully', token, maxAge };
   }
 
   @Roles(['client'])
@@ -84,16 +108,29 @@ export class ClientController {
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.clientAuthService.signOut(session);
+    res.clearCookie('token');
     return { message: 'Logged out successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)
   @Post('request-password')
-  async requestPassword(@Body() body: UserEmailDto): Promise<MessageDto> {
+  async requestPassword(
+    @Body() body: UserEmailDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.clientRequestPasswordService.requestPassword(body);
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
     return { message: 'Request password successfully', token, maxAge };
   }
 
@@ -107,12 +144,20 @@ export class ClientController {
       user: UserEntity<ClientEntity>;
     },
     @Body() body: OTPDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.clientRequestPasswordService.requestPasswordVerification(
         session,
         body,
       );
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
 
     return {
       message: 'Request password verification successfully',
@@ -137,8 +182,10 @@ export class ClientController {
       user: UserEntity<ClientEntity>;
     },
     @Body() body: UserPasswordDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.clientRequestPasswordService.updatePassword(session, body);
+    res.clearCookie('token');
     return { message: 'Password updated successfully' };
   }
 

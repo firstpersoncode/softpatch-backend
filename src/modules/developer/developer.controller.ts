@@ -7,6 +7,7 @@ import {
   Post,
   // Put,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { DeveloperDto, TaskDto, TestsFiltersDto } from './developer.dtos';
@@ -34,6 +35,7 @@ import { HeaderGuard } from 'src/guards/header.guard';
 import { DeveloperTestService } from './developer-test.service';
 import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
+import { Response } from 'express';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -70,16 +72,36 @@ export class DeveloperController {
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signup')
-  async signUp(@Body() body: UserDto): Promise<MessageDto> {
+  async signUp(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } = await this.developerAuthService.signUp(body);
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
     return { message: 'Signup successfully', token, maxAge };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signin')
-  async signIn(@Body() body: UserDto): Promise<MessageDto> {
+  async signIn(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } = await this.developerAuthService.signIn(body);
-    return { message: 'Signup successfully', token, maxAge };
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+    return { message: 'Signin successfully', token, maxAge };
   }
 
   @Roles(['developer'])
@@ -90,16 +112,29 @@ export class DeveloperController {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.developerAuthService.signOut(session);
+    res.clearCookie('token');
     return { message: 'Logged out successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)
   @Post('request-password')
-  async requestPassword(@Body() body: UserEmailDto): Promise<MessageDto> {
+  async requestPassword(
+    @Body() body: UserEmailDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.developerRequestPasswordService.requestPassword(body);
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
     return { message: 'Request password successfully', token, maxAge };
   }
 
@@ -113,12 +148,20 @@ export class DeveloperController {
       user: UserEntity<DeveloperEntity>;
     },
     @Body() body: OTPDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.developerRequestPasswordService.requestPasswordVerification(
         session,
         body,
       );
+
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
 
     return {
       message: 'Request password verification successfully',
@@ -143,8 +186,10 @@ export class DeveloperController {
       user: UserEntity<DeveloperEntity>;
     },
     @Body() body: UserPasswordDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.developerRequestPasswordService.updatePassword(session, body);
+    res.clearCookie('token');
     return { message: 'Password updated successfully' };
   }
 
