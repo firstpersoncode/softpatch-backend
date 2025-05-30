@@ -27,7 +27,8 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const token = request.headers?.['x-token'];
+    const cookies = request.cookies;
+    const token = cookies['token'];
     if (!token) throw new UnauthorizedException('Unauthorized.');
 
     const decodedSession = this.jwtService.decodeToken<{ id: number }>(

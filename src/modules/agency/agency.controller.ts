@@ -7,6 +7,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
@@ -47,6 +48,7 @@ import { AgencyTestService } from './agency-test.service';
 import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -87,16 +89,34 @@ export class AgencyController {
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signup')
-  async signUp(@Body() body: UserDto): Promise<MessageDto> {
+  async signUp(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } = await this.agencyAuthService.signUp(body);
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
     return { message: 'Signup successfully', token, maxAge };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard, ValidatorPasswordGuard)
   @Post('signin')
-  async signIn(@Body() body: UserDto): Promise<MessageDto> {
+  async signIn(
+    @Body() body: UserDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } = await this.agencyAuthService.signIn(body);
-    return { message: 'Signup successfully', token, maxAge };
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+    return { message: 'Signin successfully', token, maxAge };
   }
 
   @Roles(['agency'])
@@ -107,16 +127,27 @@ export class AgencyController {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.agencyAuthService.signOut(session);
+    res.clearCookie('token');
     return { message: 'Logged out successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)
   @Post('request-password')
-  async requestPassword(@Body() body: UserEmailDto): Promise<MessageDto> {
+  async requestPassword(
+    @Body() body: UserEmailDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.agencyRequestPasswordService.requestPassword(body);
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
     return { message: 'Request password successfully', token, maxAge };
   }
 
@@ -130,13 +161,19 @@ export class AgencyController {
       user: UserEntity<AgencyEntity>;
     },
     @Body() body: OTPDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.agencyRequestPasswordService.requestPasswordVerification(
         session,
         body,
       );
-
+    res.cookie('token', token, {
+      maxAge: maxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
     return {
       message: 'Request password verification successfully',
       token,
@@ -160,8 +197,10 @@ export class AgencyController {
       user: UserEntity<AgencyEntity>;
     },
     @Body() body: UserPasswordDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.agencyRequestPasswordService.updatePassword(session, body);
+    res.clearCookie('token');
     return { message: 'Password updated successfully' };
   }
 
