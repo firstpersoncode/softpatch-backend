@@ -37,6 +37,7 @@ import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { ClientJobService } from './client-job.service';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
+import { ClientGoogleAuthService } from './client-google-auth.service';
 
 @Controller('api/client')
 export class ClientController {
@@ -45,6 +46,7 @@ export class ClientController {
     private readonly clientRequestPasswordService: ClientRequestPasswordService,
     private readonly clientProfileService: ClientProfileService,
     private readonly clientJobService: ClientJobService,
+    private readonly clientGoogleAuthService: ClientGoogleAuthService,
   ) {}
 
   @Roles(['client'])
@@ -113,6 +115,52 @@ export class ClientController {
     await this.clientAuthService.signOut(session);
     res.clearCookie('token');
     return { message: 'Logged out successfully' };
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/google')
+  async initiateGoogleAuth(): Promise<MessageDto & { redirectUrl: string }> {
+    const { redirectUrl } =
+      await this.clientGoogleAuthService.initiateGoogleAuth();
+
+    return {
+      message: 'Google authentication initiated successfully',
+      redirectUrl,
+    };
+  }
+
+  @Get('auth/google/callback')
+  async handleGoogleCallback(
+    @Query('code') code: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { redirectUrl } =
+      await this.clientGoogleAuthService.handleGoogleCallback(code);
+
+    res.redirect(redirectUrl);
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/google/session')
+  async validateGoogleSession(
+    @Query('token') token: string,
+    @Query('maxAge') maxAge: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    const { token: validatedToken, maxAge: validatedMaxAge } =
+      await this.clientGoogleAuthService.validateGoogleSession(
+        token,
+        Number(maxAge),
+      );
+
+    res.cookie('token', validatedToken, {
+      maxAge: validatedMaxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
+    return { message: 'Google session validated successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)

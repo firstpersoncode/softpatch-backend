@@ -27,6 +27,7 @@ import {
   developerRepositories,
 } from 'src/entities/developer';
 import { clientEntities, clientRepositories } from 'src/entities/client';
+import { AgencyGoogleAuthService } from './agency-google-auth.service';
 
 const ENTITIES = [
   UserEntity,
@@ -57,6 +58,7 @@ const RELATIONAL_REPOSITORIES = [];
 const SERVICES = [
   AgencyService,
   AgencyAuthService,
+  AgencyGoogleAuthService,
   AgencyRequestPasswordService,
   AgencyProfileService,
   AgencyDevelopersService,

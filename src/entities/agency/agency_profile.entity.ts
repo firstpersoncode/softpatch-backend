@@ -15,37 +15,37 @@ export class AgencyProfileEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column()
+  @Column({ nullable: true })
   contact_name: string;
 
-  @Column()
+  @Column({ nullable: true })
   contact_email: string;
 
-  @Column()
+  @Column({ nullable: true })
   currency: string;
 
-  @Column()
+  @Column({ nullable: true })
   company_name: string;
 
-  @Column()
+  @Column({ nullable: true })
   company_email: string;
 
-  @Column()
+  @Column({ nullable: true })
   address_1: string;
 
   @Column({ nullable: true })
   address_2: string;
 
-  @Column()
+  @Column({ nullable: true })
   city: string;
 
   @Column({ nullable: true })
   province: string;
 
-  @Column()
+  @Column({ nullable: true })
   country: string;
 
-  @Column()
+  @Column({ nullable: true })
   zipcode: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
