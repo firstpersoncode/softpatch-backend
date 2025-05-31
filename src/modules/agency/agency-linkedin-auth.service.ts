@@ -68,7 +68,9 @@ export class AgencyLinkedInAuthService {
 
   async handleLinkedInCallback(code: string): Promise<{ redirectUrl: string }> {
     if (!code) {
-      throw new UnauthorizedException('Authorization code not provided');
+      return {
+        redirectUrl: `${this.frontendUrl}/signin/linkedin?error=access_denied`,
+      };
     }
 
     try {
