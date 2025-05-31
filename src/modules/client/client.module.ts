@@ -21,6 +21,7 @@ import { ClientProfileService } from './client-profile.service';
 import { ClientJobService } from './client-job.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { ClientGoogleAuthService } from './client-google-auth.service';
+import { ClientLinkedInAuthService } from './client-linkedin-auth.service';
 
 const ENTITIES = [
   UserEntity,
@@ -49,6 +50,7 @@ const RELATIONAL_REPOSITORIES = [];
 const SERVICES = [
   ClientAuthService,
   ClientGoogleAuthService,
+  ClientLinkedInAuthService,
   ClientRequestPasswordService,
   ClientProfileService,
   ClientJobService,

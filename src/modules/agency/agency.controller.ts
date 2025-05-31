@@ -50,6 +50,7 @@ import { CategoryEntity } from 'src/entities/category.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AgencyGoogleAuthService } from './agency-google-auth.service';
+import { AgencyLinkedInAuthService } from './agency-linkedin-auth.service';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -63,6 +64,7 @@ export class AgencyController {
     private readonly agencyDeveloperProfileService: AgencyDeveloperProfileService,
     private readonly agencyTestService: AgencyTestService,
     private readonly agencyGoogleAuthService: AgencyGoogleAuthService,
+    private readonly agencyLinkedInAuthService: AgencyLinkedInAuthService,
   ) {}
 
   @Roles(['agency', 'developer'])
@@ -180,6 +182,52 @@ export class AgencyController {
     });
 
     return { message: 'Google session validated successfully' };
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/linkedin')
+  async initiateLinkedInAuth(): Promise<MessageDto & { redirectUrl: string }> {
+    const { redirectUrl } =
+      await this.agencyLinkedInAuthService.initiateLinkedInAuth();
+
+    return {
+      message: 'LinkedIn authentication initiated successfully',
+      redirectUrl,
+    };
+  }
+
+  @Get('auth/linkedin/callback')
+  async handleLinkedInCallback(
+    @Query('code') code: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { redirectUrl } =
+      await this.agencyLinkedInAuthService.handleLinkedInCallback(code);
+
+    res.redirect(redirectUrl);
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/linkedin/session')
+  async validateLinkedInSession(
+    @Query('token') token: string,
+    @Query('maxAge') maxAge: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    const { token: validatedToken, maxAge: validatedMaxAge } =
+      await this.agencyLinkedInAuthService.validateLinkedInSession(
+        token,
+        Number(maxAge),
+      );
+
+    res.cookie('token', validatedToken, {
+      maxAge: validatedMaxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
+    return { message: 'LinkedIn session validated successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)

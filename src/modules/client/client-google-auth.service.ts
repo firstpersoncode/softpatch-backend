@@ -231,10 +231,11 @@ export class ClientGoogleAuthService {
         });
 
         // Create client profile
-        const first_name = userInfo.given_name || userInfo.name;
-        const last_name = userInfo.family_name || '';
+        const firstName = userInfo.given_name || '';
+        const lastName = userInfo.family_name || '';
+        const fullName = userInfo.name || `${firstName} ${lastName}`.trim();
         await clientProfileRepository.save({
-          name: [first_name, last_name].filter(Boolean).join(' '),
+          name: fullName,
           company_email: userInfo.email,
           client,
         });
@@ -256,6 +257,7 @@ export class ClientGoogleAuthService {
           session,
           state: 'signin',
           requested_at: now,
+          provider: 'google',
         });
       } else {
         await sessionRepository.update(
@@ -271,6 +273,7 @@ export class ClientGoogleAuthService {
             {
               state: 'signin',
               requested_at: now,
+              provider: 'google',
             },
           );
         } else {
@@ -278,6 +281,7 @@ export class ClientGoogleAuthService {
             session,
             state: 'signin',
             requested_at: now,
+            provider: 'google',
           });
         }
       }

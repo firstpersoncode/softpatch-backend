@@ -28,6 +28,7 @@ import {
 } from 'src/entities/developer';
 import { clientEntities, clientRepositories } from 'src/entities/client';
 import { AgencyGoogleAuthService } from './agency-google-auth.service';
+import { AgencyLinkedInAuthService } from './agency-linkedin-auth.service';
 
 const ENTITIES = [
   UserEntity,
@@ -59,6 +60,7 @@ const SERVICES = [
   AgencyService,
   AgencyAuthService,
   AgencyGoogleAuthService,
+  AgencyLinkedInAuthService,
   AgencyRequestPasswordService,
   AgencyProfileService,
   AgencyDevelopersService,

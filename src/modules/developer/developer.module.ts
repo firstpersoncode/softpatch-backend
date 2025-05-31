@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DeveloperController } from './developer.controller';
 import { DeveloperAuthService } from './developer-auth.service';
 import { DeveloperGoogleAuthService } from './developer-google-auth.service';
+import { DeveloperLinkedInAuthService } from './developer-linkedin-auth.service';
 import { DeveloperRequestPasswordService } from './developer-request-password.service';
 import { JWTService } from 'src/services/jwt.service';
 import { SendgridService } from 'src/services/sendgrid.service';
@@ -60,6 +61,7 @@ const RELATIONAL_REPOSITORIES = [];
 const SERVICES = [
   DeveloperAuthService,
   DeveloperGoogleAuthService,
+  DeveloperLinkedInAuthService,
   DeveloperRequestPasswordService,
   DeveloperProfileService,
   DeveloperTestService,

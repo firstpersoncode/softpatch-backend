@@ -25,6 +25,7 @@ import { ValidatorPasswordGuard } from 'src/guards/validator-password.guard';
 import { Session } from 'src/params/session.param';
 import { DeveloperAuthService } from './developer-auth.service';
 import { DeveloperGoogleAuthService } from './developer-google-auth.service';
+import { DeveloperLinkedInAuthService } from './developer-linkedin-auth.service';
 import { DeveloperRequestPasswordService } from './developer-request-password.service';
 import { SessionGuard } from 'src/guards/session.guard';
 import { SessionEntity } from 'src/entities/session.entity';
@@ -49,6 +50,7 @@ export class DeveloperController {
   constructor(
     private readonly developerAuthService: DeveloperAuthService,
     private readonly developerGoogleAuthService: DeveloperGoogleAuthService,
+    private readonly developerLinkedInAuthService: DeveloperLinkedInAuthService,
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
     private readonly developerProfileService: DeveloperProfileService,
     private readonly developerTestService: DeveloperTestService,
@@ -165,6 +167,52 @@ export class DeveloperController {
     });
 
     return { message: 'Google session validated successfully' };
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/linkedin')
+  async initiateLinkedInAuth(): Promise<MessageDto & { redirectUrl: string }> {
+    const { redirectUrl } =
+      await this.developerLinkedInAuthService.initiateLinkedInAuth();
+
+    return {
+      message: 'LinkedIn authentication initiated successfully',
+      redirectUrl,
+    };
+  }
+
+  @Get('auth/linkedin/callback')
+  async handleLinkedInCallback(
+    @Query('code') code: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { redirectUrl } =
+      await this.developerLinkedInAuthService.handleLinkedInCallback(code);
+
+    res.redirect(redirectUrl);
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/linkedin/session')
+  async validateLinkedInSession(
+    @Query('token') token: string,
+    @Query('maxAge') maxAge: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    const { token: validatedToken, maxAge: validatedMaxAge } =
+      await this.developerLinkedInAuthService.validateLinkedInSession(
+        token,
+        Number(maxAge),
+      );
+
+    res.cookie('token', validatedToken, {
+      maxAge: validatedMaxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
+    return { message: 'LinkedIn session validated successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)
