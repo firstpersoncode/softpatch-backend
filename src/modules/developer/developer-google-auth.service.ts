@@ -76,7 +76,9 @@ export class DeveloperGoogleAuthService {
    */
   async handleGoogleCallback(code: string): Promise<{ redirectUrl: string }> {
     if (!code) {
-      throw new UnauthorizedException('Authorization code not provided');
+      return {
+        redirectUrl: `${this.frontendUrl}/signin/google?error=access_denied`,
+      };
     }
 
     try {
