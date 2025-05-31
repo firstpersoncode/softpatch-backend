@@ -79,6 +79,7 @@ export class ClientController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
+      domain: process.env.APP_FRONTEND_CLIENT_URI,
       secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
       sameSite: 'strict',
     });
@@ -97,6 +98,7 @@ export class ClientController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
+      domain: process.env.APP_FRONTEND_CLIENT_URI,
       secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
       sameSite: 'strict',
     });
@@ -115,7 +117,9 @@ export class ClientController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.clientAuthService.signOut(session);
-    res.clearCookie('token');
+    res.clearCookie('token', {
+      domain: process.env.APP_FRONTEND_CLIENT_URI,
+    });
     return { message: 'Logged out successfully' };
   }
 
@@ -158,6 +162,7 @@ export class ClientController {
     res.cookie('token', validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
+      domain: process.env.APP_FRONTEND_CLIENT_URI,
       secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
       sameSite: 'strict',
     });
@@ -204,6 +209,7 @@ export class ClientController {
     res.cookie('token', validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
+      domain: process.env.APP_FRONTEND_CLIENT_URI,
       secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
       sameSite: 'strict',
     });
@@ -223,6 +229,7 @@ export class ClientController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
+      domain: process.env.APP_FRONTEND_CLIENT_URI,
       secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
       sameSite: 'strict',
     });
@@ -251,6 +258,7 @@ export class ClientController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
+      domain: process.env.APP_FRONTEND_CLIENT_URI,
       secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
       sameSite: 'strict',
     });
@@ -281,7 +289,9 @@ export class ClientController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.clientRequestPasswordService.updatePassword(session, body);
-    res.clearCookie('token');
+    res.clearCookie('token', {
+      domain: process.env.APP_FRONTEND_CLIENT_URI,
+    });
     return { message: 'Password updated successfully' };
   }
 
