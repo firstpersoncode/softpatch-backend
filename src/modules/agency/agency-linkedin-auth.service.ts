@@ -28,8 +28,7 @@ interface LinkedInUserInfo {
 export class AgencyLinkedInAuthService {
   private readonly linkedinClientId = process.env.LINKEDIN_CLIENT_ID;
   private readonly linkedinClientSecret = process.env.LINKEDIN_CLIENT_SECRET;
-  private readonly linkedinRedirectUri =
-    process.env.LINKEDIN_REDIRECT_AGENCY_URI;
+  private readonly linkedinRedirectUri = `${process.env.APP_URI}/api/agency${process.env.LINKEDIN_REDIRECT_URI}`;
   private readonly frontendUrl = process.env.APP_FRONTEND_AGENCY_URI;
 
   constructor(

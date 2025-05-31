@@ -80,16 +80,20 @@ const environment = [
     value: process.env.GOOGLE_CLIENT_SECRET,
   },
   {
-    name: 'GOOGLE_REDIRECT_DEVELOPER_URI',
-    value: process.env.GOOGLE_REDIRECT_DEVELOPER_URI,
+    name: 'GOOGLE_REDIRECT_URI',
+    value: process.env.GOOGLE_REDIRECT_URI,
   },
   {
-    name: 'GOOGLE_REDIRECT_AGENCY_URI',
-    value: process.env.GOOGLE_REDIRECT_AGENCY_URI,
+    name: 'LINKEDIN_CLIENT_ID',
+    value: process.env.LINKEDIN_CLIENT_ID,
   },
   {
-    name: 'GOOGLE_REDIRECT_CLIENT_URI',
-    value: process.env.GOOGLE_REDIRECT_CLIENT_URI,
+    name: 'LINKEDIN_CLIENT_SECRET',
+    value: process.env.LINKEDIN_CLIENT_SECRET,
+  },
+  {
+    name: 'LINKEDIN_REDIRECT_URI',
+    value: process.env.LINKEDIN_REDIRECT_URI,
   },
 ];
 
