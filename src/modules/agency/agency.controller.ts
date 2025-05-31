@@ -49,6 +49,7 @@ import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 import { CategoryEntity } from 'src/entities/category.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
+import { AgencyGoogleAuthService } from './agency-google-auth.service';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -61,6 +62,7 @@ export class AgencyController {
     private readonly agencyDevelopersService: AgencyDevelopersService,
     private readonly agencyDeveloperProfileService: AgencyDeveloperProfileService,
     private readonly agencyTestService: AgencyTestService,
+    private readonly agencyGoogleAuthService: AgencyGoogleAuthService,
   ) {}
 
   @Roles(['agency', 'developer'])
@@ -132,6 +134,52 @@ export class AgencyController {
     await this.agencyAuthService.signOut(session);
     res.clearCookie('token');
     return { message: 'Logged out successfully' };
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/google')
+  async initiateGoogleAuth(): Promise<MessageDto & { redirectUrl: string }> {
+    const { redirectUrl } =
+      await this.agencyGoogleAuthService.initiateGoogleAuth();
+
+    return {
+      message: 'Google authentication initiated successfully',
+      redirectUrl,
+    };
+  }
+
+  @Get('auth/google/callback')
+  async handleGoogleCallback(
+    @Query('code') code: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { redirectUrl } =
+      await this.agencyGoogleAuthService.handleGoogleCallback(code);
+
+    res.redirect(redirectUrl);
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/google/session')
+  async validateGoogleSession(
+    @Query('token') token: string,
+    @Query('maxAge') maxAge: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    const { token: validatedToken, maxAge: validatedMaxAge } =
+      await this.agencyGoogleAuthService.validateGoogleSession(
+        token,
+        Number(maxAge),
+      );
+
+    res.cookie('token', validatedToken, {
+      maxAge: validatedMaxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
+    return { message: 'Google session validated successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)

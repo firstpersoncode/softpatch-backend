@@ -33,7 +33,7 @@ export class ClientProfileEntity {
   @Column({ nullable: true })
   company_position: string;
 
-  @Column()
+  @Column({ nullable: true })
   company_location: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })

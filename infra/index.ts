@@ -67,6 +67,30 @@ const environment = [
     name: 'APP_FRONTEND_DEVELOPER_URI',
     value: process.env.APP_FRONTEND_DEVELOPER_URI,
   },
+  {
+    name: 'APP_FRONTEND_CLIENT_URI',
+    value: process.env.APP_FRONTEND_CLIENT_URI,
+  },
+  {
+    name: 'GOOGLE_CLIENT_ID',
+    value: process.env.GOOGLE_CLIENT_ID,
+  },
+  {
+    name: 'GOOGLE_CLIENT_SECRET',
+    value: process.env.GOOGLE_CLIENT_SECRET,
+  },
+  {
+    name: 'GOOGLE_REDIRECT_DEVELOPER_URI',
+    value: process.env.GOOGLE_REDIRECT_DEVELOPER_URI,
+  },
+  {
+    name: 'GOOGLE_REDIRECT_AGENCY_URI',
+    value: process.env.GOOGLE_REDIRECT_AGENCY_URI,
+  },
+  {
+    name: 'GOOGLE_REDIRECT_CLIENT_URI',
+    value: process.env.GOOGLE_REDIRECT_CLIENT_URI,
+  },
 ];
 
 // Create a VPC

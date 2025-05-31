@@ -24,6 +24,7 @@ import { ValidatorUsernameGuard } from 'src/guards/validator-username.guard';
 import { ValidatorPasswordGuard } from 'src/guards/validator-password.guard';
 import { Session } from 'src/params/session.param';
 import { DeveloperAuthService } from './developer-auth.service';
+import { DeveloperGoogleAuthService } from './developer-google-auth.service';
 import { DeveloperRequestPasswordService } from './developer-request-password.service';
 import { SessionGuard } from 'src/guards/session.guard';
 import { SessionEntity } from 'src/entities/session.entity';
@@ -47,6 +48,7 @@ import { Response } from 'express';
 export class DeveloperController {
   constructor(
     private readonly developerAuthService: DeveloperAuthService,
+    private readonly developerGoogleAuthService: DeveloperGoogleAuthService,
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
     private readonly developerProfileService: DeveloperProfileService,
     private readonly developerTestService: DeveloperTestService,
@@ -117,6 +119,52 @@ export class DeveloperController {
     await this.developerAuthService.signOut(session);
     res.clearCookie('token');
     return { message: 'Logged out successfully' };
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/google')
+  async initiateGoogleAuth(): Promise<MessageDto & { redirectUrl: string }> {
+    const { redirectUrl } =
+      await this.developerGoogleAuthService.initiateGoogleAuth();
+
+    return {
+      message: 'Google authentication initiated successfully',
+      redirectUrl,
+    };
+  }
+
+  @Get('auth/google/callback')
+  async handleGoogleCallback(
+    @Query('code') code: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { redirectUrl } =
+      await this.developerGoogleAuthService.handleGoogleCallback(code);
+
+    res.redirect(redirectUrl);
+  }
+
+  @UseGuards(HeaderGuard)
+  @Get('auth/google/session')
+  async validateGoogleSession(
+    @Query('token') token: string,
+    @Query('maxAge') maxAge: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    const { token: validatedToken, maxAge: validatedMaxAge } =
+      await this.developerGoogleAuthService.validateGoogleSession(
+        token,
+        Number(maxAge),
+      );
+
+    res.cookie('token', validatedToken, {
+      maxAge: validatedMaxAge * 1000,
+      httpOnly: true,
+      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
+      sameSite: 'strict',
+    });
+
+    return { message: 'Google session validated successfully' };
   }
 
   @UseGuards(HeaderGuard, ValidatorUsernameGuard)
