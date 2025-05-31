@@ -28,8 +28,7 @@ interface LinkedInUserInfo {
 export class DeveloperLinkedInAuthService {
   private readonly linkedinClientId = process.env.LINKEDIN_CLIENT_ID;
   private readonly linkedinClientSecret = process.env.LINKEDIN_CLIENT_SECRET;
-  private readonly linkedinRedirectUri =
-    process.env.LINKEDIN_REDIRECT_DEVELOPER_URI;
+  private readonly linkedinRedirectUri = `${process.env.APP_URI}/api/developer${process.env.LINKEDIN_REDIRECT_URI}`;
   private readonly frontendUrl = process.env.APP_FRONTEND_DEVELOPER_URI;
 
   constructor(
@@ -226,7 +225,7 @@ export class DeveloperLinkedInAuthService {
 
       let user: UserEntity<DeveloperEntity>;
 
-    //   console.log('LinkedIn OIDC data collected:', userInfo);
+      //   console.log('LinkedIn OIDC data collected:', userInfo);
 
       if (isExistingUser) {
         user = existingUser as UserEntity<DeveloperEntity>;
