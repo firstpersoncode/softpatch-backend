@@ -26,6 +26,7 @@ const awsRegion = config.require('awsRegion');
  * */
 const environment = [
   { name: 'BUILD_ENV', value: process.env.BUILD_ENV },
+  { name: 'APP_URI', value: process.env.APP_URI },
   { name: 'APP_NAME', value: appName },
   { name: 'APP_PORT', value: appPort.toString() }, // pulumi only accepts string values
   {
