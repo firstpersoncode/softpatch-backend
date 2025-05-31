@@ -31,8 +31,7 @@ interface GoogleAuthRedirectResponse {
 export class DeveloperGoogleAuthService {
   private readonly googleClientId = process.env.GOOGLE_CLIENT_ID;
   private readonly googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  private readonly googleRedirectUri =
-    process.env.GOOGLE_REDIRECT_DEVELOPER_URI;
+  private readonly googleRedirectUri = `${process.env.APP_URI}/api/developer${process.env.GOOGLE_REDIRECT_URI}`;
   private readonly frontendUrl = process.env.APP_FRONTEND_DEVELOPER_URI;
 
   constructor(
