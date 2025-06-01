@@ -18,7 +18,7 @@ stages:
     APP_ENVIRONMENT: $CI_ENVIRONMENT_NAME
   before_script:
     - apk --no-cache add curl
-    - echo "Deploy $AWS_ECR_REPOSITORY/softpatch:$CI_PIPELINE_IID to staging"
+    - echo "Deploy $AWS_ECR_REPOSITORY/softpatch:$CI_PIPELINE_IID to $CI_ENVIRONMENT_NAME"
     - curl -fsSL https://get.pulumi.com | sh
     - export PATH=$PATH:/root/.pulumi/bin
     - cd infra
@@ -33,6 +33,7 @@ build:
     - docker push $CI_REGISTRY_IMAGE:$CI_PIPELINE_IID
   only:
     - main
+    - staging
 
 push_to_ecr:
   stage: push
@@ -44,6 +45,7 @@ push_to_ecr:
     - docker push $AWS_ECR_REPOSITORY/softpatch:$CI_PIPELINE_IID
   only:
     - main
+    - staging
 
 deploy_staging:
   stage: staging
@@ -53,7 +55,7 @@ deploy_staging:
     - pulumi stack select staging
     - pulumi up -y
   only:
-    - main
+    - staging
 
 destroy_staging:
   stage: staging
@@ -63,7 +65,7 @@ destroy_staging:
     - pulumi down -y
   environment: staging
   only:
-    - main
+    - staging
   when: manual
   needs:
     - deploy_staging
@@ -79,6 +81,4 @@ deploy_production:
   only:
     - main
   when: manual
-  needs:
-    - deploy_staging
   
