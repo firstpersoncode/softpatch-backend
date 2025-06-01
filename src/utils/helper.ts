@@ -56,6 +56,14 @@ export function removeUrlProtocol(urlStr: string): string {
   return urlStr?.replace(/^https?:\/\//, '');
 }
 
+export function isStaging(): boolean {
+  return ['stag', 'staging'].includes(process.env.BUILD_ENV);
+}
+
 export function isProduction(): boolean {
   return ['prod', 'production'].includes(process.env.BUILD_ENV);
+}
+
+export function isNotDev(): boolean {
+  return isStaging() || isProduction();
 }
