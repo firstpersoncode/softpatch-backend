@@ -51,3 +51,7 @@ export function generatePassword(length = 8) {
 
   return password;
 }
+
+export function removeUrlProtocol(urlStr: string): string {
+  return urlStr?.replace(/^https?:\/\//, '');
+}
