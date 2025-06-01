@@ -51,6 +51,7 @@ import { AdminTestService } from './admin-test.service';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { AdminFrameworkService } from './admin-framework.service';
 import { Response } from 'express';
+import { isProduction, removeUrlProtocol } from 'src/utils/helper';
 
 @Controller('api/admin')
 export class AdminController {
@@ -95,9 +96,9 @@ export class AdminController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: process.env.APP_FRONTEND_ADMIN_URI,
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
 
     return { message: 'Signup successfully', token, maxAge };
@@ -114,9 +115,9 @@ export class AdminController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: process.env.APP_FRONTEND_ADMIN_URI,
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
 
     return { message: 'Signin successfully', token, maxAge };
@@ -135,7 +136,7 @@ export class AdminController {
     await this.adminAuthService.signOut(session);
 
     res.clearCookie('token', {
-      domain: process.env.APP_FRONTEND_ADMIN_URI,
+      domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
     });
 
     return { message: 'Logged out successfully' };
@@ -153,9 +154,9 @@ export class AdminController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: process.env.APP_FRONTEND_ADMIN_URI,
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
 
     return { message: 'Request password successfully', token, maxAge };
@@ -182,9 +183,9 @@ export class AdminController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: process.env.APP_FRONTEND_ADMIN_URI,
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
 
     return {
@@ -214,7 +215,9 @@ export class AdminController {
   ): Promise<MessageDto> {
     await this.adminRequestPasswordService.updatePassword(session, body);
 
-    res.clearCookie('token', { domain: process.env.APP_FRONTEND_ADMIN_URI });
+    res.clearCookie('token', {
+      domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
+    });
 
     return { message: 'Password updated successfully' };
   }

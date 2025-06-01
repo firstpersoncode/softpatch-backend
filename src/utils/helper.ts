@@ -51,3 +51,11 @@ export function generatePassword(length = 8) {
 
   return password;
 }
+
+export function removeUrlProtocol(urlStr: string): string {
+  return urlStr?.replace(/^https?:\/\//, '');
+}
+
+export function isProduction(): boolean {
+  return ['prod', 'production'].includes(process.env.BUILD_ENV);
+}
