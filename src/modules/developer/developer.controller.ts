@@ -38,7 +38,7 @@ import { DeveloperTestService } from './developer-test.service';
 import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { Response } from 'express';
-import { isProduction, removeUrlProtocol } from 'src/utils/helper';
+import { isNotDev, removeUrlProtocol } from 'src/utils/helper';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -87,8 +87,8 @@ export class DeveloperController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_DEVELOPER_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return { message: 'Signup successfully', token, maxAge };
@@ -105,8 +105,8 @@ export class DeveloperController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_DEVELOPER_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
     return { message: 'Signin successfully', token, maxAge };
   }
@@ -168,8 +168,8 @@ export class DeveloperController {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_DEVELOPER_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return { message: 'Google session validated successfully' };
@@ -215,8 +215,8 @@ export class DeveloperController {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_DEVELOPER_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return { message: 'LinkedIn session validated successfully' };
@@ -235,8 +235,8 @@ export class DeveloperController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_DEVELOPER_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return { message: 'Request password successfully', token, maxAge };
@@ -264,8 +264,8 @@ export class DeveloperController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_DEVELOPER_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return {
