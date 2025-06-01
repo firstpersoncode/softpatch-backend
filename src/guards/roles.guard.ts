@@ -8,6 +8,7 @@ import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { SessionRepository } from 'src/entities/session.entity';
 import { JWTService } from 'src/services/jwt.service';
+import { getCookieName } from 'src/utils/helper';
 
 export const Roles = Reflector.createDecorator<string[]>();
 
@@ -27,38 +28,38 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const cookies = request.cookies;
-    const token = cookies['token'];
-    if (!token) throw new UnauthorizedException('Unauthorized.');
+    for (const role of roles) {
+      const cookies = request.cookies;
+      const token = cookies[getCookieName(role)];
 
-    const decodedSession = this.jwtService.decodeToken<{ id: number }>(
-      token as string,
-    );
+      if (!token) continue;
 
-    const session = decodedSession?.payload;
-    if (!session) throw new UnauthorizedException('Unauthorized.');
+      const decodedSession = this.jwtService.decodeToken<{ id: number }>(
+        token as string,
+      );
 
-    const savedSession = await this.sessionRepository.findOne({
-      where: {
-        id: session.id,
-        user: { active: true },
-      },
-      relations: { user: true },
-      select: {
-        id: true,
-        user: { active: true, entity_role: true },
-      },
-    });
+      if (!decodedSession) continue;
 
-    if (
-      !(
-        savedSession &&
-        savedSession.user &&
-        roles.includes(savedSession.user.entity_role)
-      )
-    )
-      throw new UnauthorizedException('Unauthorized.');
+      const session = decodedSession.payload;
 
-    return true;
+      const savedSession = await this.sessionRepository.findOne({
+        where: {
+          id: session.id,
+          user: { active: true },
+        },
+        relations: { user: true },
+        select: {
+          id: true,
+          user: { active: true, entity_role: true },
+        },
+      });
+
+      if (!savedSession?.user) continue;
+      if (savedSession.user.entity_role !== role) continue;
+
+      return true;
+    }
+
+    throw new UnauthorizedException('Unauthorized.');
   }
 }

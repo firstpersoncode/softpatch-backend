@@ -9,6 +9,8 @@ import { Request } from 'express';
 import { SessionRepository } from 'src/entities/session.entity';
 import { JWTService } from 'src/services/jwt.service';
 import { IsNull, Not } from 'typeorm';
+import { Roles } from './roles.guard';
+import { getCookieName } from 'src/utils/helper';
 
 export const AuthStates = Reflector.createDecorator<string[]>();
 
@@ -27,35 +29,38 @@ export class AuthStateGuard implements CanActivate {
       return true;
     }
 
-    const cookies = request.cookies;
-    const token = cookies['token'];
+    const roles = this.reflector.get(Roles, context.getHandler());
 
-    if (!token) throw new UnauthorizedException('Unauthorized.');
+    for (const role of roles) {
+      const cookies = request.cookies;
+      const token = cookies[getCookieName(role)];
 
-    const decodedSession = this.jwtService.decodeToken<{ id: number }>(
-      token as string,
-    );
+      if (!token) continue;
 
-    const session = decodedSession.payload;
-    const savedSession = await this.sessionRepository.findOne({
-      where: {
-        id: session.id,
-        user: { active: true },
-        auth: Not(IsNull()),
-      },
-      relations: { user: true, auth: true },
-      select: { user: { active: true }, auth: { state: true } },
-    });
+      const decodedSession = this.jwtService.decodeToken<{ id: number }>(
+        token as string,
+      );
 
-    if (
-      !(
-        savedSession &&
-        savedSession.auth &&
-        authStates.includes(savedSession.auth.state)
-      )
-    )
-      throw new UnauthorizedException('Unauthorized.');
+      if (!decodedSession) continue;
 
-    return true;
+      const session = decodedSession.payload;
+
+      const savedSession = await this.sessionRepository.findOne({
+        where: {
+          id: session.id,
+          user: { active: true },
+          auth: Not(IsNull()),
+        },
+        relations: { user: true, auth: true },
+        select: { user: { active: true }, auth: { state: true } },
+      });
+
+      if (!savedSession?.auth) continue;
+      if (!authStates.includes(savedSession.auth.state)) continue;
+
+      return true;
+    }
+
+    throw new UnauthorizedException('Unauthorized.');
   }
 }
