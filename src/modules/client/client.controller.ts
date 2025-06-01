@@ -80,7 +80,6 @@ export class ClientController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_CLIENT_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -99,7 +98,6 @@ export class ClientController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_CLIENT_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -118,9 +116,7 @@ export class ClientController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.clientAuthService.signOut(session);
-    res.clearCookie('token', {
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_CLIENT_URI),
-    });
+    res.clearCookie('token');
     return { message: 'Logged out successfully' };
   }
 
@@ -163,7 +159,6 @@ export class ClientController {
     res.cookie('token', validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_CLIENT_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -210,7 +205,6 @@ export class ClientController {
     res.cookie('token', validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_CLIENT_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -230,7 +224,6 @@ export class ClientController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_CLIENT_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -259,7 +252,6 @@ export class ClientController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_CLIENT_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -290,9 +282,7 @@ export class ClientController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.clientRequestPasswordService.updatePassword(session, body);
-    res.clearCookie('token', {
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_CLIENT_URI),
-    });
+    res.clearCookie('token');
     return { message: 'Password updated successfully' };
   }
 

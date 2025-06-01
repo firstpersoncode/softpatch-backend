@@ -9,6 +9,7 @@ import { Request } from 'express';
 import { SessionRepository } from 'src/entities/session.entity';
 import { AdminRepository } from 'src/entities/admin/admin.entity';
 import { JWTService } from 'src/services/jwt.service';
+import { getCookieName } from 'src/utils/helper';
 
 export const AdminRoles = Reflector.createDecorator<string[]>();
 
@@ -29,7 +30,7 @@ export class AdminRolesGuard implements CanActivate {
     }
 
     const cookies = request.cookies;
-    const token = cookies['token'];
+    const token = cookies[getCookieName('admin')];
 
     if (!token) throw new UnauthorizedException('Unauthorized.');
 

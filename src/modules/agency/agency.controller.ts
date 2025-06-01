@@ -102,7 +102,6 @@ export class AgencyController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -119,7 +118,6 @@ export class AgencyController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -137,9 +135,7 @@ export class AgencyController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.agencyAuthService.signOut(session);
-    res.clearCookie('token', {
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
-    });
+    res.clearCookie('token');
     return { message: 'Logged out successfully' };
   }
 
@@ -182,7 +178,6 @@ export class AgencyController {
     res.cookie('token', validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -229,7 +224,6 @@ export class AgencyController {
     res.cookie('token', validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -248,7 +242,6 @@ export class AgencyController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -275,7 +268,6 @@ export class AgencyController {
     res.cookie('token', token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -305,9 +297,7 @@ export class AgencyController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.agencyRequestPasswordService.updatePassword(session, body);
-    res.clearCookie('token', {
-      domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
-    });
+    res.clearCookie('token');
     return { message: 'Password updated successfully' };
   }
 
