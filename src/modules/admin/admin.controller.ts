@@ -51,7 +51,7 @@ import { AdminTestService } from './admin-test.service';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { AdminFrameworkService } from './admin-framework.service';
 import { Response } from 'express';
-import { isNotDev, removeUrlProtocol } from 'src/utils/helper';
+import { getCookieName, isNotDev, removeUrlProtocol } from 'src/utils/helper';
 
 @Controller('api/admin')
 export class AdminController {
@@ -64,10 +64,10 @@ export class AdminController {
   ) {}
 
   @Roles(['admin'])
-  @UseGuards(HeaderGuard,  SessionGuard, RolesGuard)
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('session')
   async getSession(
-    @Session()
+    @Session('admin')
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },
@@ -93,7 +93,7 @@ export class AdminController {
   ): Promise<MessageDto> {
     const { token, maxAge } = await this.adminAuthService.signUp(body);
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('admin'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -111,7 +111,7 @@ export class AdminController {
   ): Promise<MessageDto> {
     const { token, maxAge } = await this.adminAuthService.signIn(body);
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('admin'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -125,7 +125,7 @@ export class AdminController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('signout')
   async signOut(
-    @Session()
+    @Session('admin')
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },
@@ -133,7 +133,7 @@ export class AdminController {
   ): Promise<MessageDto> {
     await this.adminAuthService.signOut(session);
 
-    res.clearCookie('token');
+    res.clearCookie(getCookieName('admin'));
 
     return { message: 'Logged out successfully' };
   }
@@ -147,7 +147,7 @@ export class AdminController {
     const { token, maxAge } =
       await this.adminRequestPasswordService.requestPassword(body);
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('admin'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -162,7 +162,7 @@ export class AdminController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('request-password/verification')
   async requestPasswordVerification(
-    @Session()
+    @Session('admin')
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },
@@ -175,7 +175,7 @@ export class AdminController {
         body,
       );
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('admin'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -200,7 +200,7 @@ export class AdminController {
   )
   @Post('update-password')
   async updatePassword(
-    @Session()
+    @Session('admin')
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },
@@ -209,7 +209,7 @@ export class AdminController {
   ): Promise<MessageDto> {
     await this.adminRequestPasswordService.updatePassword(session, body);
 
-    res.clearCookie('token');
+    res.clearCookie(getCookieName('admin'));
 
     return { message: 'Password updated successfully' };
   }
@@ -219,7 +219,7 @@ export class AdminController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('users')
   async getUsers(
-    @Session()
+    @Session('admin')
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },
@@ -293,7 +293,7 @@ export class AdminController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('users/count')
   async countUsers(
-    @Session()
+    @Session('admin')
     session: SessionEntity & {
       user: UserEntity<AdminEntity>;
     },

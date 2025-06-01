@@ -39,7 +39,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { ClientGoogleAuthService } from './client-google-auth.service';
 import { ClientLinkedInAuthService } from './client-linkedin-auth.service';
-import { isNotDev, removeUrlProtocol } from 'src/utils/helper';
+import { getCookieName, isNotDev } from 'src/utils/helper';
 
 @Controller('api/client')
 export class ClientController {
@@ -56,7 +56,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('session')
   async getSession(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -77,7 +77,7 @@ export class ClientController {
   ): Promise<MessageDto> {
     const { token, maxAge } = await this.clientAuthService.signUp(body);
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('client'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -95,7 +95,7 @@ export class ClientController {
   ): Promise<MessageDto> {
     const { token, maxAge } = await this.clientAuthService.signIn(body);
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('client'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -109,14 +109,14 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('signout')
   async signOut(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.clientAuthService.signOut(session);
-    res.clearCookie('token');
+    res.clearCookie(getCookieName('client'));
     return { message: 'Logged out successfully' };
   }
 
@@ -156,7 +156,7 @@ export class ClientController {
         Number(maxAge),
       );
 
-    res.cookie('token', validatedToken, {
+    res.cookie(getCookieName('client'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -202,7 +202,7 @@ export class ClientController {
         Number(maxAge),
       );
 
-    res.cookie('token', validatedToken, {
+    res.cookie(getCookieName('client'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -221,7 +221,7 @@ export class ClientController {
     const { token, maxAge } =
       await this.clientRequestPasswordService.requestPassword(body);
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('client'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -236,7 +236,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('request-password/verification')
   async requestPasswordVerification(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -249,7 +249,7 @@ export class ClientController {
         body,
       );
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('client'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -274,7 +274,7 @@ export class ClientController {
   )
   @Post('update-password')
   async updatePassword(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -282,7 +282,7 @@ export class ClientController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.clientRequestPasswordService.updatePassword(session, body);
-    res.clearCookie('token');
+    res.clearCookie(getCookieName('client'));
     return { message: 'Password updated successfully' };
   }
 
@@ -290,7 +290,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Post('profile')
   async saveProfile(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -305,7 +305,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('jobs')
   async getJobs(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -320,7 +320,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Delete('jobs')
   async deleteJobs(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -335,7 +335,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('jobs/count')
   async countJobs(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -349,7 +349,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('jobs/create')
   async createJob(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -377,7 +377,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('jobs/:id')
   async getJob(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -391,7 +391,7 @@ export class ClientController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Put('jobs/:id')
   async updateJob(
-    @Session()
+    @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
