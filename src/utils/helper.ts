@@ -67,3 +67,7 @@ export function isProduction(): boolean {
 export function isNotDev(): boolean {
   return isStaging() || isProduction();
 }
+
+export function getCookieName(userRole: string): string {
+  return `${process.env.BUILD_ENV}.${userRole}.token`;
+}
