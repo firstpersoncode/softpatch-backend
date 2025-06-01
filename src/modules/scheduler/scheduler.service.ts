@@ -14,7 +14,7 @@ import { MailDataRequired } from '@sendgrid/mail';
 import { And, EntityManager, ILike, IsNull, LessThan, Not } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { DeveloperSkillRepository } from 'src/entities/developer/developer_skill.entity';
-import { addDays } from 'date-fns';
+import { subDays } from 'date-fns';
 
 @Injectable()
 export class SchedulerService implements OnModuleInit, OnModuleDestroy {
@@ -62,7 +62,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
   async profileCompletionReminder(now: Date) {
     this.logger.log(`Profile completion reminder task is triggered at ${now}`);
 
-    const maxLastLogin = addDays(now, -3);
+    const maxLastLogin = subDays(now, 3);
 
     const users = await this.userRepository.find({
       where: {
@@ -173,7 +173,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
       `Obsolete profile skills reminder task is triggered at ${now}`,
     );
 
-    const maxLastLogin = addDays(now, -7);
+    const maxLastLogin = subDays(now, 7);
     const users = await this.userRepository.find({
       where: {
         entity_role: 'developer',
