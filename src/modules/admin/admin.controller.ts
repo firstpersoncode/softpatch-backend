@@ -51,7 +51,7 @@ import { AdminTestService } from './admin-test.service';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { AdminFrameworkService } from './admin-framework.service';
 import { Response } from 'express';
-import { isProduction, removeUrlProtocol } from 'src/utils/helper';
+import { isNotDev, removeUrlProtocol } from 'src/utils/helper';
 
 @Controller('api/admin')
 export class AdminController {
@@ -97,8 +97,8 @@ export class AdminController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return { message: 'Signup successfully', token, maxAge };
@@ -116,8 +116,8 @@ export class AdminController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return { message: 'Signin successfully', token, maxAge };
@@ -155,8 +155,8 @@ export class AdminController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return { message: 'Request password successfully', token, maxAge };
@@ -184,8 +184,8 @@ export class AdminController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_ADMIN_URI),
-      secure: isProduction(),
-      sameSite: isProduction() ? 'none' : 'strict',
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'strict',
     });
 
     return {
