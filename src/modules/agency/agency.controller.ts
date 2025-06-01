@@ -51,7 +51,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AgencyGoogleAuthService } from './agency-google-auth.service';
 import { AgencyLinkedInAuthService } from './agency-linkedin-auth.service';
-import { removeUrlProtocol } from 'src/utils/helper';
+import { isProduction, removeUrlProtocol } from 'src/utils/helper';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -103,8 +103,8 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
     return { message: 'Signup successfully', token, maxAge };
   }
@@ -120,8 +120,8 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
     return { message: 'Signin successfully', token, maxAge };
   }
@@ -183,8 +183,8 @@ export class AgencyController {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
 
     return { message: 'Google session validated successfully' };
@@ -230,8 +230,8 @@ export class AgencyController {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
 
     return { message: 'LinkedIn session validated successfully' };
@@ -249,8 +249,8 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
     return { message: 'Request password successfully', token, maxAge };
   }
@@ -276,8 +276,8 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: true,
       domain: removeUrlProtocol(process.env.APP_FRONTEND_AGENCY_URI),
-      secure: ['prod', 'production'].includes(process.env.BUILD_ENV),
-      sameSite: 'strict',
+      secure: isProduction(),
+      sameSite: isProduction() ? 'none' : 'strict',
     });
     return {
       message: 'Request password verification successfully',
