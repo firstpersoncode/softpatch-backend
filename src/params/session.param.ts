@@ -20,6 +20,7 @@ import {
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { JWTService } from 'src/services/jwt.service';
+import { getCookieName } from 'src/utils/helper';
 
 @Injectable()
 class ParseSessionPipe implements PipeTransform {
@@ -171,13 +172,14 @@ class ParseSessionPipe implements PipeTransform {
 }
 
 const GetSessionToken = createParamDecorator(
-  (data: unknown, ctx: ExecutionContext) => {
+  (userRole: string, ctx: ExecutionContext) => {
     const request = ctx.switchToHttp().getRequest();
     const cookies = request.cookies;
-    const token = cookies['token'];
+    const token = cookies[getCookieName(userRole)];
 
     return token;
   },
 );
 
-export const Session = () => GetSessionToken(null, ParseSessionPipe);
+export const Session = (userRole: string) =>
+  GetSessionToken(userRole, ParseSessionPipe);

@@ -51,7 +51,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AgencyGoogleAuthService } from './agency-google-auth.service';
 import { AgencyLinkedInAuthService } from './agency-linkedin-auth.service';
-import { isNotDev, removeUrlProtocol } from 'src/utils/helper';
+import { getCookieName, isNotDev } from 'src/utils/helper';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -79,7 +79,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('session')
   async getSession(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -99,7 +99,7 @@ export class AgencyController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const { token, maxAge } = await this.agencyAuthService.signUp(body);
-    res.cookie('token', token, {
+    res.cookie(getCookieName('agency'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -115,7 +115,7 @@ export class AgencyController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const { token, maxAge } = await this.agencyAuthService.signIn(body);
-    res.cookie('token', token, {
+    res.cookie(getCookieName('agency'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -128,14 +128,14 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('signout')
   async signOut(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.agencyAuthService.signOut(session);
-    res.clearCookie('token');
+    res.clearCookie(getCookieName('agency'));
     return { message: 'Logged out successfully' };
   }
 
@@ -175,7 +175,7 @@ export class AgencyController {
         Number(maxAge),
       );
 
-    res.cookie('token', validatedToken, {
+    res.cookie(getCookieName('agency'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -221,7 +221,7 @@ export class AgencyController {
         Number(maxAge),
       );
 
-    res.cookie('token', validatedToken, {
+    res.cookie(getCookieName('agency'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -239,7 +239,7 @@ export class AgencyController {
   ): Promise<MessageDto> {
     const { token, maxAge } =
       await this.agencyRequestPasswordService.requestPassword(body);
-    res.cookie('token', token, {
+    res.cookie(getCookieName('agency'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -253,7 +253,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('request-password/verification')
   async requestPasswordVerification(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -265,7 +265,7 @@ export class AgencyController {
         session,
         body,
       );
-    res.cookie('token', token, {
+    res.cookie(getCookieName('agency'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -289,7 +289,7 @@ export class AgencyController {
   )
   @Post('update-password')
   async updatePassword(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -297,7 +297,7 @@ export class AgencyController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.agencyRequestPasswordService.updatePassword(session, body);
-    res.clearCookie('token');
+    res.clearCookie(getCookieName('agency'));
     return { message: 'Password updated successfully' };
   }
 
@@ -305,7 +305,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Post('profile')
   async saveProfile(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -320,7 +320,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('developers')
   async getDevelopers(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -340,7 +340,7 @@ export class AgencyController {
   )
   @Post('developers')
   async inviteDeveloper(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -377,7 +377,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('developers/count')
   async countDevelopers(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -391,7 +391,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('developers/:id')
   async getDeveloper(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -417,7 +417,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests')
   async getTests(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -431,7 +431,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/count')
   async countTests(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -452,7 +452,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('tests/create')
   async createTest(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -480,7 +480,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('tests/assign')
   async assignTest(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -496,7 +496,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Delete('tests/unassign')
   async unassignTest(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
@@ -512,7 +512,7 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/:id')
   async getTest(
-    @Session()
+    @Session('agency')
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },

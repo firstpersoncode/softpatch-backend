@@ -38,7 +38,7 @@ import { DeveloperTestService } from './developer-test.service';
 import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { Response } from 'express';
-import { isNotDev, removeUrlProtocol } from 'src/utils/helper';
+import { getCookieName, isNotDev } from 'src/utils/helper';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -62,7 +62,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('session')
   async getSession(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -83,7 +83,7 @@ export class DeveloperController {
   ): Promise<MessageDto> {
     const { token, maxAge } = await this.developerAuthService.signUp(body);
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('developer'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -100,7 +100,7 @@ export class DeveloperController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const { token, maxAge } = await this.developerAuthService.signIn(body);
-    res.cookie('token', token, {
+    res.cookie(getCookieName('developer'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -113,14 +113,14 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('signout')
   async signOut(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.developerAuthService.signOut(session);
-    res.clearCookie('token');
+    res.clearCookie(getCookieName('developer'));
     return { message: 'Logged out successfully' };
   }
 
@@ -160,7 +160,7 @@ export class DeveloperController {
         Number(maxAge),
       );
 
-    res.cookie('token', validatedToken, {
+    res.cookie(getCookieName('developer'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -206,7 +206,7 @@ export class DeveloperController {
         Number(maxAge),
       );
 
-    res.cookie('token', validatedToken, {
+    res.cookie(getCookieName('developer'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -225,7 +225,7 @@ export class DeveloperController {
     const { token, maxAge } =
       await this.developerRequestPasswordService.requestPassword(body);
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('developer'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -240,7 +240,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('request-password/verification')
   async requestPasswordVerification(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -253,7 +253,7 @@ export class DeveloperController {
         body,
       );
 
-    res.cookie('token', token, {
+    res.cookie(getCookieName('developer'), token, {
       maxAge: maxAge * 1000,
       httpOnly: true,
       secure: isNotDev(),
@@ -278,7 +278,7 @@ export class DeveloperController {
   )
   @Post('update-password')
   async updatePassword(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -286,7 +286,7 @@ export class DeveloperController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     await this.developerRequestPasswordService.updatePassword(session, body);
-    res.clearCookie('token');
+    res.clearCookie(getCookieName('developer'));
     return { message: 'Password updated successfully' };
   }
 
@@ -294,7 +294,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Post('profile')
   async saveProfile(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -308,7 +308,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Get('profile/completion')
   async getCompletion(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -320,7 +320,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
   @Delete('close')
   async close(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -334,7 +334,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests')
   async getTests(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -348,7 +348,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/count')
   async countTests(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -362,7 +362,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/suggestions')
   async getSuggestedSkills(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -375,7 +375,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/suggestion-skills')
   async getSuggestedSkillTests(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
@@ -396,7 +396,7 @@ export class DeveloperController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('tests/:id')
   async submitTest(
-    @Session()
+    @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
