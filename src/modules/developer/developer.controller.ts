@@ -10,7 +10,11 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { DeveloperDto, TaskDto, TestsFiltersDto } from './developer.dtos';
+import {
+  DeveloperDto,
+  SkillTestWithQuestionsCount,
+  TestsFiltersDto,
+} from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import {
@@ -35,10 +39,11 @@ import { DeveloperProfileService } from './developer-profile.service';
 import { HeaderGuard } from 'src/guards/header.guard';
 // import { ZohoConsumerGuard } from 'src/guards/zoho-consumer.guard';
 import { DeveloperTestService } from './developer-test.service';
-import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { Response } from 'express';
 import { getCookieName, isNotDev } from 'src/utils/helper';
+import { DeveloperTestTakingService } from './developer-test-taking.service';
+import { SkillTestTaskQuestionEntity } from 'src/entities/skill-test/skill-test_task-question.entity';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -55,6 +60,7 @@ export class DeveloperController {
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
     private readonly developerProfileService: DeveloperProfileService,
     private readonly developerTestService: DeveloperTestService,
+    private readonly developerTestTakingService: DeveloperTestTakingService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -339,7 +345,7 @@ export class DeveloperController {
       user: UserEntity<DeveloperEntity>;
     },
     @Query() filters: TestsFiltersDto,
-  ): Promise<SkillTestEntity[]> {
+  ): Promise<SkillTestWithQuestionsCount[]> {
     return this.developerTestService.getTests(session, filters);
   }
 
@@ -379,7 +385,7 @@ export class DeveloperController {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-  ): Promise<SkillTestEntity[]> {
+  ): Promise<SkillTestWithQuestionsCount[]> {
     return this.developerTestService.getSuggestedSkillTests(session);
   }
 
@@ -387,23 +393,106 @@ export class DeveloperController {
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/:id')
-  async getTest(@Param('id') id: string): Promise<SkillTestEntity> {
+  async getTest(@Param('id') id: string): Promise<SkillTestWithQuestionsCount> {
     return this.developerTestService.getTest(Number(id));
   }
 
   @Roles(['developer'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('tests/:id')
+  @Get('tests/:id/start')
+  async startTest(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.developerTestTakingService.startTest(session, Number(id));
+    return { message: 'Test started successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/question')
+  async getQuestion(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Query('taskId') taskId: string,
+    @Query('questionId') questionId: string | null,
+  ): Promise<SkillTestTaskQuestionEntity | string> {
+    return this.developerTestTakingService.getQuestion(
+      session,
+      Number(id),
+      Number(taskId),
+      questionId ? Number(questionId) : null,
+    );
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/question/submit')
+  async submitAnswer(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Query('taskId') taskId: string,
+    @Query('questionId') questionId: string,
+    @Query('oid') oid: string,
+  ): Promise<MessageDto> {
+    await this.developerTestTakingService.submitAnswer(
+      session,
+      Number(id),
+      Number(taskId),
+      Number(questionId),
+      Number(oid),
+    );
+
+    return { message: 'Answer submitted successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/question/skip')
+  async skipQuestion(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Query('taskId') taskId: string,
+    @Query('questionId') questionId: string,
+  ): Promise<MessageDto> {
+    await this.developerTestTakingService.skipQuestion(
+      session,
+      Number(id),
+      Number(taskId),
+      Number(questionId),
+    );
+
+    return { message: 'Question skipped successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/submit')
   async submitTest(
     @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
     @Param('id') id: string,
-    @Body() body: TaskDto[],
   ): Promise<MessageDto> {
-    await this.developerTestService.submitTest(session, Number(id), body);
+    await this.developerTestTakingService.submitTest(session, Number(id));
     return { message: 'Test submitted successfully' };
   }
 

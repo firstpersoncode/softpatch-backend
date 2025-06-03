@@ -1,4 +1,6 @@
 import { CategoryEntity } from 'src/entities/category.entity';
+import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
+import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.entity';
 export class EducationDto {
   id?: number;
   name: string;
@@ -95,7 +97,15 @@ export class TaskQuestionDto {
 
 export class TaskDto {
   id?: number;
+  name?: string;
   points?: number;
   score?: number;
   questions: TaskQuestionDto[];
+}
+
+export class SkillTestWithQuestionsCount extends SkillTestEntity {
+  tasks: (SkillTestTaskEntity & {
+    questions_count?: number;
+    questions?: TaskQuestionDto[];
+  })[];
 }

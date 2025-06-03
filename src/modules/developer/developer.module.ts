@@ -29,6 +29,7 @@ import {
   FrameworkEntity,
   FrameworkRepository,
 } from 'src/entities/framework.entity';
+import { DeveloperTestTakingService } from './developer-test-taking.service';
 
 const ENTITIES = [
   UserEntity,
@@ -65,6 +66,7 @@ const SERVICES = [
   DeveloperRequestPasswordService,
   DeveloperProfileService,
   DeveloperTestService,
+  DeveloperTestTakingService,
 ];
 
 const ADD_ONS = [
