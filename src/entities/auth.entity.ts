@@ -22,7 +22,7 @@ export class AuthEntity {
   @Column()
   state: string;
 
-  @Column({ default: 'softpatch' })
+  @Column({ nullable: true })
   provider: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })

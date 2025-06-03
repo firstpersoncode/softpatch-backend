@@ -1,40 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { EntityManager, In } from 'typeorm';
-import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { TaskDto, TestsFiltersDto } from './developer.dtos';
-import {
-  DeveloperEntity,
-  DeveloperRepository,
-} from 'src/entities/developer/developer.entity';
+import { In } from 'typeorm';
+import { SkillTestWithQuestionsCount, TestsFiltersDto } from './developer.dtos';
+import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
   SkillTestEntity,
   SkillTestRepository,
 } from 'src/entities/skill-test/skill-test.entity';
-import {
-  FrameworkEntity,
-  FrameworkRepository,
-} from 'src/entities/framework.entity';
-import { DeveloperSkillRepository } from 'src/entities/developer/developer_skill.entity';
-import { DeveloperSkillHistoryRepository } from 'src/entities/developer/developer_skill-history.entity';
+import { FrameworkEntity } from 'src/entities/framework.entity';
 
 // import NodeSchedule from 'node-schedule';
 @Injectable()
 export class DeveloperTestService {
-  constructor(
-    private readonly developerRepository: DeveloperRepository,
-    private readonly skillTestRepository: SkillTestRepository,
-    private readonly developerSkillRepository: DeveloperSkillRepository,
-    private readonly developerSkillHistoryRepository: DeveloperSkillHistoryRepository,
-    private readonly frameworkRepository: FrameworkRepository,
-    private readonly entityTransactionService: EntityTransactionService,
-  ) {}
+  constructor(private readonly skillTestRepository: SkillTestRepository) {}
 
   async getTests(
     session: SessionEntity & { user: UserEntity<DeveloperEntity> },
     filters: TestsFiltersDto,
-  ): Promise<SkillTestEntity[]> {
+  ): Promise<SkillTestWithQuestionsCount[]> {
     const query = this.skillTestRepository
       .createQueryBuilder('skill_test')
       .leftJoinAndSelect('skill_test.tasks', 'tasks')
@@ -90,21 +74,24 @@ export class DeveloperTestService {
       query.orderBy('skill_test.created_at', 'DESC');
     }
 
-    const result = await query.getMany();
+    const skillTests = await query.getMany();
 
-    if (result.length) {
-      result.forEach((test) => {
-        test.tasks.forEach((task) => {
-          task.questions.forEach((question) => {
-            question.options.forEach((option) => {
-              option.value = undefined;
-            });
-          });
+    const result: SkillTestWithQuestionsCount[] = [];
+
+    if (skillTests.length) {
+      skillTests.forEach((test) => {
+        result.push({
+          ...test,
+          tasks: test.tasks.map((task) => ({
+            ...task,
+            questions: undefined,
+            questions_count: task.questions.length,
+          })),
         });
       });
     }
 
-    return result;
+    return result as SkillTestWithQuestionsCount[];
   }
 
   async countTests(
@@ -147,7 +134,9 @@ export class DeveloperTestService {
     return query.getCount();
   }
 
-  async getTest(id: SkillTestEntity['id']): Promise<SkillTestEntity> {
+  async getTest(
+    id: SkillTestEntity['id'],
+  ): Promise<SkillTestWithQuestionsCount> {
     const skillTest = await this.skillTestRepository.findOne({
       where: { id },
       relations: {
@@ -157,17 +146,20 @@ export class DeveloperTestService {
       },
     });
 
+    let result: SkillTestWithQuestionsCount | null = null;
+
     if (skillTest) {
-      skillTest.tasks.forEach((task) => {
-        task.questions.forEach((question) => {
-          question.options.forEach((option) => {
-            option.value = undefined;
-          });
-        });
-      });
+      result = {
+        ...skillTest,
+        tasks: skillTest.tasks.map((task) => ({
+          ...task,
+          questions: undefined,
+          questions_count: task.questions.length,
+        })),
+      };
     }
 
-    return skillTest;
+    return result as SkillTestWithQuestionsCount;
   }
 
   async getSuggestedSkills(
@@ -185,7 +177,7 @@ export class DeveloperTestService {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-  ): Promise<SkillTestEntity[]> {
+  ): Promise<SkillTestWithQuestionsCount[]> {
     const entity = session.user.entity;
     const skills = await this.getPrioritizedFrameworks(entity);
     const skillIds = skills.map((skill) => skill.id);
@@ -207,174 +199,22 @@ export class DeveloperTestService {
       take: 3,
     });
 
+    const result: SkillTestWithQuestionsCount[] = [];
+
     if (skillTests.length) {
       skillTests.forEach((test) => {
-        test.tasks.forEach((task) => {
-          task.questions.forEach((question) => {
-            question.options.forEach((option) => {
-              option.value = undefined;
-            });
-          });
+        result.push({
+          ...test,
+          tasks: test.tasks.map((task) => ({
+            ...task,
+            questions: undefined,
+            questions_count: task.questions.length,
+          })),
         });
       });
     }
 
-    return skillTests;
-  }
-
-  async submitTest(
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    testId: SkillTestEntity['id'],
-    tasks: TaskDto[],
-  ): Promise<void> {
-    const entity = session.user.entity;
-
-    const skillTest = await this.skillTestRepository.findOne({
-      where: { id: testId },
-      relations: {
-        tasks: { questions: true },
-        frameworks: true,
-        tags: true,
-      },
-    });
-
-    if (!skillTest) {
-      throw new Error('Skill test not found');
-    }
-
-    // const totalPoints = skillTest.tasks.reduce(
-    //   (acc, task) => acc + (task.points ?? 0),
-    //   0,
-    // );
-    // const taskWithoutPoints = skillTest.tasks.filter((task) => !task.points);
-
-    tasks = tasks.map((task) => {
-      const correctAnswers = [];
-      const wrongAnswers = [];
-
-      const selectedTask = skillTest.tasks.find((t) => t.id === task.id);
-
-      task.questions.forEach((question) => {
-        const selectedQuestion = selectedTask.questions.find(
-          (q) => q.id === question.id,
-        );
-
-        question.options.forEach((option) => {
-          const selectedOption = selectedQuestion.options.find(
-            (o) => o.oid === option.oid,
-          );
-
-          option.value = selectedOption.value;
-        });
-
-        if (question.type === 'options') {
-          const selectedOption = question.options.find(
-            (option) => option.selected,
-          );
-          if (!!selectedOption?.value) correctAnswers.push(question);
-          else wrongAnswers.push(question);
-        } else if (question.type === 'cases') {
-          const passed = question.options.some((option) => option.selected);
-          if (!!passed) correctAnswers.push(question);
-          else wrongAnswers.push(question);
-        }
-      });
-
-      // const taskWeight = task.points ?? (100 - totalPoints) / taskWithoutPoints.length;
-
-      const taskScorePercentage =
-        (correctAnswers.length / task.questions.length) * 100;
-
-      task.score = Math.floor(taskScorePercentage);
-
-      return task;
-    });
-
-    const totalTasksScore = tasks.reduce(
-      (acc, task) => acc + (task.score ?? 0),
-      0,
-    );
-    const score = Math.floor(totalTasksScore / tasks.length);
-
-    const frameworks = skillTest.frameworks;
-    const tags = skillTest.tags;
-    const history = {
-      score,
-      status: score >= (skillTest.min_score ?? 50) ? 'pass' : 'fail',
-      title: skillTest.title,
-      level: skillTest.level,
-      tasks: skillTest.tasks.map((task) => {
-        const selectedTask = tasks.find((t) => t.id === task.id);
-
-        return {
-          name: task.name,
-          points: task.points,
-          score: selectedTask ? selectedTask.score : 0,
-          questions: selectedTask
-            ? selectedTask.questions.map((question) => ({
-                type: question.type,
-                options: question.options.map((option) => ({
-                  value: option.value,
-                  selected: option.selected,
-                })),
-              }))
-            : [],
-        };
-      }),
-      tags,
-    };
-
-    await this.entityTransactionService.transaction(
-      async (entityManager: EntityManager) => {
-        const { developerSkillRepository, developerSkillHistoryRepository } =
-          this.transactionalRepositories(entityManager);
-
-        for (const framework of frameworks) {
-          const skill = await developerSkillRepository.findOne({
-            where: {
-              developer: { id: entity.id },
-              framework: { id: framework.id },
-            },
-            relations: { history: true },
-          });
-
-          if (skill) {
-            await developerSkillHistoryRepository.save({ ...history, skill });
-            const historyScore = skill.history.reduce(
-              (acc, curr) => acc + curr.score,
-              0,
-            );
-            const averageScore = Math.floor(
-              (historyScore + score) / (skill.history.length + 1),
-            );
-            await developerSkillRepository.update(
-              {
-                developer: { id: entity.id },
-                framework: { id: framework.id },
-              },
-              {
-                score: averageScore,
-                updated_at: new Date(),
-              },
-            );
-          } else {
-            const newSkill = await developerSkillRepository.save({
-              developer: entity,
-              name: framework.name,
-              framework,
-              score,
-            });
-
-            await developerSkillHistoryRepository.save({
-              ...history,
-              skill: newSkill,
-            });
-          }
-        }
-      },
-    );
+    return result;
   }
 
   private async getPrioritizedFrameworks(developer: DeveloperEntity) {
@@ -412,16 +252,5 @@ export class DeveloperTestService {
     });
 
     return skills;
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      skillTestRepository:
-        this.skillTestRepository.transactional(entityManager),
-      developerSkillRepository:
-        this.developerSkillRepository.transactional(entityManager),
-      developerSkillHistoryRepository:
-        this.developerSkillHistoryRepository.transactional(entityManager),
-    };
   }
 }

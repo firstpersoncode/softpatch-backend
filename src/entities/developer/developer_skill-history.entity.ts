@@ -14,13 +14,17 @@ import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { DeveloperSkillEntity } from './developer_skill.entity';
 import { FrameworkEntity } from '../framework.entity';
+import { DeveloperEntity } from './developer.entity';
+import { SkillTestEntity } from '../skill-test/skill-test.entity';
 
 class DeveloperSkillTaskQuestionHistory {
+  id: number;
   type: string;
-  options: { value?: any; selected: boolean }[];
+  options: { oid: number; case: string; value?: any; selected?: boolean }[];
 }
 
-class DeveloperSkillTaskHistory {
+export class DeveloperSkillTaskHistory {
+  id: number;
   name: string;
   points: number;
   score: number;
@@ -47,6 +51,9 @@ export class DeveloperSkillHistoryEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
+  @Column({ nullable: true })
+  updated_at: Date;
+
   @Column({
     type: 'jsonb',
     array: false,
@@ -57,8 +64,20 @@ export class DeveloperSkillHistoryEntity {
 
   @ManyToOne(() => DeveloperSkillEntity, (skill) => skill.history, {
     onDelete: 'CASCADE',
+    nullable: true,
   })
   skill: DeveloperSkillEntity;
+
+  @ManyToOne(() => SkillTestEntity, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
+  skillTest: SkillTestEntity;
+
+  @ManyToOne(() => DeveloperEntity, {
+    onDelete: 'CASCADE',
+  })
+  developer: DeveloperEntity;
 
   @ManyToMany(() => FrameworkEntity)
   @JoinTable()

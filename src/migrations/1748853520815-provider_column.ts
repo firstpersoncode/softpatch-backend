@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class ProviderColumn1748691898079 implements MigrationInterface {
-    name = 'ProviderColumn1748691898079'
+export class ProviderColumn1748853520815 implements MigrationInterface {
+    name = 'ProviderColumn1748853520815'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "provider"`);
