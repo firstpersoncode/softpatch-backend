@@ -18,6 +18,7 @@ import { DeveloperEntity } from './developer.entity';
 import { SkillTestEntity } from '../skill-test/skill-test.entity';
 
 class DeveloperSkillTaskQuestionHistory {
+  index: number;
   id: number;
   type: string;
   options: { oid: number; case: string; value?: any; selected?: boolean }[];
@@ -31,6 +32,12 @@ export class DeveloperSkillTaskHistory {
   questions: DeveloperSkillTaskQuestionHistory[];
 }
 
+export class DeveloperSkillTaskHistoryLogs {
+  type: string;
+  title: string;
+  message: string;
+  created_at: Date;
+}
 @Entity({ name: 'developer_skill_history' })
 export class DeveloperSkillHistoryEntity {
   @PrimaryGeneratedColumn()
@@ -82,6 +89,14 @@ export class DeveloperSkillHistoryEntity {
   @ManyToMany(() => FrameworkEntity)
   @JoinTable()
   tags: FrameworkEntity[];
+
+  @Column({
+    type: 'jsonb',
+    array: false,
+    default: () => "'[]'",
+    nullable: false,
+  })
+  logs: DeveloperSkillTaskHistoryLogs[];
 }
 
 @Injectable()
