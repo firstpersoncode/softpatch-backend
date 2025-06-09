@@ -109,3 +109,14 @@ export class SkillTestWithQuestionsCount extends SkillTestEntity {
     questions?: TaskQuestionDto[];
   })[];
 }
+
+export class SkillTestResultDto {
+  title?: string;
+  level?: string;
+  score?: number;
+  logs?: any[];
+  status?: string;
+  created_at?: Date;
+  updated_at?: Date;
+  skills?: any[];
+}

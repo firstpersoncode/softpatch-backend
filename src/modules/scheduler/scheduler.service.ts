@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import * as schedule from 'node-schedule';
 import { DeveloperRepository } from 'src/entities/developer/developer.entity';
 import { NotificationRepository } from 'src/entities/notification.entity';
@@ -19,7 +14,6 @@ import { subDays } from 'date-fns';
 @Injectable()
 export class SchedulerService implements OnModuleInit, OnModuleDestroy {
   private schedulers: schedule.Job[] = [];
-  private readonly logger = new Logger(SchedulerService.name);
 
   constructor(
     private readonly userRepository: UserRepository,
@@ -42,25 +36,25 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
   private initScheduledTasks() {
     const profileReminderScheduler = schedule.scheduleJob(
       '0 12 * * *',
-      this.profileCompletionReminder,
+      (now: Date) => this.profileCompletionReminder(now),
     );
     this.schedulers.push(profileReminderScheduler);
-    this.logger.log(
+    console.log(
       'Profile completion reminder task scheduler initialized to run every days at 12:00 PM',
     );
 
     const obsoleteSkillsReminderScheduler = schedule.scheduleJob(
       '0 13 * * *',
-      this.obsoleteProfileSkillsReminder,
+      (now: Date) => this.obsoleteProfileSkillsReminder(now),
     );
     this.schedulers.push(obsoleteSkillsReminderScheduler);
-    this.logger.log(
+    console.log(
       'Obsolete profile skills reminder task scheduler initialized to run every days at 13:00 PM',
     );
   }
 
   async profileCompletionReminder(now: Date) {
-    this.logger.log(`Profile completion reminder task is triggered at ${now}`);
+    console.log(`Profile completion reminder task is triggered at ${now}`);
 
     const maxLastLogin = subDays(now, 3);
 
@@ -72,7 +66,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (!users || users.length === 0) {
-      this.logger.log('No developers found for profile completion reminder');
+      console.log('No developers found for profile completion reminder');
       return;
     }
 
@@ -113,7 +107,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
 
     if (eligibleUsers.length === 0) return;
 
-    this.logger.log(
+    console.log(
       `Found ${eligibleUsers.length} developers who need profile completion reminders`,
     );
 
@@ -169,9 +163,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
   }
 
   async obsoleteProfileSkillsReminder(now: Date) {
-    this.logger.log(
-      `Obsolete profile skills reminder task is triggered at ${now}`,
-    );
+    console.log(`Obsolete profile skills reminder task is triggered at ${now}`);
 
     const maxLastLogin = subDays(now, 7);
     const users = await this.userRepository.find({
@@ -182,7 +174,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (!users || users.length === 0) {
-      this.logger.log('No developers found for obsolete skills reminder');
+      console.log('No developers found for obsolete skills reminder');
       return;
     }
 
@@ -236,7 +228,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
 
     if (eligibleUsers.length === 0) return;
 
-    this.logger.log(
+    console.log(
       `Found ${eligibleUsers.length} developers who need profile completion reminders`,
     );
 
@@ -320,7 +312,7 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
       scheduler.cancel();
     }
     this.schedulers = [];
-    this.logger.log('All task schedulers destroyed');
+    console.log('All task schedulers destroyed');
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

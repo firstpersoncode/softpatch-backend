@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
@@ -9,9 +9,14 @@ import {
   SkillTestRepository,
 } from 'src/entities/skill-test/skill-test.entity';
 import { DeveloperSkillRepository } from 'src/entities/developer/developer_skill.entity';
-import { DeveloperSkillHistoryRepository } from 'src/entities/developer/developer_skill-history.entity';
+import {
+  DeveloperSkillHistoryEntity,
+  DeveloperSkillHistoryRepository,
+  DeveloperSkillTaskHistoryLogs,
+} from 'src/entities/developer/developer_skill-history.entity';
 import { SkillTestTaskQuestionEntity } from 'src/entities/skill-test/skill-test_task-question.entity';
 import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.entity';
+import { SkillTestResultDto } from './developer.dtos';
 
 // Full-screen enforced tests.
 // WebCam + single-screen recording (with consent).
@@ -27,22 +32,41 @@ export class DeveloperTestTakingService {
     private readonly entityTransactionService: EntityTransactionService,
   ) {}
 
+  async getOnGoingTests(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<DeveloperSkillHistoryEntity[]> {
+    const entity = session.user.entity;
+    const onGoingTests = await this.developerSkillHistoryRepository.find({
+      where: {
+        developer: { id: entity.id },
+        status: 'pending',
+      },
+      relations: {
+        skillTest: true,
+      },
+    });
+
+    return onGoingTests;
+  }
+
   async startTest(
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
     testId: SkillTestEntity['id'],
-  ): Promise<void> {
+  ): Promise<SkillTestEntity> {
     const skillTest = await this.skillTestRepository.findOne({
       where: { id: testId },
       relations: {
-        frameworks: true,
         tags: true,
+        tasks: { files: true },
       },
     });
 
     if (!skillTest) {
-      throw new Error('Skill test not found');
+      throw new BadRequestException('Skill test not found');
     }
 
     const currentTest = await this.developerSkillHistoryRepository.findOne({
@@ -53,10 +77,18 @@ export class DeveloperTestTakingService {
       },
     });
 
+    const now = new Date();
+
     if (currentTest) {
+      currentTest.logs.push({
+        type: 'stage',
+        title: 'Skill Test Resumed',
+        message: `User has resumed the skill test for ${skillTest.title} at ${new Date().toISOString()}.`,
+        created_at: now,
+      });
       await this.developerSkillHistoryRepository.update(
         { id: currentTest.id },
-        { updated_at: new Date() },
+        { updated_at: now, logs: currentTest.logs },
       );
     } else {
       await this.developerSkillHistoryRepository.save({
@@ -69,8 +101,268 @@ export class DeveloperTestTakingService {
         developer: session.user.entity,
         skillTest,
         skill: null,
+        logs: [
+          {
+            type: 'stage',
+            title: 'Skill Test Started',
+            message: `User has started the skill test for ${skillTest.title} at ${now.toISOString()}.`,
+            created_at: now,
+          },
+        ],
       });
     }
+
+    return { ...skillTest, created_at: currentTest?.created_at ?? now };
+  }
+
+  async getTest(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    testId: SkillTestEntity['id'],
+  ): Promise<SkillTestEntity> {
+    const skillTest = await this.skillTestRepository.findOne({
+      where: { id: testId },
+      relations: {
+        tags: true,
+        tasks: { files: true },
+      },
+    });
+
+    if (!skillTest) {
+      throw new BadRequestException('Skill test not found');
+    }
+
+    const currentTest = await this.developerSkillHistoryRepository.findOne({
+      where: {
+        developer: { id: session.user.entity.id },
+        skillTest: { id: skillTest.id },
+        status: 'pending',
+      },
+    });
+
+    if (!currentTest) {
+      throw new BadRequestException('Skill test not started');
+    }
+
+    const now = new Date();
+
+    currentTest.logs.push({
+      type: 'stage',
+      title: 'Skill Test Accessed',
+      message: `User has accessed the skill test for ${skillTest.title} at ${new Date().toISOString()}.`,
+      created_at: now,
+    });
+
+    await this.developerSkillHistoryRepository.update(
+      { id: currentTest.id },
+      { updated_at: now, logs: currentTest.logs },
+    );
+
+    return { ...skillTest, created_at: currentTest?.created_at ?? now };
+  }
+
+  async setLog(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    testId: SkillTestEntity['id'],
+    log: DeveloperSkillTaskHistoryLogs,
+  ): Promise<void> {
+    const entity = session.user.entity;
+
+    const skillTest = await this.skillTestRepository.findOne({
+      where: { id: testId },
+      relations: {
+        tasks: { questions: true },
+        frameworks: true,
+        tags: true,
+      },
+    });
+
+    if (!skillTest) {
+      throw new BadRequestException('Skill test not found');
+    }
+
+    const skillTaken = await this.developerSkillHistoryRepository.findOne({
+      where: {
+        developer: { id: entity.id },
+        skillTest: { id: skillTest.id },
+        status: 'pending',
+      },
+    });
+
+    if (!skillTaken) {
+      throw new BadRequestException('Skill test taken not found');
+    }
+
+    skillTaken.logs.push(log);
+    await this.developerSkillHistoryRepository.update(
+      { id: skillTaken.id },
+      { updated_at: new Date(), logs: skillTaken.logs },
+    );
+  }
+
+  async getTask(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    testId: SkillTestEntity['id'],
+  ): Promise<SkillTestTaskEntity | string> {
+    const entity = session.user.entity;
+    const skillTest = await this.skillTestRepository.findOne({
+      where: { id: testId },
+      relations: {
+        tasks: { questions: true, files: true },
+        frameworks: true,
+        tags: true,
+      },
+    });
+    if (!skillTest) {
+      throw new BadRequestException('Skill test not found');
+    }
+    const skillTaken = await this.developerSkillHistoryRepository.findOne({
+      where: {
+        developer: { id: entity.id },
+        skillTest: { id: skillTest.id },
+        status: 'pending',
+      },
+    });
+    if (!skillTaken) {
+      throw new BadRequestException('Skill test taken not found');
+    }
+
+    const currTasks = skillTaken.tasks;
+    let nextTask: SkillTestTaskEntity;
+
+    if (currTasks.length === 0) {
+      nextTask = skillTest.tasks[0];
+    } else {
+      const unfinishedTasks = skillTest.tasks.filter(
+        (task) =>
+          !currTasks.some((t) => t.id === task.id) ||
+          currTasks.some(
+            (t) =>
+              t.id === task.id &&
+              (t.questions.length < task.questions.length ||
+                t.questions.some((q) => !q.options.some((o) => o.selected))),
+          ),
+      );
+
+      if (!unfinishedTasks.length) {
+        return 'tasks_finished';
+      }
+
+      nextTask = unfinishedTasks[0];
+
+      nextTask.questions.forEach((question) => {
+        question.options.forEach((option) => {
+          option.value = undefined; // reset the value
+          option.selected = false; // reset the selection
+        });
+      });
+    }
+
+    const existingTask = currTasks.find((t) => t.id === nextTask.id);
+    if (!existingTask) {
+      currTasks.push({
+        id: nextTask.id,
+        name: nextTask.name,
+        points: nextTask.points,
+        score: 0,
+        questions: [],
+      });
+    }
+
+    skillTaken.logs.push({
+      type: 'task',
+      title: 'Task Accessed',
+      message: `User has accessed the task ID: ${nextTask.id} "${nextTask.name}" at ${new Date().toISOString()}.`,
+      created_at: new Date(),
+    });
+
+    await this.developerSkillHistoryRepository.update(
+      { id: skillTaken.id },
+      {
+        updated_at: new Date(),
+        logs: skillTaken.logs,
+        tasks: currTasks,
+      },
+    );
+
+    return nextTask;
+  }
+
+  async getHistory(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    testId: SkillTestEntity['id'],
+    taskId: SkillTestTaskEntity['id'],
+  ): Promise<{ answered: any[]; skipped: any[] }> {
+    const entity = session.user.entity;
+    const skillTest = await this.skillTestRepository.findOne({
+      where: { id: testId },
+      relations: {
+        tasks: { questions: true },
+        frameworks: true,
+        tags: true,
+      },
+    });
+    if (!skillTest) {
+      throw new BadRequestException('Skill test not found');
+    }
+    const skillTaken = await this.developerSkillHistoryRepository.findOne({
+      where: {
+        developer: { id: entity.id },
+        skillTest: { id: skillTest.id },
+        status: 'pending',
+      },
+    });
+
+    if (!skillTaken) {
+      throw new BadRequestException('Skill test taken not found');
+    }
+
+    const task = skillTest.tasks.find((t) => t.id === taskId);
+    if (!task) {
+      throw new BadRequestException('Task not found');
+    }
+
+    const currTask = skillTaken.tasks.find((t) => t.id === task.id);
+    if (!currTask) {
+      throw new BadRequestException('Task not found in skill taken history');
+    }
+
+    const answered = currTask.questions.filter((q) =>
+      q.options.some((o) => o.selected),
+    );
+
+    const skipped = currTask.questions.filter(
+      (q) => !answered.some((a) => a.id === q.id),
+    );
+
+    answered.forEach((q) => {
+      q.options.forEach((o) => {
+        o.value = undefined; // reset the value
+      });
+
+      q.options = q.options
+        .map((option) => ({ ...option }))
+        .sort(() => Math.random() - 0.5);
+    });
+
+    skipped.forEach((q) => {
+      q.options.forEach((o) => {
+        o.value = undefined; // reset the value
+      });
+
+      q.options = q.options
+        .map((option) => ({ ...option }))
+        .sort(() => Math.random() - 0.5);
+    });
+
+    return { answered, skipped };
   }
 
   async getQuestion(
@@ -93,7 +385,7 @@ export class DeveloperTestTakingService {
     });
 
     if (!skillTest) {
-      throw new Error('Skill test not found');
+      throw new BadRequestException('Skill test not found');
     }
 
     const skillTaken = await this.developerSkillHistoryRepository.findOne({
@@ -105,21 +397,33 @@ export class DeveloperTestTakingService {
     });
 
     if (!skillTaken) {
-      throw new Error('Skill test taken not found');
+      throw new BadRequestException('Skill test taken not found');
     }
 
     const task = skillTest.tasks.find((t) => t.id === taskId);
     if (!task) {
-      throw new Error('Task not found');
+      throw new BadRequestException('Task not found');
     }
 
+    let nextQuestion: SkillTestTaskQuestionEntity | null = null;
+
     if (!questionId) {
-      const unansweredQuestions = task.questions.filter(
-        (q) =>
-          !skillTaken.tasks.some(
-            (t) => t.id === task.id && t.questions.some((q2) => q2.id === q.id),
-          ),
-      );
+      const unansweredQuestions = task.questions.filter((q) => {
+        const selectedTask = skillTaken.tasks.find((t) => t.id === task.id);
+        if (!selectedTask) {
+          return true; // If the task is not found in skillTaken, consider the question unanswered
+        }
+        const questions = selectedTask.questions;
+        if (!questions?.length) {
+          return true; // If there are no questions, consider the question unanswered
+        }
+        const currentQuestion = questions.find((q2) => q2.id === q.id);
+        if (!currentQuestion) {
+          return true; // If the question is not found in the current task, consider it unanswered
+        }
+
+        return !currentQuestion.options.find((o) => o.selected); // Check if the question has no selected options with values
+      });
 
       if (unansweredQuestions.length === 0) {
         return 'next_task';
@@ -128,21 +432,48 @@ export class DeveloperTestTakingService {
       const randomIndex = Math.floor(
         Math.random() * unansweredQuestions.length,
       );
-      return unansweredQuestions[randomIndex];
+
+      nextQuestion = unansweredQuestions[randomIndex];
+    } else {
+      const question = task.questions.find((q) => q.id === questionId);
+
+      if (!question) {
+        throw new BadRequestException('Question not found');
+      }
+
+      nextQuestion = question;
     }
 
-    const question = task.questions.find((q) => q.id === questionId);
+    skillTaken.logs.push({
+      type: 'question',
+      title: 'Question Accessed',
+      message: `User has accessed the question ID: ${nextQuestion.id} "${nextQuestion.description
+        .replace(/<[^>]*>/g, '')
+        .slice(
+          0,
+          10,
+        )}..." in task ${task.name} at ${new Date().toISOString()}.`,
+      created_at: new Date(),
+    });
 
-    if (!question) {
-      throw new Error('Question not found');
-    }
+    await this.developerSkillHistoryRepository.update(
+      { id: skillTaken.id },
+      {
+        updated_at: new Date(),
+        logs: skillTaken.logs,
+      },
+    );
 
-    question.options.forEach((option) => {
+    nextQuestion.options.forEach((option) => {
       option.value = undefined;
       option.selected = false; // just in case
     });
 
-    return question;
+    nextQuestion.options = nextQuestion.options
+      .map((option) => ({ ...option }))
+      .sort(() => Math.random() - 0.5);
+
+    return nextQuestion;
   }
 
   async skipQuestion(
@@ -163,7 +494,7 @@ export class DeveloperTestTakingService {
       },
     });
     if (!skillTest) {
-      throw new Error('Skill test not found');
+      throw new BadRequestException('Skill test not found');
     }
     const skillTaken = await this.developerSkillHistoryRepository.findOne({
       where: {
@@ -173,15 +504,15 @@ export class DeveloperTestTakingService {
       },
     });
     if (!skillTaken) {
-      throw new Error('Skill test taken not found');
+      throw new BadRequestException('Skill test taken not found');
     }
     const task = skillTest.tasks.find((t) => t.id === taskId);
     if (!task) {
-      throw new Error('Task not found');
+      throw new BadRequestException('Task not found');
     }
     const question = task.questions.find((q) => q.id === questionId);
     if (!question) {
-      throw new Error('Question not found');
+      throw new BadRequestException('Question not found');
     }
     question.options.forEach((option) => {
       option.value = undefined; // reset the value
@@ -189,47 +520,45 @@ export class DeveloperTestTakingService {
     });
 
     const taskIndex = skillTaken.tasks.findIndex((t) => t.id === task.id);
-
-    if (taskIndex !== -1) {
-      const currTask = skillTaken.tasks[taskIndex];
-      const currQuestions = currTask.questions;
-
-      const existingQuestion = currQuestions.find((q) => q.id === question.id);
-      if (existingQuestion) {
-        existingQuestion.options = question.options;
-        currQuestions[currQuestions.indexOf(existingQuestion)] =
-          existingQuestion;
-      } else {
-        currQuestions.push(question);
-      }
-
-      const correctAnswers = currQuestions.filter(
-        (q) => !!q.options.find((o) => !!o.selected && !!o.value),
-      );
-
-      const taskScorePercentage =
-        (correctAnswers.length / currQuestions.length) * 100;
-
-      currTask.score = Math.floor(taskScorePercentage);
-      currTask.questions = currQuestions;
-      skillTaken.tasks[taskIndex] = currTask;
-    } else {
-      const currQuestions = [question];
-
-      skillTaken.tasks.push({
-        id: task.id,
-        name: task.name,
-        points: task.points,
-        score: 0,
-        questions: currQuestions,
-      });
+    if (taskIndex === -1) {
+      throw new BadRequestException('Task not found in skill taken history');
     }
+
+    const currTask = skillTaken.tasks[taskIndex];
+    const currQuestions = currTask.questions;
+
+    const existingQuestion = currQuestions.find((q) => q.id === question.id);
+    if (existingQuestion) {
+      existingQuestion.options = question.options;
+      currQuestions[currQuestions.indexOf(existingQuestion)] = existingQuestion;
+    } else {
+      currQuestions.push(question);
+    }
+
+    const correctAnswers = currQuestions.filter(
+      (q) => !!q.options.find((o) => !!o.selected && !!o.value),
+    );
+
+    const taskScorePercentage =
+      (correctAnswers.length / currQuestions.length) * 100;
+
+    currTask.score = Math.floor(taskScorePercentage);
+    currTask.questions = currQuestions;
+    skillTaken.tasks[taskIndex] = currTask;
+
+    skillTaken.logs.push({
+      type: 'question',
+      title: 'Question Skipped',
+      message: `User has skipped the question ID: ${question.id} "${question.description.replace(/<[^>]*>/g, '').substring(0, 10)}..." in task ${task.name} at ${new Date().toISOString()}.`,
+      created_at: new Date(),
+    });
 
     await this.developerSkillHistoryRepository.update(
       { id: skillTaken.id },
       {
         tasks: skillTaken.tasks,
         updated_at: new Date(),
+        logs: skillTaken.logs,
       },
     );
   }
@@ -253,7 +582,7 @@ export class DeveloperTestTakingService {
       },
     });
     if (!skillTest) {
-      throw new Error('Skill test not found');
+      throw new BadRequestException('Skill test not found');
     }
     const skillTaken = await this.developerSkillHistoryRepository.findOne({
       where: {
@@ -263,18 +592,18 @@ export class DeveloperTestTakingService {
       },
     });
     if (!skillTaken) {
-      throw new Error('Skill test taken not found');
+      throw new BadRequestException('Skill test taken not found');
     }
 
     const task = skillTest.tasks.find((t) => t.id === taskId);
     if (!task) {
-      throw new Error('Task not found');
+      throw new BadRequestException('Task not found');
     }
 
     const question = task.questions.find((q) => q.id === questionId);
 
     if (!question) {
-      throw new Error('Question not found');
+      throw new BadRequestException('Question not found');
     }
 
     question.options.forEach((o) => {
@@ -285,53 +614,53 @@ export class DeveloperTestTakingService {
 
     const taskIndex = skillTaken.tasks.findIndex((t) => t.id === task.id);
 
-    if (taskIndex !== -1) {
-      const currTask = skillTaken.tasks[taskIndex];
-      const currQuestions = currTask.questions;
+    if (taskIndex === -1) {
+      throw new BadRequestException('Task not found in skill taken history');
+    }
 
-      const existingQuestion = currQuestions.find((q) => q.id === question.id);
-      if (existingQuestion) {
-        existingQuestion.options = question.options;
-        currQuestions[currQuestions.indexOf(existingQuestion)] =
-          existingQuestion;
-      } else {
-        currQuestions.push(question);
-      }
+    const currTask = skillTaken.tasks[taskIndex];
+    const currQuestions = currTask.questions;
 
-      const correctAnswers = currQuestions.filter(
-        (q) => !!q.options.find((o) => !!o.selected && !!o.value),
-      );
-
-      const taskScorePercentage =
-        (correctAnswers.length / currQuestions.length) * 100;
-
-      currTask.score = Math.floor(taskScorePercentage);
-      currTask.questions = currQuestions;
-      skillTaken.tasks[taskIndex] = currTask;
+    const existingQuestion = currQuestions.find((q) => q.id === question.id);
+    if (existingQuestion) {
+      existingQuestion.options = question.options;
+      currQuestions[currQuestions.indexOf(existingQuestion)] = existingQuestion;
     } else {
-      const currQuestions = [question];
-
-      const isCorrectAnswer = !!question.options.find(
-        (o) => !!o.selected && !!o.value,
-      );
-
-      const taskScorePercentage =
-        ((isCorrectAnswer ? 1 : 0) / task.questions.length) * 100;
-
-      skillTaken.tasks.push({
-        id: task.id,
-        name: task.name,
-        points: task.points,
-        score: Math.floor(taskScorePercentage),
-        questions: currQuestions,
+      currQuestions.push({
+        ...question,
+        index: currQuestions.length,
       });
     }
+
+    const correctAnswers = currQuestions.filter(
+      (q) => !!q.options.find((o) => !!o.selected && !!o.value),
+    );
+
+    const taskScorePercentage =
+      (correctAnswers.length / currQuestions.length) * 100;
+
+    currTask.score = Math.floor(taskScorePercentage);
+    currTask.questions = currQuestions;
+    skillTaken.tasks[taskIndex] = currTask;
+
+    skillTaken.logs.push({
+      type: 'question',
+      title: 'Question Answered',
+      message: `User has answered the question ID: ${question.id} "${question.description
+        .replace(/<[^>]*>/g, '')
+        .substring(
+          0,
+          10,
+        )}..." in task ${task.name} with OID: ${question.options.find((o) => o.selected)?.oid} "${question.options.find((o) => o.selected)?.case.substring(0, 10)}..." at ${new Date().toISOString()}.`,
+      created_at: new Date(),
+    });
 
     await this.developerSkillHistoryRepository.update(
       { id: skillTaken.id },
       {
         tasks: skillTaken.tasks,
         updated_at: new Date(),
+        logs: skillTaken.logs,
       },
     );
   }
@@ -341,7 +670,7 @@ export class DeveloperTestTakingService {
       user: UserEntity<DeveloperEntity>;
     },
     testId: SkillTestEntity['id'],
-  ): Promise<void> {
+  ): Promise<DeveloperSkillHistoryEntity['id'][]> {
     const entity = session.user.entity;
 
     const skillTest = await this.skillTestRepository.findOne({
@@ -354,7 +683,7 @@ export class DeveloperTestTakingService {
     });
 
     if (!skillTest) {
-      throw new Error('Skill test not found');
+      throw new BadRequestException('Skill test not found');
     }
 
     const skillTaken = await this.developerSkillHistoryRepository.findOne({
@@ -366,84 +695,130 @@ export class DeveloperTestTakingService {
     });
 
     if (!skillTaken) {
-      throw new Error('Skill test taken not found');
+      throw new BadRequestException('Skill test taken not found');
     }
 
-    await this.entityTransactionService.transaction(
-      async (entityManager: EntityManager) => {
-        const { developerSkillRepository, developerSkillHistoryRepository } =
-          this.transactionalRepositories(entityManager);
+    return this.entityTransactionService.transaction<
+      DeveloperSkillHistoryEntity['id'][]
+    >(async (entityManager: EntityManager) => {
+      const { developerSkillRepository, developerSkillHistoryRepository } =
+        this.transactionalRepositories(entityManager);
 
-        // remove the pending skill test history
-        await developerSkillHistoryRepository.delete({
-          id: skillTaken.id,
-          developer: { id: entity.id },
-          skillTest: { id: skillTest.id },
-          status: 'pending',
+      // remove the pending skill test history
+      await developerSkillHistoryRepository.delete({
+        id: skillTaken.id,
+        developer: { id: entity.id },
+        skillTest: { id: skillTest.id },
+        status: 'pending',
+      });
+
+      const totalTasksScore = skillTaken.tasks.reduce(
+        (acc, task) => acc + (task.score ?? 0),
+        0,
+      );
+
+      const score = Math.floor(totalTasksScore / skillTaken.tasks.length);
+      const frameworks = skillTest.frameworks;
+
+      const ids = [];
+      for (const framework of frameworks) {
+        let skill = await developerSkillRepository.findOne({
+          where: {
+            developer: { id: entity.id },
+            framework: { id: framework.id },
+          },
+          relations: { history: true },
         });
 
-        const totalTasksScore = skillTaken.tasks.reduce(
-          (acc, task) => acc + (task.score ?? 0),
-          0,
-        );
+        if (skill) {
+          const historyScore = skill.history.reduce(
+            (acc, curr) => acc + curr.score,
+            0,
+          );
 
-        const score = Math.floor(totalTasksScore / skillTaken.tasks.length);
-        const frameworks = skillTest.frameworks;
+          const averageScore = Math.floor(
+            (historyScore + score) / (skill.history.length + 1),
+          );
 
-        for (const framework of frameworks) {
-          let skill = await developerSkillRepository.findOne({
-            where: {
+          await developerSkillRepository.update(
+            {
               developer: { id: entity.id },
               framework: { id: framework.id },
             },
-            relations: { history: true },
-          });
-
-          if (skill) {
-            const historyScore = skill.history.reduce(
-              (acc, curr) => acc + curr.score,
-              0,
-            );
-
-            const averageScore = Math.floor(
-              (historyScore + score) / (skill.history.length + 1),
-            );
-
-            await developerSkillRepository.update(
-              {
-                developer: { id: entity.id },
-                framework: { id: framework.id },
-              },
-              {
-                score: averageScore,
-                updated_at: new Date(),
-              },
-            );
-          } else {
-            skill = await developerSkillRepository.save({
-              developer: entity,
-              name: framework.name,
-              framework,
-              score,
-            });
-          }
-
-          await developerSkillHistoryRepository.save({
-            title: skillTaken.title,
-            level: skillTaken.level,
-            tasks: skillTaken.tasks,
-            tags: skillTaken.tags,
-            developer: session.user.entity,
-            skillTest,
-
+            {
+              score: averageScore,
+              updated_at: new Date(),
+            },
+          );
+        } else {
+          skill = await developerSkillRepository.save({
+            developer: entity,
+            name: framework.name,
+            framework,
             score,
-            status: score >= (skillTest.min_score ?? 50) ? 'pass' : 'fail',
-            updated_at: new Date(),
-            skill,
           });
         }
+
+        skillTaken.logs.push({
+          type: 'stage',
+          title: 'Skill Test Completed',
+          message: `User has completed the skill test ${skillTest.title} for ${framework.name} with a score of ${score} at ${new Date().toISOString()}.`,
+          created_at: new Date(),
+        });
+
+        const savedHistory = await developerSkillHistoryRepository.save({
+          title: skillTaken.title,
+          level: skillTaken.level,
+          tasks: skillTaken.tasks,
+          tags: skillTaken.tags,
+          logs: skillTaken.logs,
+          developer: session.user.entity,
+          skillTest,
+
+          score,
+          status: score >= (skillTest.min_score ?? 50) ? 'pass' : 'fail',
+          updated_at: new Date(),
+          skill,
+        });
+
+        ids.push(savedHistory.id);
+      }
+
+      return ids;
+    });
+  }
+
+  async getResults(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    testIds: DeveloperSkillHistoryEntity['id'][],
+  ): Promise<SkillTestResultDto> {
+    const entity = session.user.entity;
+    const finishedTests = await this.developerSkillHistoryRepository.find({
+      where: {
+        id: In(testIds),
+        developer: { id: entity.id },
       },
-    );
+      relations: {
+        skill: { framework: true },
+      },
+    });
+
+    const results: SkillTestResultDto = {};
+
+    if (finishedTests.length) {
+      results.title = finishedTests[0].title;
+      results.level = finishedTests[0].level;
+      results.score = finishedTests[0].score;
+      results.logs = finishedTests[0].logs;
+      results.status = finishedTests[0].status;
+      results.created_at = finishedTests[0].created_at;
+      results.updated_at = finishedTests[0].updated_at;
+      results.skills = finishedTests.map((test) => test.skill);
+    }
+
+    return results;
   }
 
   private transactionalRepositories(entityManager: EntityManager) {
