@@ -81,7 +81,7 @@ export class DeveloperTestTakingService {
 
     if (currentTest) {
       currentTest.logs.push({
-        type: 'stage',
+        type: 'test',
         title: 'Skill Test Resumed',
         message: `User has resumed the skill test for ${skillTest.title} at ${new Date().toISOString()}.`,
         created_at: now,
@@ -103,7 +103,7 @@ export class DeveloperTestTakingService {
         skill: null,
         logs: [
           {
-            type: 'stage',
+            type: 'test',
             title: 'Skill Test Started',
             message: `User has started the skill test for ${skillTest.title} at ${now.toISOString()}.`,
             created_at: now,
@@ -148,7 +148,7 @@ export class DeveloperTestTakingService {
     const now = new Date();
 
     currentTest.logs.push({
-      type: 'stage',
+      type: 'test',
       title: 'Skill Test Accessed',
       message: `User has accessed the skill test for ${skillTest.title} at ${new Date().toISOString()}.`,
       created_at: now,
@@ -408,7 +408,7 @@ export class DeveloperTestTakingService {
     let nextQuestion: SkillTestTaskQuestionEntity | null = null;
 
     if (!questionId) {
-      const unansweredQuestions = task.questions.filter((q) => {
+      let unansweredQuestions = task.questions.filter((q) => {
         const selectedTask = skillTaken.tasks.find((t) => t.id === task.id);
         if (!selectedTask) {
           return true; // If the task is not found in skillTaken, consider the question unanswered
@@ -418,15 +418,32 @@ export class DeveloperTestTakingService {
           return true; // If there are no questions, consider the question unanswered
         }
         const currentQuestion = questions.find((q2) => q2.id === q.id);
-        if (!currentQuestion) {
-          return true; // If the question is not found in the current task, consider it unanswered
-        }
 
-        return !currentQuestion.options.find((o) => o.selected); // Check if the question has no selected options with values
+        return !currentQuestion;
       });
 
       if (unansweredQuestions.length === 0) {
-        return 'next_task';
+        const skippedQuestions = task.questions.filter((q) => {
+          const selectedTask = skillTaken.tasks.find((t) => t.id === task.id);
+          if (!selectedTask) {
+            return true; // If the task is not found in skillTaken, consider the question skipped
+          }
+          const questions = selectedTask.questions;
+          if (!questions?.length) {
+            return true; // If there are no questions, consider the question skipped
+          }
+          const currentQuestion = questions.find((q2) => q2.id === q.id);
+          if (!currentQuestion) {
+            return true; // If the question is not found in the current task, consider it skipped
+          }
+          return !currentQuestion.options.some((o) => o.selected); // Check if the question has no selected options
+        });
+
+        if (skippedQuestions.length === 0) {
+          return 'next_task';
+        }
+
+        unansweredQuestions = skippedQuestions;
       }
 
       const randomIndex = Math.floor(
@@ -760,7 +777,7 @@ export class DeveloperTestTakingService {
         }
 
         skillTaken.logs.push({
-          type: 'stage',
+          type: 'test',
           title: 'Skill Test Completed',
           message: `User has completed the skill test ${skillTest.title} for ${framework.name} with a score of ${score} at ${new Date().toISOString()}.`,
           created_at: new Date(),
