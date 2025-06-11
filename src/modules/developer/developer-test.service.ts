@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { In } from 'typeorm';
 import { SkillTestWithQuestionsCount, TestsFiltersDto } from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
@@ -59,16 +58,40 @@ export class DeveloperTestService {
     query.skip(skip).take(limit);
 
     const suggested = await this.getPrioritizedFrameworks(session.user.entity);
-    const suggestedSkillIds = suggested.map((skill) => skill.id);
 
-    if (suggestedSkillIds.length > 0) {
+    // Count framework occurrences for frequency-based scoring
+    const frameworkCounts = new Map<number, number>();
+    suggested.forEach((skill) => {
+      const count = frameworkCounts.get(skill.id) || 0;
+      frameworkCounts.set(skill.id, count + 1);
+    });
+
+    const uniqueSkillIds = Array.from(frameworkCounts.keys());
+
+    if (uniqueSkillIds.length > 0) {
+      // Build CASE statement for framework frequency scoring
+      const frameworkScoreCase = Array.from(frameworkCounts.entries())
+        .map(([frameworkId, count]) => `WHEN ${frameworkId} THEN ${count}`)
+        .join(' ');
+
       query
         .addSelect(
-          `CASE WHEN frameworks.id IN (:...suggestedIds) OR tags.id IN (:...suggestedIds) THEN 1 ELSE 2 END`,
-          'framework_priority',
+          `(
+            COALESCE((
+              SELECT SUM(CASE stf."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+              FROM skill_tests_frameworks_frameworks stf
+              WHERE stf."skillTestsId" = skill_test.id AND stf."frameworksId" IN (:...suggestedIds)
+            ), 0) +
+            COALESCE((
+              SELECT SUM(CASE stt."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+              FROM skill_tests_tags_frameworks stt
+              WHERE stt."skillTestsId" = skill_test.id AND stt."frameworksId" IN (:...suggestedIds)
+            ), 0)
+          )`,
+          'framework_score',
         )
-        .setParameter('suggestedIds', suggestedSkillIds)
-        .orderBy('framework_priority', 'ASC')
+        .setParameter('suggestedIds', uniqueSkillIds)
+        .orderBy('framework_score', 'DESC')
         .addOrderBy('skill_test.created_at', 'DESC');
     } else {
       query.orderBy('skill_test.created_at', 'DESC');
@@ -131,6 +154,43 @@ export class DeveloperTestService {
       }
     }
 
+    // Apply the same framework frequency logic as getTests for consistent counting
+    const suggested = await this.getPrioritizedFrameworks(session.user.entity);
+
+    // Count framework occurrences for frequency-based scoring
+    const frameworkCounts = new Map<number, number>();
+    suggested.forEach((skill) => {
+      const count = frameworkCounts.get(skill.id) || 0;
+      frameworkCounts.set(skill.id, count + 1);
+    });
+
+    const uniqueSkillIds = Array.from(frameworkCounts.keys());
+
+    if (uniqueSkillIds.length > 0) {
+      // Build CASE statement for framework frequency scoring
+      const frameworkScoreCase = Array.from(frameworkCounts.entries())
+        .map(([frameworkId, count]) => `WHEN ${frameworkId} THEN ${count}`)
+        .join(' ');
+
+      query
+        .addSelect(
+          `(
+            COALESCE((
+              SELECT SUM(CASE stf."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+              FROM skill_tests_frameworks_frameworks stf
+              WHERE stf."skillTestsId" = skill_test.id AND stf."frameworksId" IN (:...suggestedIds)
+            ), 0) +
+            COALESCE((
+              SELECT SUM(CASE stt."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+              FROM skill_tests_tags_frameworks stt
+              WHERE stt."skillTestsId" = skill_test.id AND stt."frameworksId" IN (:...suggestedIds)
+            ), 0)
+          )`,
+          'framework_score',
+        )
+        .setParameter('suggestedIds', uniqueSkillIds);
+    }
+
     return query.getCount();
   }
 
@@ -170,7 +230,12 @@ export class DeveloperTestService {
     const entity = session.user.entity;
     const skills = await this.getPrioritizedFrameworks(entity);
 
-    return skills.slice(0, 20);
+    return skills
+      .filter(
+        (skill, index, self) =>
+          self.findIndex((s) => s.id === skill.id) === index,
+      )
+      .slice(0, 20);
   }
 
   async getSuggestedSkillTests(
@@ -180,24 +245,63 @@ export class DeveloperTestService {
   ): Promise<SkillTestWithQuestionsCount[]> {
     const entity = session.user.entity;
     const skills = await this.getPrioritizedFrameworks(entity);
-    const skillIds = skills.map((skill) => skill.id);
 
-    const skillTests = await this.skillTestRepository.find({
-      where: [
-        {
-          frameworks: { id: In(skillIds) },
-        },
-        {
-          tags: { id: In(skillIds) },
-        },
-      ],
-      relations: {
-        tasks: { questions: true },
-        frameworks: true,
-        tags: true,
-      },
-      take: 3,
+    // Count framework occurrences
+    const frameworkCounts = new Map<number, number>();
+    skills.forEach((skill) => {
+      const count = frameworkCounts.get(skill.id) || 0;
+      frameworkCounts.set(skill.id, count + 1);
     });
+
+    const uniqueSkillIds = Array.from(frameworkCounts.keys());
+
+    if (uniqueSkillIds.length === 0) {
+      return [];
+    }
+
+    // Build CASE statement for framework scoring
+    const frameworkScoreCase = Array.from(frameworkCounts.entries())
+      .map(([frameworkId, count]) => `WHEN ${frameworkId} THEN ${count}`)
+      .join(' ');
+
+    // Get top 5 skill tests with scoring done in SQL
+    const skillTests = await this.skillTestRepository
+      .createQueryBuilder('skill_test')
+      .leftJoinAndSelect('skill_test.tasks', 'tasks')
+      .leftJoinAndSelect('tasks.questions', 'questions')
+      .leftJoinAndSelect('skill_test.frameworks', 'frameworks')
+      .leftJoinAndSelect('skill_test.tags', 'tags')
+      .where('skill_test.published = :published', { published: true })
+      .andWhere(
+        `(EXISTS (
+          SELECT 1 FROM skill_tests_frameworks_frameworks stf 
+          WHERE stf."skillTestsId" = skill_test.id AND stf."frameworksId" IN (:...skillIds)
+        ) OR EXISTS (
+          SELECT 1 FROM skill_tests_tags_frameworks stt 
+          WHERE stt."skillTestsId" = skill_test.id AND stt."frameworksId" IN (:...skillIds)
+        ))`,
+        { skillIds: uniqueSkillIds },
+      )
+      .addSelect(
+        `(
+          COALESCE((
+            SELECT SUM(CASE stf."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+            FROM skill_tests_frameworks_frameworks stf
+            WHERE stf."skillTestsId" = skill_test.id AND stf."frameworksId" IN (:...skillIds)
+          ), 0) +
+          COALESCE((
+            SELECT SUM(CASE stt."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+            FROM skill_tests_tags_frameworks stt
+            WHERE stt."skillTestsId" = skill_test.id AND stt."frameworksId" IN (:...skillIds)
+          ), 0)
+        )`,
+        'framework_score',
+      )
+      .setParameter('skillIds', uniqueSkillIds)
+      .orderBy('framework_score', 'DESC')
+      .addOrderBy('skill_test.created_at', 'DESC')
+      .take(3)
+      .getMany();
 
     const result: SkillTestWithQuestionsCount[] = [];
 
@@ -227,6 +331,16 @@ export class DeveloperTestService {
         ?.filter((skill) => !!skill.history?.length)
         ?.map((skill) => skill.history.map((history) => history.tags).flat())
         .flat() || [];
+    const historySkills =
+      developer.skills
+        ?.filter((skill) => !!skill.history?.length)
+        ?.map((skill) =>
+          skill.history
+            .filter((history) => !!history.skillTest?.frameworks?.length)
+            .map((history) => history.skillTest.frameworks)
+            .flat(),
+        )
+        .flat() || [];
     const experiencedSkills =
       developer.experiences
         ?.filter((project) => !!project.frameworks?.length)
@@ -238,19 +352,42 @@ export class DeveloperTestService {
         ?.map((project) => project.frameworks)
         .flat() || [];
 
-    const skills = [];
-
-    [
+    const allSkills = [
       ...currentSkills,
+      ...historySkills,
       ...currentTags,
       ...experiencedSkills,
       ...projectSkills,
-    ].forEach((skill) => {
-      if (!skills.find((s) => s.id === skill.id)) {
-        skills.push(skill);
+    ];
+
+    // Count occurrences of each framework
+    const frameworkCounts = new Map<
+      number,
+      { framework: FrameworkEntity; count: number }
+    >();
+
+    allSkills.forEach((skill) => {
+      const existing = frameworkCounts.get(skill.id);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        frameworkCounts.set(skill.id, { framework: skill, count: 1 });
       }
     });
 
-    return skills;
+    // Sort by count (descending) and return the frameworks in sorted order
+    const sortedFrameworkEntries = Array.from(frameworkCounts.values()).sort(
+      (a, b) => b.count - a.count,
+    );
+
+    // Return frameworks in order, with duplicates based on their count
+    const result: FrameworkEntity[] = [];
+    sortedFrameworkEntries.forEach(({ framework, count }) => {
+      for (let i = 0; i < count; i++) {
+        result.push(framework);
+      }
+    });
+
+    return result;
   }
 }
