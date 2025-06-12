@@ -29,6 +29,7 @@ import {
   FrameworkRepository,
 } from 'src/entities/framework.entity';
 import { AdminFrameworkService } from './admin-framework.service';
+import { AdminCustomFrameworkService } from './admin-custom-framework.service';
 
 const ENTITIES = [
   UserEntity,
@@ -64,6 +65,7 @@ const SERVICES = [
   AdminUsersService,
   AdminTestService,
   AdminFrameworkService,
+  AdminCustomFrameworkService,
 ];
 
 const ADD_ONS = [
