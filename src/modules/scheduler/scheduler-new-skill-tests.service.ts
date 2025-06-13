@@ -15,7 +15,7 @@ import { subDays } from 'date-fns';
 
 // Constants
 const SCHEDULER_CONFIG = {
-  CRON_EXPRESSION: '0 9 */3 * *', // Every 3 days at 9:00 AM
+  CRON_EXPRESSION: '0 9 * * *', // Every days at 9:00 AM
   SKILL_TEST_CHECK_DAYS: 3, // Check for new skill tests from 3 days ago
   //   CRON_EXPRESSION: '* * * * *', // Every minute
   //   SKILL_TEST_CHECK_DAYS: 1000, // Check for new skill tests from 1000 days ago
