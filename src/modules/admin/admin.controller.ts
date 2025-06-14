@@ -28,6 +28,7 @@ import {
   FrameworkDto,
   FrameworksFiltersDto,
   InvitedUserDto,
+  TestGeneratePromptDto,
   TestsFiltersDto,
   UsersFiltersDto,
 } from './admin.dtos';
@@ -53,6 +54,7 @@ import { AdminFrameworkService } from './admin-framework.service';
 import { AdminCustomFrameworkService } from './admin-custom-framework.service';
 import { Response } from 'express';
 import { getCookieName, isNotDev } from 'src/utils/helper';
+import { AdminTestGenerateService } from './admin-test-generate.service';
 
 @Controller('api/admin')
 export class AdminController {
@@ -63,6 +65,7 @@ export class AdminController {
     private readonly adminTestService: AdminTestService,
     private readonly adminFrameworkService: AdminFrameworkService,
     private readonly adminCustomFrameworkService: AdminCustomFrameworkService,
+    private readonly adminTestGenerateService: AdminTestGenerateService,
   ) {}
 
   @Roles(['admin'])
@@ -371,6 +374,56 @@ export class AdminController {
   ): Promise<MessageDto> {
     const tasks = await this.adminTestService.updateTest(Number(id), body);
     return { message: 'Test updated successfully', data: tasks };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('generate-tests/file')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  async readFile(@UploadedFiles() files: Array<any>): Promise<MessageDto> {
+    const fileAnalysis = await this.adminTestGenerateService.readFile(files);
+    return { message: 'Test Files read successfully', data: fileAnalysis };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('generate-tests/test')
+  async generateTest(@Body() body: TestGeneratePromptDto): Promise<MessageDto> {
+    const plan = await this.adminTestGenerateService.generateTest(body);
+    return { message: 'Test created successfully', data: plan };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('generate-tests/task')
+  async generateTask(@Body() body: TestGeneratePromptDto): Promise<MessageDto> {
+    const plan = await this.adminTestGenerateService.generateTask(body);
+    return { message: 'Task created successfully', data: plan };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('generate-tests/question')
+  async generateQuestion(
+    @Body() body: TestGeneratePromptDto,
+  ): Promise<MessageDto> {
+    const plan = await this.adminTestGenerateService.generateQuestion(body);
+    return { message: 'Question created successfully', data: plan };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('generate-tests/option')
+  async generateOption(
+    @Body() body: TestGeneratePromptDto,
+  ): Promise<MessageDto> {
+    const plan = await this.adminTestGenerateService.generateOption(body);
+    return { message: 'Option created successfully', data: plan };
   }
 
   @Roles(['admin'])
