@@ -31,7 +31,6 @@ import {
 import { AdminFrameworkService } from './admin-framework.service';
 import { AdminCustomFrameworkService } from './admin-custom-framework.service';
 import { OpenAiService } from 'src/services/openai.service';
-import { AdminTestGenerateService } from './admin-test-generate.service';
 
 const ENTITIES = [
   UserEntity,
@@ -68,7 +67,6 @@ const SERVICES = [
   AdminTestService,
   AdminFrameworkService,
   AdminCustomFrameworkService,
-  AdminTestGenerateService,
 ];
 
 const ADD_ONS = [

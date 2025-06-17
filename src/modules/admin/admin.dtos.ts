@@ -1,5 +1,3 @@
-import { FrameworkEntity } from 'src/entities/framework.entity';
-
 export class InvitedUserDto {
   username: string;
   role: 'admin' | 'agency' | 'developer' | 'client';
@@ -82,53 +80,4 @@ export class TestsFiltersDto {
   sortBy: string;
   page: string;
   limit: string;
-}
-
-export class TestGeneratedTaskQuestionOptionDto {
-  case: string;
-  value: boolean;
-}
-
-export class TestGeneratedTaskQuestionDto {
-  type: string;
-  description: string;
-  options: Array<TestGeneratedTaskQuestionOptionDto>;
-}
-
-export class TestGeneratedTaskDto {
-  name: string;
-  description: string;
-  questions: Array<TestGeneratedTaskQuestionDto>;
-}
-
-export class TestGeneratedDto {
-  title?: string;
-  description?: string;
-  level?: string;
-  tasks?: Array<TestGeneratedTaskDto>;
-  frameworks?: FrameworkEntity[];
-  tags?: FrameworkEntity[];
-  duration_minutes?: number;
-}
-export class TestGeneratePromptDto {
-  prompt: string;
-  fileAnalysis?: string;
-  settings?: {
-    level: string;
-    taskCount: number;
-    questionRange: {
-      min: number;
-      max: number;
-    };
-    answerRange: {
-      min: number;
-      max: number;
-    };
-    frameworks: FrameworkEntity[];
-    duration_minutes: number;
-  };
-  test?: TestGeneratedDto;
-  taskIndex?: number;
-  questionIndex?: number;
-  optionIndex?: number;
 }
