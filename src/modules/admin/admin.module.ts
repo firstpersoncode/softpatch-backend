@@ -30,7 +30,6 @@ import {
 } from 'src/entities/framework.entity';
 import { AdminFrameworkService } from './admin-framework.service';
 import { AdminCustomFrameworkService } from './admin-custom-framework.service';
-import { OpenAiService } from 'src/services/openai.service';
 
 const ENTITIES = [
   UserEntity,
@@ -74,7 +73,6 @@ const ADD_ONS = [
   EntityTransactionService,
   SendgridService,
   JWTService,
-  OpenAiService,
   // ZohoMiddlewareService,
 ];
 
