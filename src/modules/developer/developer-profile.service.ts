@@ -267,6 +267,7 @@ export class DeveloperProfileService {
     missing: { field: string; value: number }[];
   } {
     const entity = developer;
+    if (!entity) return { total: 0, missing: [] };
     const profile = entity.profile;
     if (!profile) return { total: 0, missing: [] };
     let total = 0;
