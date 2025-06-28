@@ -354,8 +354,15 @@ export class AgencyController {
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Put('developers')
-  async reinviteDevelopers(@Query('ids') ids: string): Promise<MessageDto> {
+  async reinviteDevelopers(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('ids') ids: string,
+  ): Promise<MessageDto> {
     await this.agencyDevelopersService.reinviteDevelopers(
+      session,
       ids.split(',').map(Number),
     );
     return { message: 'Developers reinvited successfully' };
