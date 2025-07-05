@@ -99,21 +99,13 @@ class ParseSessionPipe implements PipeTransform {
         relations: {
           profile: true,
           developers: true,
-          jobs: true,
           tests: true,
-          trainings: true,
         },
         order: {
           developers: {
             id: 'ASC',
           },
-          jobs: {
-            id: 'ASC',
-          },
           tests: {
-            id: 'ASC',
-          },
-          trainings: {
             id: 'ASC',
           },
         },

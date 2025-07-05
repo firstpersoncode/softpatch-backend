@@ -64,6 +64,7 @@ export class ExperienceDto {
   title: string;
   company: string;
   year: string;
+  frameworks: FrameworkDto[];
 }
 
 export class FrameworkDto {

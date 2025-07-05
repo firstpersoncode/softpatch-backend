@@ -16,7 +16,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Injectable } from '@nestjs/common';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { FrameworkEntity } from '../framework.entity';
-
 @Entity({ name: 'client_jobs' })
 export class ClientJobEntity {
   @PrimaryGeneratedColumn()
@@ -59,7 +58,7 @@ export class ClientJobEntity {
   created_at: Date;
 
   @ManyToOne(() => ClientEntity, (client) => client.jobs, {
-    onDelete: 'CASCADE',
+    onDelete: 'SET NULL',
   })
   client: ClientEntity;
 

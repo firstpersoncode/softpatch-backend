@@ -30,6 +30,7 @@ import {
   FrameworkRepository,
 } from 'src/entities/framework.entity';
 import { DeveloperTestTakingService } from './developer-test-taking.service';
+import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
 
 const ENTITIES = [
   UserEntity,
@@ -41,6 +42,7 @@ const ENTITIES = [
   ...developerEntities,
   ...clientEntities,
   ...skillTestEntities,
+  ...pipelineEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -55,6 +57,7 @@ const REPOSITORIES = [
   ...developerRepositories,
   ...clientRepositories,
   ...skillTestRepositories,
+  ...pipelineRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
