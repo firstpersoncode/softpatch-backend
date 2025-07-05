@@ -1,5 +1,3 @@
-import { CategoryEntity } from 'src/entities/category.entity';
-
 export class ProfileDto {
   id?: number;
   company_name: string;
@@ -117,14 +115,11 @@ export class DeveloperDto {
   agency?: AgencyDto;
 }
 
-export class SkillTestDto {
+export class AgencyTestDto {
   title: string;
-  duration_minutes: number;
-  duration_hours: number;
-  duration_days: number;
-  category: CategoryEntity;
   files?: any[];
   description?: string;
+  urls?: { label: string; url: string }[];
 }
 
 export class DevelopersFiltersDto {

@@ -33,6 +33,7 @@ import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
 import {
   AgencyDto,
+  AgencyTestDto,
   DeveloperDto,
   DevelopersFiltersDto,
   InvitedDeveloperDto,
@@ -52,6 +53,8 @@ import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { PipelineEntity } from 'src/entities/pipeline/pipeline.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
+import { AgencyTestService } from './agency-test.service';
+import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -66,6 +69,7 @@ export class AgencyController {
     private readonly agencyGoogleAuthService: AgencyGoogleAuthService,
     private readonly agencyLinkedInAuthService: AgencyLinkedInAuthService,
     private readonly agencyHiringService: AgencyHiringService,
+    private readonly agencyTestService: AgencyTestService,
   ) {}
 
   @Roles(['agency', 'developer'])
@@ -417,6 +421,91 @@ export class AgencyController {
   ): Promise<MessageDto> {
     await this.agencyDeveloperProfileService.saveProfile(Number(id), body);
     return { message: 'Profile saved successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests')
+  async getTests(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('search') search: string,
+  ): Promise<AgencyTestEntity[]> {
+    return this.agencyTestService.getTests(session, search);
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('tests/create')
+  async createTest(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Body() body: AgencyTestDto,
+  ): Promise<MessageDto> {
+    const test = await this.agencyTestService.createTest(session, body);
+    return { message: 'Test saved successfully', data: test.id };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('tests/files')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  async uploadTestFiles(
+    @Query('testId') testId: number,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    await this.agencyTestService.uploadTestFiles(testId, files);
+    return { message: 'Test saved successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id')
+  async getTest(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<AgencyTestEntity> {
+    return this.agencyTestService.getTest(session, Number(id));
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('tests/:id')
+  async updateTest(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+    @Body() body: AgencyTestDto,
+  ): Promise<MessageDto> {
+    const test = await this.agencyTestService.updateTest(
+      session,
+      Number(id),
+      body,
+    );
+    return { message: 'Test updated successfully', data: test.id };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('tests/:id')
+  async deleteTest(@Param('id') id: string): Promise<MessageDto> {
+    await this.agencyTestService.deleteTest(Number(id));
+    return { message: 'Test deleted successfully' };
   }
 
   @Roles(['agency'])
@@ -829,113 +918,4 @@ export class AgencyController {
     );
     return { message: 'Screening scheduled successfully' };
   }
-
-  // @Roles(['agency'])
-  // @AuthStates(['signin'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  // @Get('tests')
-  // async getTests(
-  //   @Session('agency')
-  //   session: SessionEntity & {
-  //     user: UserEntity<AgencyEntity>;
-  //   },
-  //   @Query() filters: TestsFiltersDto,
-  // ): Promise<AgencyTestEntity[]> {
-  //   return this.agencyTestService.getTests(session, filters);
-  // }
-
-  // @Roles(['agency'])
-  // @AuthStates(['signin'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  // @Get('tests/count')
-  // async countTests(
-  //   @Session('agency')
-  //   session: SessionEntity & {
-  //     user: UserEntity<AgencyEntity>;
-  //   },
-  //   @Query() filters: TestsFiltersDto,
-  // ): Promise<number> {
-  //   return this.agencyTestService.countTests(session, filters);
-  // }
-
-  // @Roles(['agency'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
-  // @Get('tests/categories')
-  // async getCategories(): Promise<CategoryEntity[]> {
-  //   return this.agencyService.getCategories();
-  // }
-
-  // @Roles(['agency'])
-  // @AuthStates(['signin'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  // @Post('tests/create')
-  // async createTest(
-  //   @Session('agency')
-  //   session: SessionEntity & {
-  //     user: UserEntity<AgencyEntity>;
-  //   },
-  //   @Body() body: SkillTestDto,
-  // ): Promise<MessageDto> {
-  //   const test = await this.agencyTestService.createTest(session, body);
-  //   return { message: 'Test saved successfully', data: test.id };
-  // }
-
-  // @Roles(['agency'])
-  // @AuthStates(['signin'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  // @Post('tests/files')
-  // @UseInterceptors(FilesInterceptor('files', 10))
-  // async uploadTestFile(
-  //   @Query('testId') testId: number,
-  //   @UploadedFiles() files: Array<any>,
-  // ): Promise<MessageDto> {
-  //   await this.agencyTestService.uploadTestFile(testId, files);
-  //   return { message: 'Test saved successfully' };
-  // }
-
-  // @Roles(['agency'])
-  // @AuthStates(['signin'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  // @Post('tests/assign')
-  // async assignTest(
-  //   @Session('agency')
-  //   session: SessionEntity & {
-  //     user: UserEntity<AgencyEntity>;
-  //   },
-  //   @Query('testId') testId: string,
-  //   @Query('developerIds') developerIds: string,
-  // ): Promise<MessageDto> {
-  //   await this.agencyTestService.assignTest(session, testId, developerIds);
-  //   return { message: 'Test assigned successfully' };
-  // }
-
-  // @Roles(['agency'])
-  // @AuthStates(['signin'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  // @Delete('tests/unassign')
-  // async unassignTest(
-  //   @Session('agency')
-  //   session: SessionEntity & {
-  //     user: UserEntity<AgencyEntity>;
-  //   },
-  //   @Query('testId') testId: string,
-  //   @Query('developerId') developerId: string,
-  // ): Promise<MessageDto> {
-  //   await this.agencyTestService.unassignTest(session, testId, developerId);
-  //   return { message: 'Test unassigned successfully' };
-  // }
-
-  // @Roles(['agency'])
-  // @AuthStates(['signin'])
-  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  // @Get('tests/:id')
-  // async getTest(
-  //   @Session('agency')
-  //   session: SessionEntity & {
-  //     user: UserEntity<AgencyEntity>;
-  //   },
-  //   @Param('id') id: string,
-  // ): Promise<AgencyTestEntity> {
-  //   return this.agencyTestService.getTest(session, Number(id));
-  // }
 }
