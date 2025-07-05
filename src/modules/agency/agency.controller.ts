@@ -801,6 +801,35 @@ export class AgencyController {
     return { message: 'Reached out email sent successfully' };
   }
 
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/schedule-screening')
+  async scheduleScreening(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      schedule: {
+        date: Date;
+        time: string;
+        timezone: string;
+        method: 'phone' | 'video';
+        link: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.scheduleScreening(
+      session,
+      Number(candidateId),
+      body.schedule,
+    );
+    return { message: 'Screening scheduled successfully' };
+  }
+
   // @Roles(['agency'])
   // @AuthStates(['signin'])
   // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
