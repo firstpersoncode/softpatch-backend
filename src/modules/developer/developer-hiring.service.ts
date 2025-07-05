@@ -125,10 +125,10 @@ export class DeveloperHiringService {
           message: 'Candidate has checked the job description',
         });
 
-        await pipelineCandidateRepository.update(candidate.id, {
-          status: logStatus,
-          logs: [...candidate.logs, logStatus],
-        });
+        candidate.status = logStatus;
+        candidate.logs = [...candidate.logs, logStatus];
+
+        await pipelineCandidateRepository.save(candidate);
       },
     );
   }
@@ -210,12 +210,11 @@ export class DeveloperHiringService {
           message: 'Candidate has confirmed their phone number',
         });
 
-        await pipelineCandidateRepository.update(candidate.id, {
-          status: logStatus,
-          logs: [...candidate.logs, logStatus],
-          phonenumber: msisdn,
-        });
+        candidate.status = logStatus;
+        candidate.logs = [...candidate.logs, logStatus];
+        candidate.phonenumber = msisdn;
 
+        await pipelineCandidateRepository.save(candidate);
       },
     );
   }

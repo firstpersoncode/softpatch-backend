@@ -39,6 +39,7 @@ import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
+import { format } from 'date-fns';
 
 @Injectable()
 export class AgencyHiringService {
@@ -295,10 +296,9 @@ export class AgencyHiringService {
           }
         }
 
-        await pipelineRepository.update(pipeline.id, {
-          jobs: [...pipeline.jobs, job],
-          candidates: [...pipelineCandidates, ...newCandidates],
-        });
+        pipeline.jobs = [...pipeline.jobs, job];
+        pipeline.candidates = [...pipelineCandidates, ...newCandidates];
+        await pipelineRepository.save(pipeline);
       },
     );
   }
@@ -340,9 +340,8 @@ export class AgencyHiringService {
         const { pipelineRepository, pipelineCandidateRepository } =
           this.transactionalRepositories(entityManager);
 
-        await pipelineRepository.update(pipeline.id, {
-          jobs: pipeline.jobs.filter((job) => job.id !== jobId),
-        });
+        pipeline.jobs = pipeline.jobs.filter((job) => job.id !== jobId);
+        await pipelineRepository.save(pipeline);
 
         await pipelineCandidateRepository.update(
           {
@@ -648,9 +647,8 @@ export class AgencyHiringService {
         newCandidate.logs = [status];
         await pipelineCandidateRepository.save(newCandidate);
 
-        await pipelineRepository.update(pipeline.id, {
-          candidates: [...pipeline.candidates, newCandidate],
-        });
+        pipeline.candidates = [...pipeline.candidates, newCandidate];
+        await pipelineRepository.save(pipeline);
       },
     );
   }
@@ -808,10 +806,9 @@ export class AgencyHiringService {
           message: STATUS_MESSAGES[status],
         });
 
-        await pipelineCandidateRepository.update(candidate.id, {
-          status: logStatus,
-          logs: [...candidate.logs, logStatus],
-        });
+        candidate.status = logStatus;
+        candidate.logs = [...candidate.logs, logStatus];
+        await pipelineCandidateRepository.save(candidate);
 
         if (message) {
           const note = await pipelineCandidateNoteRepository.save({
@@ -1105,10 +1102,10 @@ export class AgencyHiringService {
           message: 'Reached out email sent',
         });
 
-        await pipelineCandidateRepository.update(candidate.id, {
-          status: logStatus,
-          logs: [...candidate.logs, logStatus],
-        });
+        candidate.status = logStatus;
+        candidate.logs = [...candidate.logs, logStatus];
+
+        await pipelineCandidateRepository.save(candidate);
       },
     );
   }
@@ -1151,18 +1148,18 @@ export class AgencyHiringService {
     if (!pipeline) throw new BadRequestException('Pipeline is required');
 
     const methodInstructions = {
-      phone: `<p style="font-size:18px;">This initial screening will be conducted via phone call.</p>
-      <p>Please check and provide your active phone number in this link below.</p>
+      phone: `<p style="font-size:14px;">This initial screening will be conducted via phone call.</p>
+      <p style="font-size:14px;">Please check and provide your active phone number in this link below.</p>
       <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/openings/msisdn/${candidate.id}?msisdn=${developer.profile.phonenumber ?? candidate.phonenumber}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
       `,
-      video: `<p style="font-size:18px;">This initial screening will be conducted via video call.</p>
-      <p>Please use this link to join the video call.</p>
-      <div style="margin-top:20px;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
+      video: `<p style="font-size:14px;">This initial screening will be conducted via video call.</p>
+      <p style="font-size:14px;">Please use this link to join the video call.</p>
+      <div style="margin-top:20px; font-size:14px;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
       `,
     };
 
     const emailTemplate = {
-      subject: `Screening scheduled for ${schedule.date}`,
+      subject: `Screening scheduled with ${agency.profile.company_name}`,
       to: developer.user.username,
       html: `
       <div style="text-align: left;">
@@ -1175,12 +1172,10 @@ export class AgencyHiringService {
       <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px;">
         <p style="font-size:18px;">${agency.profile.company_name} has scheduled an initial screening for you.</p>
-        <p style="font-size:18px;font-weight:600;">Date: ${schedule.date}</p>
-        <p style="font-size:18px;font-weight:600;">Time: ${schedule.time}</p>
-        <p style="font-size:18px;font-weight:600;">Timezone: ${schedule.timezone}</p>
-        <p style="font-size:18px;">Please check your calendar and confirm the screening time.</p>
+        <p style="font-size:14px;font-weight:600;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
+        <p style="font-size:14px;font-weight:600;">Time: ${schedule.time} (${schedule.timezone})</p>
         ${methodInstructions[schedule.method]}
-        <p style="font-size:18px;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
+        <p style="font-size:16px;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
       </div>
       `,
     };
@@ -1213,10 +1208,10 @@ export class AgencyHiringService {
           message: 'Screening scheduled',
         });
 
-        await pipelineCandidateRepository.update(candidate.id, {
-          status: logStatus,
-          logs: [...candidate.logs, logStatus],
-        });
+        candidate.status = logStatus;
+        candidate.logs = [...candidate.logs, logStatus];
+
+        await pipelineCandidateRepository.save(candidate);
       },
     );
   }
