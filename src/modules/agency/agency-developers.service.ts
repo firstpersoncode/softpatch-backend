@@ -44,7 +44,7 @@ export class AgencyDevelopersService {
         agency: { profile: true },
         certifications: true,
         educations: true,
-        experiences: true,
+        experiences: { frameworks: true },
         projects: { frameworks: true },
       },
       order: {

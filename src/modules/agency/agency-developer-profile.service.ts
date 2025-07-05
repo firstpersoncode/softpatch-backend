@@ -180,8 +180,13 @@ export class AgencyDeveloperProfileService {
   ): Promise<void> {
     await repository.delete({ developer: { id: entity.id } });
     for (const experience of experiences) {
+      const frameworks = experience.frameworks.filter((f) => f.id);
+      const customFrameworks = experience.frameworks.filter((f) => !f.id);
+
       await repository.save({
         ...experience,
+        frameworks,
+        custom_frameworks: customFrameworks,
         developer: entity,
       });
     }

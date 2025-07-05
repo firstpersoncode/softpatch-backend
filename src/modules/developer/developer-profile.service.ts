@@ -88,20 +88,20 @@ export class DeveloperProfileService {
             body.projects,
           );
 
-        if (body.agency?.id)
-          await this.saveAgency(
-            entity,
-            developerRepository,
-            agencyRepository,
-            body.agency.id,
-          );
-        else if (entity.agency?.id)
-          await developerRepository.update(
-            { id: entity.id },
-            {
-              agency: null,
-            },
-          );
+        // if (body.agency?.id)
+        //   await this.saveAgency(
+        //     entity,
+        //     developerRepository,
+        //     agencyRepository,
+        //     body.agency.id,
+        //   );
+        // else if (entity.agency?.id)
+        //   await developerRepository.update(
+        //     { id: entity.id },
+        //     {
+        //       agency: null,
+        //     },
+        //   );
 
         const profile = {
           name: body.profile.name,

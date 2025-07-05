@@ -7,15 +7,14 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { AgencyProfileEntity } from './agency_profile.entity';
-import { AgencyJobEntity } from './agency_job.entity';
 import { AgencyTestEntity } from './agency_test.entity';
-import { AgencyTrainingEntity } from './agency_training.entity';
 import { UserEntity } from '../user.entity';
 import { DeveloperEntity } from '../developer/developer.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
+import { PipelineEntity } from '../pipeline/pipeline.entity';
 
 @Entity({ name: 'agencies' })
 export class AgencyEntity {
@@ -31,17 +30,14 @@ export class AgencyEntity {
   @JoinColumn()
   profile: AgencyProfileEntity;
 
-  @OneToMany(() => AgencyJobEntity, (job) => job.agency)
-  jobs: AgencyJobEntity[];
-
   @OneToMany(() => AgencyTestEntity, (test) => test.agency)
   tests: AgencyTestEntity[];
 
-  @OneToMany(() => AgencyTrainingEntity, (training) => training.agency)
-  trainings: AgencyTrainingEntity[];
-
   @OneToMany(() => DeveloperEntity, (developer) => developer.agency)
   developers: DeveloperEntity[];
+
+  @OneToMany(() => PipelineEntity, (pipeline) => pipeline.agency)
+  pipelines: PipelineEntity[];
 
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',
