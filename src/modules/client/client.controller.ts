@@ -575,4 +575,59 @@ export class ClientController {
     );
     return { message: 'Note files uploaded successfully', data: files };
   }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/schedule-interview')
+  async scheduleInterview(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      schedule: {
+        date: Date;
+        time: string;
+        timezone: string;
+        method: 'phone' | 'video';
+        link: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.clientHiringActionService.scheduleInterview(
+      session,
+      Number(candidateId),
+      body.schedule,
+    );
+    return { message: 'Interview scheduled successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/onboarding')
+  async sendOnboardingEmail(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      message: {
+        body: string;
+        onBoardingLink: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.clientHiringActionService.sendOnboardingEmail(
+      session,
+      Number(candidateId),
+      body.message,
+    );
+    return { message: 'Onboarding email sent successfully' };
+  }
 }
