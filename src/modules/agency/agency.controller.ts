@@ -55,6 +55,7 @@ import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_ca
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { AgencyTestService } from './agency-test.service';
 import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { AgencyHiringActionService } from './agency-hiring-action.service';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -68,8 +69,9 @@ export class AgencyController {
     private readonly agencyDeveloperProfileService: AgencyDeveloperProfileService,
     private readonly agencyGoogleAuthService: AgencyGoogleAuthService,
     private readonly agencyLinkedInAuthService: AgencyLinkedInAuthService,
-    private readonly agencyHiringService: AgencyHiringService,
     private readonly agencyTestService: AgencyTestService,
+    private readonly agencyHiringService: AgencyHiringService,
+    private readonly agencyHiringActionService: AgencyHiringActionService,
   ) {}
 
   @Roles(['agency', 'developer'])
@@ -738,7 +740,7 @@ export class AgencyController {
       message?: string;
     },
   ): Promise<MessageDto> {
-    const note = await this.agencyHiringService.updateCandidateStatus(
+    const note = await this.agencyHiringActionService.updateCandidateStatus(
       session,
       Number(pipelineId),
       Number(candidateId),
@@ -764,7 +766,7 @@ export class AgencyController {
     @Param('candidateId') candidateId: string,
     @Body() body: { message: string },
   ): Promise<MessageDto> {
-    const note = await this.agencyHiringService.addCandidateNote(
+    const note = await this.agencyHiringActionService.addCandidateNote(
       session,
       Number(pipelineId),
       Number(candidateId),
@@ -782,7 +784,7 @@ export class AgencyController {
     @Param('candidateId') candidateId: string,
     @Param('noteId') noteId: string,
   ): Promise<MessageDto> {
-    await this.agencyHiringService.deleteCandidateNote(
+    await this.agencyHiringActionService.deleteCandidateNote(
       Number(pipelineId),
       Number(candidateId),
       Number(noteId),
@@ -801,7 +803,7 @@ export class AgencyController {
     @Param('candidateId') candidateId: string,
     @UploadedFiles() files: Array<any>,
   ): Promise<MessageDto> {
-    await this.agencyHiringService.uploadNoteFiles(
+    await this.agencyHiringActionService.uploadNoteFiles(
       Number(pipelineId),
       Number(candidateId),
       Number(noteId),
@@ -882,7 +884,7 @@ export class AgencyController {
       };
     },
   ): Promise<MessageDto> {
-    await this.agencyHiringService.sendReachedOutEmail(
+    await this.agencyHiringActionService.sendReachedOutEmail(
       session,
       Number(candidateId),
       body.message,
@@ -911,11 +913,63 @@ export class AgencyController {
       };
     },
   ): Promise<MessageDto> {
-    await this.agencyHiringService.scheduleScreening(
+    await this.agencyHiringActionService.scheduleScreening(
       session,
       Number(candidateId),
       body.schedule,
     );
     return { message: 'Screening scheduled successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/skill-test')
+  async scheduleSkillTest(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      schedule: {
+        date: Date;
+        testId: number;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.scheduleSkillTest(
+      session,
+      Number(candidateId),
+      body.schedule,
+    );
+    return { message: 'Skill test scheduled successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/shortlisted')
+  async sendShortlistedEmail(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      message: {
+        body: string;
+        jobLink: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.sendShortlistedEmail(
+      session,
+      Number(candidateId),
+      body.message,
+    );
+    return { message: 'Shortlisted email sent successfully' };
   }
 }

@@ -72,7 +72,6 @@ export class DeveloperHiringService {
             user: true,
           },
         },
-        logs: true,
       },
     });
 
@@ -115,20 +114,20 @@ export class DeveloperHiringService {
       async (entityManager) => {
         const {
           pipelineCandidateStatusRepository,
-          pipelineCandidateRepository,
+          // pipelineCandidateRepository,
         } = this.transactionalRepositories(entityManager);
 
-        const logStatus = await pipelineCandidateStatusRepository.save({
+        await pipelineCandidateStatusRepository.save({
           candidate,
           status: 'reached_out',
           owner: developer.user,
           message: 'Candidate has checked the job description',
         });
 
-        candidate.status = logStatus;
-        candidate.logs = [...candidate.logs, logStatus];
+        // candidate.status = logStatus;
+        // candidate.logs = [...candidate.logs, logStatus];
 
-        await pipelineCandidateRepository.save(candidate);
+        // await pipelineCandidateRepository.save(candidate);
       },
     );
   }
@@ -199,7 +198,7 @@ export class DeveloperHiringService {
           });
         }
 
-        const logStatus = await pipelineCandidateStatusRepository.save({
+        await pipelineCandidateStatusRepository.save({
           candidate,
           status: 'screening_scheduled',
           owner: developer.user,
@@ -210,11 +209,78 @@ export class DeveloperHiringService {
           message: 'Candidate has confirmed their phone number',
         });
 
-        candidate.status = logStatus;
-        candidate.logs = [...candidate.logs, logStatus];
-        candidate.phonenumber = msisdn;
+        // candidate.status = logStatus;
+        // candidate.logs = [...candidate.logs, logStatus];
+        // candidate.phonenumber = msisdn;
 
-        await pipelineCandidateRepository.save(candidate);
+        await pipelineCandidateRepository.update(candidate.id, {
+          phonenumber: msisdn,
+        });
+      },
+    );
+  }
+
+  async readShortlistedEmail(
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<void> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: {
+        developer: {
+          user: true,
+        },
+        pipeline: {
+          agency: {
+            user: true,
+          },
+        },
+      },
+    });
+
+    if (!candidate) throw new BadRequestException('Candidate is required');
+
+    const developer = candidate.developer;
+
+    if (!developer) throw new BadRequestException('Developer is required');
+
+    const pipeline = candidate.pipeline;
+
+    const emailTemplate = {
+      subject: `Candidate ${developer.user.username} has read the shortlisted notification`,
+      to: pipeline.agency.user.username,
+      html: `
+      <div style="text-align: left;">
+        <span style="vertical-align: middle;">
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+        </span>
+        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+      </div>
+      <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has read the shortlisted notification</p>
+      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <div style="margin-top: 20px;">
+      <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
+      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+      </div>
+      `,
+    };
+
+    try {
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
+    } catch (err) {
+      throw new InternalServerErrorException(err.message);
+    }
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { pipelineCandidateStatusRepository } =
+          this.transactionalRepositories(entityManager);
+
+        await pipelineCandidateStatusRepository.save({
+          candidate,
+          status: 'shortlisted',
+          owner: developer.user,
+          message: 'Candidate has read the shortlisted notification',
+        });
       },
     );
   }
