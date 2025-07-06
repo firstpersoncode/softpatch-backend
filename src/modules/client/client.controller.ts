@@ -40,6 +40,11 @@ import { Response } from 'express';
 import { ClientGoogleAuthService } from './client-google-auth.service';
 import { ClientLinkedInAuthService } from './client-linkedin-auth.service';
 import { getCookieName, isNotDev } from 'src/utils/helper';
+import { ClientHiringService } from './client-hiring.serrvice';
+import { ClientHiringActionService } from './client-hiring-action.service';
+import { PipelineEntity } from 'src/entities/pipeline/pipeline.entity';
+import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 
 @Controller('api/client')
 export class ClientController {
@@ -50,6 +55,8 @@ export class ClientController {
     private readonly clientJobService: ClientJobService,
     private readonly clientGoogleAuthService: ClientGoogleAuthService,
     private readonly clientLinkedInAuthService: ClientLinkedInAuthService,
+    private readonly clientHiringService: ClientHiringService,
+    private readonly clientHiringActionService: ClientHiringActionService,
   ) {}
 
   @Roles(['client'])
@@ -400,5 +407,172 @@ export class ClientController {
   ): Promise<MessageDto> {
     await this.clientJobService.updateJob(session, Number(id), body);
     return { message: 'Job updated successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines')
+  async getPipelines(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+  ): Promise<PipelineEntity[]> {
+    return this.clientHiringService.getPipelines(session);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/finished')
+  async getFinishedPipelines(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+  ): Promise<PipelineEntity[]> {
+    return this.clientHiringService.getFinishedPipelines(session);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/:id')
+  async getPipeline(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<PipelineEntity> {
+    return this.clientHiringService.getPipeline(session, Number(id));
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/:id/candidates')
+  async getPipelineCandidates(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+    @Query('jobId') jobId: string,
+  ): Promise<PipelineCandidateEntity[]> {
+    return this.clientHiringService.getPipelineCandidates(
+      session,
+      Number(id),
+      Number(jobId),
+    );
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/:id/candidates/:candidateId')
+  async getCandidate(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+    @Param('candidateId') candidateId: string,
+  ): Promise<PipelineCandidateEntity> {
+    return this.clientHiringService.getCandidate(
+      Number(id),
+      Number(candidateId),
+    );
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('hiring/pipelines/:id/candidates/:candidateId')
+  async updateCandidateStatus(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+    // @Query('status') status: AgencyPipelineCandidateStatusEntity['status'],
+    @Body()
+    body: {
+      status: PipelineCandidateStatusEntity['status'];
+      message?: string;
+    },
+  ): Promise<MessageDto> {
+    const note = await this.clientHiringActionService.updateCandidateStatus(
+      session,
+      Number(pipelineId),
+      Number(candidateId),
+      body.status,
+      body.message,
+    );
+    return {
+      message: 'Candidate status updated successfully',
+      data: note,
+    };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/pipelines/:id/candidates/:candidateId/notes')
+  async addCandidateNote(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+    @Body() body: { message: string },
+  ): Promise<MessageDto> {
+    const note = await this.clientHiringActionService.addCandidateNote(
+      session,
+      Number(pipelineId),
+      Number(candidateId),
+      body.message,
+    );
+    return { message: 'Note added successfully', data: note };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('hiring/pipelines/:id/candidates/:candidateId/notes/:noteId')
+  async deleteCandidateNote(
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+    @Param('noteId') noteId: string,
+  ): Promise<MessageDto> {
+    await this.clientHiringActionService.deleteCandidateNote(
+      Number(pipelineId),
+      Number(candidateId),
+      Number(noteId),
+    );
+    return { message: 'Note deleted successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @UseInterceptors(FilesInterceptor('files', 10))
+  @Post('hiring/pipelines/:id/candidates/:candidateId/files')
+  async uploadNoteFiles(
+    @Query('noteId') noteId: number,
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    await this.clientHiringActionService.uploadNoteFiles(
+      Number(pipelineId),
+      Number(candidateId),
+      Number(noteId),
+      files,
+    );
+    return { message: 'Note files uploaded successfully', data: files };
   }
 }
