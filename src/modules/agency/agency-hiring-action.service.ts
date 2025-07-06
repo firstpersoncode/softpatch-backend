@@ -561,6 +561,86 @@ export class AgencyHiringActionService {
     );
   }
 
+  async sendRejectedEmail(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    candidateId: PipelineCandidateEntity['id'],
+    message: {
+      body: string;
+      jobLink: string;
+    },
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: {
+        developer: {
+          user: true,
+        },
+        job: {
+          client: {
+            profile: true,
+          },
+        },
+      },
+    });
+
+    if (!candidate) throw new BadRequestException('Candidate is required');
+
+    const developer = candidate.developer;
+
+    if (!developer) throw new BadRequestException('Developer is required');
+
+    const job = candidate.job;
+
+    if (!job) throw new BadRequestException('Job is required');
+
+    const clientCompany = job.client?.profile?.company_name;
+
+    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}${message.jobLink}`;
+    const body = message.body.replace('[jobLink]', jobLink);
+
+    const emailTemplate = {
+      subject: `${agency.profile.company_name} has rejected you for ${job.title}`,
+      to: developer.user.username,
+      html: `
+      <div style="text-align: left;">
+        <span style="vertical-align: middle;">
+          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+        </span>
+        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+      </div>
+      <p style="text-align:center;font-size:24px;font-weight:600;">You have been rejected ${
+        job?.title ? `for ${job?.title}` : ''
+      } ${clientCompany ? `at ${clientCompany}` : ''}</p>
+      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
+      `,
+    };
+
+    try {
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
+    } catch (err) {
+      throw new InternalServerErrorException(err.message);
+    }
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { pipelineCandidateStatusRepository } =
+          this.transactionalRepositories(entityManager);
+
+        await pipelineCandidateStatusRepository.save({
+          candidate,
+          owner: session.user,
+          status: 'rejected',
+          message: 'Rejected notification sent',
+        });
+      },
+    );
+  }
+
   private transactionalRepositories(entityManager: EntityManager) {
     return {
       pipelineRepository: this.pipelineRepository.transactional(entityManager),

@@ -972,4 +972,30 @@ export class AgencyController {
     );
     return { message: 'Shortlisted email sent successfully' };
   }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/rejected')
+  async sendRejectedEmail(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      message: {
+        body: string;
+        jobLink: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.sendRejectedEmail(
+      session,
+      Number(candidateId),
+      body.message,
+    );
+    return { message: 'Rejected email sent successfully' };
+  }
 }
