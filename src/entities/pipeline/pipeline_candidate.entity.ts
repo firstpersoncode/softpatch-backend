@@ -4,9 +4,9 @@ import {
   ManyToOne,
   CreateDateColumn,
   EntityManager,
-  OneToOne,
+  // OneToOne,
   OneToMany,
-  JoinColumn,
+  // JoinColumn,
   Column,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
@@ -43,11 +43,11 @@ export class PipelineCandidateEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  @OneToOne(() => PipelineCandidateStatusEntity, {
-    onDelete: 'SET NULL',
-  })
-  @JoinColumn()
-  status: PipelineCandidateStatusEntity;
+  // @OneToOne(() => PipelineCandidateStatusEntity, {
+  //   onDelete: 'SET NULL',
+  // })
+  // @JoinColumn()
+  // status: PipelineCandidateStatusEntity;
 
   @OneToMany(() => PipelineCandidateStatusEntity, (status) => status.candidate)
   logs: PipelineCandidateStatusEntity[];

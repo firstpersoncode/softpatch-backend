@@ -22,6 +22,9 @@ import { ClientJobService } from './client-job.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { ClientGoogleAuthService } from './client-google-auth.service';
 import { ClientLinkedInAuthService } from './client-linkedin-auth.service';
+import { ClientHiringService } from './client-hiring.serrvice';
+import { ClientHiringActionService } from './client-hiring-action.service';
+import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
 
 const ENTITIES = [
   UserEntity,
@@ -31,6 +34,7 @@ const ENTITIES = [
   ...agencyEntities,
   ...developerEntities,
   ...clientEntities,
+  ...pipelineEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -43,6 +47,7 @@ const REPOSITORIES = [
   ...agencyRepositories,
   ...developerRepositories,
   ...clientRepositories,
+  ...pipelineRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -54,6 +59,8 @@ const SERVICES = [
   ClientRequestPasswordService,
   ClientProfileService,
   ClientJobService,
+  ClientHiringService,
+  ClientHiringActionService,
 ];
 
 const ADD_ONS = [

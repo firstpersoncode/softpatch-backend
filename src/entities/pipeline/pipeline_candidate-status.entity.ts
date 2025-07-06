@@ -53,14 +53,8 @@ export class PipelineCandidateStatusEntity {
     type:
       | 'screening-schedule'
       | 'screening-msisdn-candidate'
-      | 'screening-feedback-agency'
-      | 'screening-feedback-candidate'
       | 'test-schedule'
-      | 'test-feedback-agency'
-      | 'test-feedback-candidate'
-      | 'interview-schedule'
-      | 'interview-feedback-client'
-      | 'interview-feedback-candidate';
+      | 'interview-schedule';
     data: any;
   };
 

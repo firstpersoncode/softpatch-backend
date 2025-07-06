@@ -31,6 +31,7 @@ import { AgencyLinkedInAuthService } from './agency-linkedin-auth.service';
 import { AgencyHiringService } from './agency-hiring.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
 import { AgencyTestService } from './agency-test.service';
+import { AgencyHiringActionService } from './agency-hiring-action.service';
 
 const ENTITIES = [
   UserEntity,
@@ -69,8 +70,9 @@ const SERVICES = [
   AgencyProfileService,
   AgencyDevelopersService,
   AgencyDeveloperProfileService,
-  AgencyHiringService,
   AgencyTestService,
+  AgencyHiringService,
+  AgencyHiringActionService,
 ];
 
 const ADD_ONS = [
