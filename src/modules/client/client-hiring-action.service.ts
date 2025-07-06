@@ -4,7 +4,6 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { ClientJobRepository } from 'src/entities/client/client_job.entity';
@@ -213,82 +212,7 @@ export class ClientHiringActionService {
     // });
   }
 
-  // actions
-  async sendReachedOutEmail(
-    session: SessionEntity & {
-      user: UserEntity<ClientEntity>;
-    },
-    candidateId: PipelineCandidateEntity['id'],
-    message: {
-      body: string;
-      jobLink: string;
-    },
-  ): Promise<void> {
-    const agency = session.user.entity;
-
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
-      relations: {
-        developer: {
-          user: true,
-        },
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}${message.jobLink}`;
-    const body = message.body.replace('[jobLink]', jobLink);
-
-    const emailTemplate = {
-      subject: `New opportunity from ${agency.profile.company_name}`,
-      to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have a new opportunity from ${agency.profile.company_name}!</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status: 'reached_out',
-          owner: session.user,
-          message: 'Reached out email sent',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
-      },
-    );
-  }
-
-  async scheduleScreening(
+  async scheduleInterview(
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
@@ -301,7 +225,7 @@ export class ClientHiringActionService {
       link: string;
     },
   ): Promise<void> {
-    const agency = session.user.entity;
+    const client = session.user.entity;
 
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId },
@@ -325,18 +249,18 @@ export class ClientHiringActionService {
     if (!pipeline) throw new BadRequestException('Pipeline is required');
 
     const methodInstructions = {
-      phone: `<p style="font-size:14px;">This initial screening will be conducted via phone call.</p>
+      phone: `<p style="font-size:14px;">This interview will be conducted via phone call.</p>
       <p style="font-size:14px;">Please check and provide your active phone number in this link below.</p>
       <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/openings/msisdn/${candidate.id}?msisdn=${developer.profile.phonenumber ?? candidate.phonenumber}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
       `,
-      video: `<p style="font-size:14px;">This initial screening will be conducted via video call.</p>
+      video: `<p style="font-size:14px;">This interview will be conducted via video call.</p>
       <p style="font-size:14px;">Please use this link to join the video call.</p>
       <div style="margin-top:20px; font-size:14px;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
       `,
     };
 
     const emailTemplate = {
-      subject: `Screening scheduled with ${agency.profile.company_name}`,
+      subject: `Interview scheduled with ${client.profile.company_name}`,
       to: developer.user.username,
       html: `
       <div style="text-align: left;">
@@ -345,10 +269,10 @@ export class ClientHiringActionService {
         </span>
         <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
       </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have an initial screening scheduled.</p>
+      <p style="text-align:center;font-size:24px;font-weight:600;">You have an interview scheduled.</p>
       <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px;">
-        <p style="font-size:18px;">${agency.profile.company_name} has scheduled an initial screening for you.</p>
+        <p style="font-size:18px;">${client.profile.company_name} has scheduled an interview for you.</p>
         <p style="font-size:14px;font-weight:600;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
         <p style="font-size:14px;font-weight:600;">Time: ${schedule.time} (${schedule.timezone})</p>
         ${methodInstructions[schedule.method]}
@@ -373,16 +297,16 @@ export class ClientHiringActionService {
         await pipelineCandidateStatusRepository.save({
           candidate,
           owner: session.user,
-          status: 'screening_scheduled',
+          status: 'interview_scheduled',
           feedback: {
-            type: 'screening-schedule',
+            type: 'interview-schedule',
             date: schedule.date,
             time: schedule.time,
             timezone: schedule.timezone,
             method: schedule.method,
             link: schedule.link,
           },
-          message: 'Screening scheduled',
+          message: 'Interview scheduled',
         });
 
         // candidate.status = logStatus;
@@ -393,106 +317,17 @@ export class ClientHiringActionService {
     );
   }
 
-  async scheduleSkillTest(
-    session: SessionEntity & {
-      user: UserEntity<ClientEntity>;
-    },
-    candidateId: PipelineCandidateEntity['id'],
-    schedule: {
-      date: Date;
-      testId: number;
-    },
-  ): Promise<void> {
-    const agency = session.user.entity;
-
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
-      relations: {
-        developer: {
-          user: true,
-        },
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const test = await this.agencyTestRepository.findOne({
-      where: { id: schedule.testId, agency: { id: agency.id } },
-    });
-
-    if (!test) throw new BadRequestException('Test is required');
-
-    const emailTemplate = {
-      subject: `${agency.profile.company_name} assigned a skill test`,
-      to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have a new skill test scheduled.</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-        <p style="font-size:18px;">${agency.profile.company_name} has assigned ${test.title} skill test for you.</p>
-        <p style="font-size:14px;font-weight:600;">Please complete the skill test by ${format(schedule.date, 'MMM d, yyyy')}</p>
-        <p style="font-size:16px;">You can access the skill test via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/openings/skill-test/${schedule.testId}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          owner: session.user,
-          status: 'test_scheduled',
-          feedback: {
-            type: 'test-schedule',
-            date: schedule.date,
-            testId: schedule.testId,
-            // link: `/skill-test/${schedule.testId}`,
-            // candidateLink: `${process.env.APP_FRONTEND_DEVELOPER_URI}/openings/skill-test/${schedule.testId}`,
-          },
-          message: 'Skill test scheduled',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
-      },
-    );
-  }
-
-  async sendShortlistedEmail(
+  async sendOnboardingEmail(
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
     candidateId: PipelineCandidateEntity['id'],
     message: {
       body: string;
-      jobLink: string;
+      onBoardingLink: string;
     },
   ): Promise<void> {
-    const agency = session.user.entity;
+    const client = session.user.entity;
 
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId },
@@ -520,11 +355,11 @@ export class ClientHiringActionService {
 
     const clientCompany = job.client?.profile?.company_name;
 
-    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}${message.jobLink}`;
-    const body = message.body.replace('[jobLink]', jobLink);
+    const onBoardingLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}${message.onBoardingLink}`;
+    const body = message.body.replace('[onBoardingLink]', onBoardingLink);
 
     const emailTemplate = {
-      subject: `${agency.profile.company_name} has shortlisted you for ${job.title}`,
+      subject: `${client.profile.company_name} has hired you as a ${job.title}`,
       to: developer.user.username,
       html: `
       <div style="text-align: left;">
@@ -533,8 +368,8 @@ export class ClientHiringActionService {
         </span>
         <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
       </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have been shortlisted ${
-        job?.title ? `for ${job?.title}` : ''
+      <p style="text-align:center;font-size:24px;font-weight:600;">Congratulations! You have been hired ${
+        job?.title ? `as a ${job?.title}` : ''
       } ${clientCompany ? `at ${clientCompany}` : ''}</p>
       <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
@@ -555,8 +390,8 @@ export class ClientHiringActionService {
         await pipelineCandidateStatusRepository.save({
           candidate,
           owner: session.user,
-          status: 'shortlisted',
-          message: 'Shortlisted notification sent',
+          status: 'hired',
+          message: 'Onboarding notification sent',
         });
       },
     );
