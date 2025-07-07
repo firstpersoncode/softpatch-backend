@@ -465,9 +465,9 @@ export class AgencyHiringActionService {
         <p style="font-size:18px;">${agency.profile.company_name} has assigned ${test.title} skill test for you.</p>
         <p style="font-size:14px;font-weight:600;">Please complete the skill test by ${format(schedule.date, 'MMM d, yyyy')}</p>
         <p style="font-size:16px;text-align:center;">You can access the skill test via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/skill-test/${test.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/tests/${test.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
         <p style="font-size:16px;text-align:center;">When you have finished the skill test, please submit it via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/skill-test/${test.id}/${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Submit Skill Test</button></a></div>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/tests/${test.id}/${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Submit Skill Test</button></a></div>
         <p style="font-size:16px;text-align:center;">Both links will be available on your profile page as well until ${format(schedule.date, 'MMM d, yyyy')}</p>
       </div>
       `,
