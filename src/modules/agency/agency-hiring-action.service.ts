@@ -30,7 +30,7 @@ import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
-import { format } from 'date-fns';
+import { addMinutes, format } from 'date-fns';
 import { AgencyTestRepository } from 'src/entities/agency/agency_test.entity';
 
 @Injectable()
@@ -231,6 +231,7 @@ export class AgencyHiringActionService {
         developer: {
           user: true,
         },
+        job: true,
       },
     });
 
@@ -240,7 +241,7 @@ export class AgencyHiringActionService {
 
     if (!developer) throw new BadRequestException('Developer is required');
 
-    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}${message.jobLink}`;
+    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/jobs/${candidate.job.id}?candidate=${candidate.id}`;
     const body = message.body.replace('[jobLink]', jobLink);
 
     const emailTemplate = {
@@ -309,7 +310,7 @@ export class AgencyHiringActionService {
           user: true,
           profile: true,
         },
-        pipeline: true,
+        job: true,
       },
     });
 
@@ -319,18 +320,40 @@ export class AgencyHiringActionService {
 
     if (!developer) throw new BadRequestException('Developer is required');
 
-    const pipeline = candidate.pipeline;
+    const [hours, minutes] = schedule.time.split(':').map(Number);
+    const startTime = new Date();
+    startTime.setHours(hours, minutes, 0, 0);
+    const endTime = addMinutes(startTime, 30);
 
-    if (!pipeline) throw new BadRequestException('Pipeline is required');
+    const formattedDate = format(schedule.date, 'yyyyMMdd');
+    const formattedTimeStart = `T${schedule.time.split(':').join('')}00`;
+    const formattedTimeEnd = `T${format(endTime, 'HHmm')}00`;
+
+    const qs = new URLSearchParams();
+    qs.set('action', 'TEMPLATE');
+    qs.set('text', `Initial Screening Call - ${agency.profile.company_name}`);
+    qs.set(
+      'dates',
+      `${formattedDate}${formattedTimeStart}/${formattedDate}${formattedTimeEnd}`,
+    );
+    qs.set('ctz', schedule.timezone);
+    qs.set('location', 'Online');
+    qs.set('sf', 'true');
+    qs.set('output', 'xml');
+    if (schedule.method === 'video' && schedule.link) {
+      qs.set('details', `Join the meeting at ${schedule.link}`);
+    }
+
+    const calendarLink = `https://calendar.google.com/calendar/render?${qs.toString()}`;
 
     const methodInstructions = {
-      phone: `<p style="font-size:14px;">This initial screening will be conducted via phone call.</p>
-      <p style="font-size:14px;">Please check and provide your active phone number in this link below.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/openings/msisdn/${candidate.id}?msisdn=${developer.profile.phonenumber ?? candidate.phonenumber}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
+      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via phone call.</p>
+      <p style="font-size:14px;text-align:center;">Please check and provide your active phone number in this link below.</p>
+      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/msisdn/${candidate.job.id}?type=screening&caller=${agency.profile.company_name}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
       `,
-      video: `<p style="font-size:14px;">This initial screening will be conducted via video call.</p>
-      <p style="font-size:14px;">Please use this link to join the video call.</p>
-      <div style="margin-top:20px; font-size:14px;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
+      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via video call.</p>
+      <p style="font-size:14px;text-align:center;">Please use this link to join the video call.</p>
+      <div style="margin-top:20px; font-size:14px;text-align:center;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
       `,
     };
 
@@ -351,7 +374,8 @@ export class AgencyHiringActionService {
         <p style="font-size:14px;font-weight:600;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
         <p style="font-size:14px;font-weight:600;">Time: ${schedule.time} (${schedule.timezone})</p>
         ${methodInstructions[schedule.method]}
-        <p style="font-size:16px;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
+        <p style="font-size:16px;text-align:center;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${calendarLink}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Add to Calendar</button></a></div>
       </div>
       `,
     };
@@ -440,8 +464,11 @@ export class AgencyHiringActionService {
       <div style="margin-top: 20px;">
         <p style="font-size:18px;">${agency.profile.company_name} has assigned ${test.title} skill test for you.</p>
         <p style="font-size:14px;font-weight:600;">Please complete the skill test by ${format(schedule.date, 'MMM d, yyyy')}</p>
-        <p style="font-size:16px;">You can access the skill test via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/openings/skill-test/${schedule.testId}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
+        <p style="font-size:16px;text-align:center;">You can access the skill test via this link:</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/skill-test/${test.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
+        <p style="font-size:16px;text-align:center;">When you have finished the skill test, please submit it via this link:</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/skill-test/${test.id}/${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Submit Skill Test</button></a></div>
+        <p style="font-size:16px;text-align:center;">Both links will be available on your profile page as well until ${format(schedule.date, 'MMM d, yyyy')}</p>
       </div>
       `,
     };
@@ -468,7 +495,7 @@ export class AgencyHiringActionService {
             date: schedule.date,
             testId: schedule.testId,
             // link: `/skill-test/${schedule.testId}`,
-            // candidateLink: `${process.env.APP_FRONTEND_DEVELOPER_URI}/openings/skill-test/${schedule.testId}`,
+            // candidateLink: `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/skill-test/${schedule.testId}`,
           },
           message: 'Skill test scheduled',
         });
@@ -519,7 +546,7 @@ export class AgencyHiringActionService {
 
     const clientCompany = job.client?.profile?.company_name;
 
-    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}${message.jobLink}`;
+    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/shortlisted/${job.id}`;
     const body = message.body.replace('[jobLink]', jobLink);
 
     const emailTemplate = {
@@ -599,7 +626,7 @@ export class AgencyHiringActionService {
 
     const clientCompany = job.client?.profile?.company_name;
 
-    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}${message.jobLink}`;
+    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/jobs`;
     const body = message.body.replace('[jobLink]', jobLink);
 
     const emailTemplate = {

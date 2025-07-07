@@ -31,6 +31,9 @@ import {
 } from 'src/entities/framework.entity';
 import { DeveloperTestTakingService } from './developer-test-taking.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
+import { DeveloperHiringActionService } from './developer-hiring-action.service';
+import { DeveloperHiringService } from './developer-hiring.service';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
 
 const ENTITIES = [
   UserEntity,
@@ -70,12 +73,15 @@ const SERVICES = [
   DeveloperProfileService,
   DeveloperTestService,
   DeveloperTestTakingService,
+  DeveloperHiringService,
+  DeveloperHiringActionService,
 ];
 
 const ADD_ONS = [
   EntityTransactionService,
   SendgridService,
   JWTService,
+  S3UploaderService,
   // ZohoMiddlewareService,
 ];
 
