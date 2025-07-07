@@ -54,6 +54,7 @@ import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.ent
 import { DeveloperHiringActionService } from './developer-hiring-action.service';
 import { DeveloperHiringService } from './developer-hiring.service';
 import { ClientJobEntity } from 'src/entities/client/client_job.entity';
+import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -667,5 +668,13 @@ export class DeveloperController {
       Number(jobId),
     );
     return { message: 'Job read successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/tests/:testId')
+  async fetchTest(@Param('testId') testId: string): Promise<AgencyTestEntity> {
+    return this.developerHiringService.fetchTest(Number(testId));
   }
 }
