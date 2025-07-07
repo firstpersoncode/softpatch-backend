@@ -29,7 +29,7 @@ import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
-import { format } from 'date-fns';
+import { addMinutes, format } from 'date-fns';
 import { AgencyTestRepository } from 'src/entities/agency/agency_test.entity';
 import { ClientEntity } from 'src/entities/client/client.entity';
 
@@ -235,6 +235,7 @@ export class ClientHiringActionService {
           profile: true,
         },
         pipeline: true,
+        job: true,
       },
     });
 
@@ -248,14 +249,40 @@ export class ClientHiringActionService {
 
     if (!pipeline) throw new BadRequestException('Pipeline is required');
 
+    const [hours, minutes] = schedule.time.split(':').map(Number);
+    const startTime = new Date();
+    startTime.setHours(hours, minutes, 0, 0);
+    const endTime = addMinutes(startTime, 30);
+
+    const formattedDate = format(schedule.date, 'yyyyMMdd');
+    const formattedTimeStart = `T${schedule.time.split(':').join('')}00`;
+    const formattedTimeEnd = `T${format(endTime, 'HHmm')}00`;
+
+    const qs = new URLSearchParams();
+    qs.set('action', 'TEMPLATE');
+    qs.set('text', `Interview - ${client.profile.company_name}`);
+    qs.set(
+      'dates',
+      `${formattedDate}${formattedTimeStart}/${formattedDate}${formattedTimeEnd}`,
+    );
+    qs.set('ctz', schedule.timezone);
+    qs.set('location', 'Online');
+    qs.set('sf', 'true');
+    qs.set('output', 'xml');
+    if (schedule.method === 'video' && schedule.link) {
+      qs.set('details', `Join the meeting at ${schedule.link}`);
+    }
+
+    const calendarLink = `https://calendar.google.com/calendar/render?${qs.toString()}`;
+
     const methodInstructions = {
-      phone: `<p style="font-size:14px;">This interview will be conducted via phone call.</p>
-      <p style="font-size:14px;">Please check and provide your active phone number in this link below.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/openings/msisdn/${candidate.id}?msisdn=${developer.profile.phonenumber ?? candidate.phonenumber}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
+      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via phone call.</p>
+      <p style="font-size:14px;text-align:center;">Please check and provide your active phone number in this link below.</p>
+      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/msisdn/${candidate.job.id}?type=interview&caller=${client.profile.company_name}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
       `,
-      video: `<p style="font-size:14px;">This interview will be conducted via video call.</p>
-      <p style="font-size:14px;">Please use this link to join the video call.</p>
-      <div style="margin-top:20px; font-size:14px;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
+      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via video call.</p>
+      <p style="font-size:14px;text-align:center;">Please use this link to join the video call.</p>
+      <div style="margin-top:20px; font-size:14px;text-align:center;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
       `,
     };
 
@@ -276,7 +303,8 @@ export class ClientHiringActionService {
         <p style="font-size:14px;font-weight:600;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
         <p style="font-size:14px;font-weight:600;">Time: ${schedule.time} (${schedule.timezone})</p>
         ${methodInstructions[schedule.method]}
-        <p style="font-size:16px;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
+        <p style="font-size:16px;text-align:center;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${calendarLink}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Add to Calendar</button></a></div>
       </div>
       `,
     };
@@ -355,7 +383,7 @@ export class ClientHiringActionService {
 
     const clientCompany = job.client?.profile?.company_name;
 
-    const onBoardingLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}${message.onBoardingLink}`;
+    const onBoardingLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/onboarding/${job.id}/${candidate.id}`;
     const body = message.body.replace('[onBoardingLink]', onBoardingLink);
 
     const emailTemplate = {

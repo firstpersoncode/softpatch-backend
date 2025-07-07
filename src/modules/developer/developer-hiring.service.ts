@@ -1,13 +1,6 @@
-import {
-  BadRequestException,
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
-import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-// import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
 import {
   ClientJobEntity,
   ClientJobRepository,
@@ -18,50 +11,27 @@ import {
 } from 'src/entities/developer/developer.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import {
-  PipelineEntity,
-  PipelineRepository,
-} from 'src/entities/pipeline/pipeline.entity';
-import { And, EntityManager, ILike, In, IsNull, MoreThan, Not } from 'typeorm';
-import {
   PipelineCandidateEntity,
   PipelineCandidateRepository,
 } from 'src/entities/pipeline/pipeline_candidate.entity';
-import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import {
-  PipelineCandidateStatusEntity,
-  PipelineCandidateStatusRepository,
-} from 'src/entities/pipeline/pipeline_candidate-status.entity';
-import {
-  PipelineCandidateNoteEntity,
-  PipelineCandidateNoteRepository,
-} from 'src/entities/pipeline/pipeline_candidate-note.entity';
-import { S3UploaderService } from 'src/services/s3-uploader.service';
-import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
-import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
+  AgencyTestEntity,
+  AgencyTestRepository,
+} from 'src/entities/agency/agency_test.entity';
 
 @Injectable()
 export class DeveloperHiringService {
   constructor(
-    private readonly pipelineRepository: PipelineRepository,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
-    private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
-    private readonly pipelineCandidateNoteRepository: PipelineCandidateNoteRepository,
-    private readonly pipelineCandidateNoteFileRepository: PipelineCandidateNoteFileRepository,
-    private readonly s3UploaderService: S3UploaderService,
     private readonly developerRepository: DeveloperRepository,
-    private readonly developerProfileRepository: DeveloperProfileRepository,
     private readonly clientJobRepository: ClientJobRepository,
-    private readonly entityTransactionService: EntityTransactionService,
-    private readonly sendgridService: SendgridService,
+    private readonly agencyTestRepository: AgencyTestRepository,
   ) {}
 
-  // actions
-  async readReachedOutEmail(
+  async fetchCandidate(
     candidateId: PipelineCandidateEntity['id'],
-  ): Promise<void> {
-    const candidate = await this.pipelineCandidateRepository.findOne({
+  ): Promise<PipelineCandidateEntity> {
+    return this.pipelineCandidateRepository.findOne({
       where: { id: candidateId },
       relations: {
         developer: {
@@ -74,232 +44,231 @@ export class DeveloperHiringService {
         },
       },
     });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const pipeline = candidate.pipeline;
-
-    if (!pipeline) throw new BadRequestException('Pipeline is required');
-
-    const emailTemplate = {
-      subject: `Candidate ${candidate.developer.user.username} has checked the job description`,
-      to: pipeline.agency.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has read your reach out notification and checked the job description!</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-      <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to schedule an initial screening with the candidate.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status: 'reached_out',
-          owner: developer.user,
-          message: 'Candidate has checked the job description',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
-      },
-    );
   }
 
-  async confirmPhoneNumber(
+  async fetchJobs(
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-    candidateId: PipelineCandidateEntity['id'],
-    msisdn: string,
-  ): Promise<void> {
-    const developer = session.user.entity;
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
+  ): Promise<ClientJobEntity[]> {
+    // Get developer from session with all framework relations
+    const developer = await this.developerRepository.findOne({
+      where: { id: session.user.entity.id },
       relations: {
-        pipeline: {
-          agency: {
-            user: true,
+        skills: {
+          framework: true,
+          history: {
+            tags: true,
+            skillTest: {
+              frameworks: true,
+            },
           },
         },
-        logs: true,
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const pipeline = candidate.pipeline;
-
-    if (!pipeline) throw new BadRequestException('Pipeline is required');
-
-    const emailTemplate = {
-      subject: `Candidate ${developer.user.username} has confirmed their phone number`,
-      to: pipeline.agency.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username}'s latest phone number is ${msisdn}</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-
-    const currentPhonenumber =
-      developer.profile.phonenumber ?? candidate.phonenumber;
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const {
-          pipelineCandidateRepository,
-          developerProfileRepository,
-          pipelineCandidateStatusRepository,
-        } = this.transactionalRepositories(entityManager);
-
-        if (currentPhonenumber !== msisdn) {
-          await developerProfileRepository.update(developer.profile.id, {
-            phonenumber: msisdn,
-          });
-        }
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status: 'screening_scheduled',
-          owner: developer.user,
-          feedback: {
-            type: 'screening-msisdn-candidate',
-            phonenumber: msisdn,
-          },
-          message: 'Candidate has confirmed their phone number',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-        // candidate.phonenumber = msisdn;
-
-        await pipelineCandidateRepository.update(candidate.id, {
-          phonenumber: msisdn,
-        });
-      },
-    );
-  }
-
-  async readShortlistedEmail(
-    candidateId: PipelineCandidateEntity['id'],
-  ): Promise<void> {
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
-      relations: {
-        developer: {
-          user: true,
+        experiences: {
+          frameworks: true,
         },
-        pipeline: {
-          agency: {
-            user: true,
-          },
+        projects: {
+          frameworks: true,
         },
       },
     });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const developer = candidate.developer;
 
     if (!developer) throw new BadRequestException('Developer is required');
 
-    const pipeline = candidate.pipeline;
+    // Query all jobs directly from database
+    const allJobs = await this.clientJobRepository.find({
+      relations: {
+        frameworks: true,
+        optional_frameworks: true,
+        client: {
+          profile: true,
+        },
+      },
+    });
 
-    const emailTemplate = {
-      subject: `Candidate ${developer.user.username} has read the shortlisted notification`,
-      to: pipeline.agency.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has read the shortlisted notification</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-      <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
+    if (!allJobs.length) {
+      return [];
     }
 
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
+    // Get prioritized frameworks from developer profile
+    const prioritizedFrameworks = this.getPrioritizedFrameworks(developer);
 
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status: 'shortlisted',
-          owner: developer.user,
-          message: 'Candidate has read the shortlisted notification',
+    // Count framework occurrences for frequency-based scoring
+    const frameworkCounts = new Map<number, number>();
+    prioritizedFrameworks.forEach((framework) => {
+      const count = frameworkCounts.get(framework.id) || 0;
+      frameworkCounts.set(framework.id, count + 1);
+    });
+
+    const uniqueFrameworkIds = Array.from(frameworkCounts.keys());
+
+    if (uniqueFrameworkIds.length === 0) {
+      // If developer has no frameworks, return all jobs
+      return allJobs;
+    }
+
+    // Filter and score jobs based on framework matching
+    const scoredJobs = allJobs
+      .map((job) => {
+        let score = 0;
+
+        // Score based on required frameworks
+        job.frameworks?.forEach((framework) => {
+          const count = frameworkCounts.get(framework.id) || 0;
+          score += count * 2; // Weight required frameworks higher
         });
-      },
-    );
+
+        // Score based on optional frameworks
+        job.optional_frameworks?.forEach((framework) => {
+          const count = frameworkCounts.get(framework.id) || 0;
+          score += count; // Lower weight for optional frameworks
+        });
+
+        return { job, score };
+      })
+      .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
+      .sort((a, b) => b.score - a.score) // Sort by score descending
+      .map(({ job }) => job);
+
+    return scoredJobs;
   }
 
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      developerProfileRepository:
-        this.developerProfileRepository.transactional(entityManager),
-      //   pipelineRepository: this.pipelineRepository.transactional(entityManager),
-      pipelineCandidateRepository:
-        this.pipelineCandidateRepository.transactional(entityManager),
-      pipelineCandidateStatusRepository:
-        this.pipelineCandidateStatusRepository.transactional(entityManager),
-      //   pipelineCandidateNoteRepository:
-      //     this.pipelineCandidateNoteRepository.transactional(entityManager),
-      //   pipelineCandidateNoteFileRepository:
-      //     this.pipelineCandidateNoteFileRepository.transactional(entityManager),
-      //   clientJobRepository:
-      //     this.clientJobRepository.transactional(entityManager),
-    };
+  async fetchJob(jobId: ClientJobEntity['id']): Promise<ClientJobEntity> {
+    const job = await this.clientJobRepository.findOne({
+      where: { id: jobId },
+      relations: {
+        client: {
+          profile: true,
+        },
+        frameworks: true,
+        optional_frameworks: true,
+      },
+    });
+
+    if (!job) throw new BadRequestException('Job is required');
+
+    return job;
+  }
+
+  async fetchTest(
+    testId: AgencyTestEntity['id'],
+    // candidateId: PipelineCandidateEntity['id'],
+  ): Promise<AgencyTestEntity> {
+    const test = await this.agencyTestRepository.findOne({
+      where: { id: testId },
+      relations: {
+        agency: {
+          profile: true,
+        },
+        files: true,
+      },
+    });
+
+    if (!test) throw new BadRequestException('Test is not found');
+
+    return test;
+  }
+
+  async fetchMsisdn(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    jobId: ClientJobEntity['id'],
+  ): Promise<string> {
+    const developer = await this.developerRepository.findOne({
+      where: { id: session.user.entity.id },
+      relations: {
+        profile: true,
+      },
+    });
+
+    if (!developer) throw new BadRequestException('Developer is required');
+
+    const profile = developer.profile;
+
+    if (!profile)
+      throw new BadRequestException('Developer profile is required');
+
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { job: { id: jobId } },
+    });
+
+    return profile.phonenumber ?? candidate?.phonenumber;
+  }
+
+  private getPrioritizedFrameworks(
+    developer: DeveloperEntity,
+  ): FrameworkEntity[] {
+    const currentSkills =
+      developer.skills
+        ?.filter((skill) => !!skill.framework)
+        ?.map((skill) => skill.framework) || [];
+
+    const currentTags =
+      developer.skills
+        ?.filter((skill) => !!skill.history?.length)
+        ?.map((skill) => skill.history.map((history) => history.tags).flat())
+        .flat() || [];
+
+    const historySkills =
+      developer.skills
+        ?.filter((skill) => !!skill.history?.length)
+        ?.map((skill) =>
+          skill.history
+            .filter((history) => !!history.skillTest?.frameworks?.length)
+            .map((history) => history.skillTest.frameworks)
+            .flat(),
+        )
+        .flat() || [];
+
+    const experiencedSkills =
+      developer.experiences
+        ?.filter((experience) => !!experience.frameworks?.length)
+        ?.map((experience) => experience.frameworks)
+        .flat() || [];
+
+    const projectSkills =
+      developer.projects
+        ?.filter((project) => !!project.frameworks?.length)
+        ?.map((project) => project.frameworks)
+        .flat() || [];
+
+    const allSkills = [
+      ...currentSkills,
+      ...historySkills,
+      ...currentTags,
+      ...experiencedSkills,
+      ...projectSkills,
+    ];
+
+    // Count occurrences of each framework
+    const frameworkCounts = new Map<
+      number,
+      { framework: FrameworkEntity; count: number }
+    >();
+
+    allSkills.forEach((framework) => {
+      const existing = frameworkCounts.get(framework.id);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        frameworkCounts.set(framework.id, { framework, count: 1 });
+      }
+    });
+
+    // Sort by count (descending) and return the frameworks in sorted order
+    const sortedFrameworkEntries = Array.from(frameworkCounts.values()).sort(
+      (a, b) => b.count - a.count,
+    );
+
+    // Return frameworks in order, with duplicates based on their count
+    const result: FrameworkEntity[] = [];
+    sortedFrameworkEntries.forEach(({ framework, count }) => {
+      for (let i = 0; i < count; i++) {
+        result.push(framework);
+      }
+    });
+
+    return result;
   }
 }

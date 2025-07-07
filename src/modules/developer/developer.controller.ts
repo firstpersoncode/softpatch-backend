@@ -51,6 +51,9 @@ import {
   DeveloperSkillTaskHistoryLogs,
 } from 'src/entities/developer/developer_skill-history.entity';
 import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.entity';
+import { DeveloperHiringActionService } from './developer-hiring-action.service';
+import { DeveloperHiringService } from './developer-hiring.service';
+import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -68,6 +71,8 @@ export class DeveloperController {
     private readonly developerProfileService: DeveloperProfileService,
     private readonly developerTestService: DeveloperTestService,
     private readonly developerTestTakingService: DeveloperTestTakingService,
+    private readonly developerHiringService: DeveloperHiringService,
+    private readonly developerHiringActionService: DeveloperHiringActionService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -627,4 +632,40 @@ export class DeveloperController {
   //   await this.zohoMiddlewareService.updateContactRefs(body);
   //   return { message: 'Zoho contact refs updated successfully' };
   // }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs')
+  async fetchJobs(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<ClientJobEntity[]> {
+    return this.developerHiringService.fetchJobs(session);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs/:jobId')
+  async fetchJob(@Param('jobId') jobId: string): Promise<ClientJobEntity> {
+    return this.developerHiringService.fetchJob(Number(jobId));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/candidates/:candidateId/jobs/:jobId')
+  async readReachedOutEmail(
+    @Param('candidateId') candidateId: string,
+    @Param('jobId') jobId: string,
+  ): Promise<MessageDto> {
+    await this.developerHiringActionService.readReachedOutEmail(
+      Number(candidateId),
+      Number(jobId),
+    );
+    return { message: 'Job read successfully' };
+  }
 }
