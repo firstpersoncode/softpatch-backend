@@ -21,6 +21,7 @@ import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipelin
 import { PipelineCandidateNoteRepository } from 'src/entities/pipeline/pipeline_candidate-note.entity';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
 import { ClientEntity } from 'src/entities/client/client.entity';
+import { AgencyHiringService } from '../agency/agency-hiring.service';
 
 @Injectable()
 export class ClientHiringService {
@@ -33,6 +34,7 @@ export class ClientHiringService {
     private readonly developerRepository: DeveloperRepository,
     private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
+    private readonly agencyHiringService: AgencyHiringService,
   ) {}
 
   async getPipelines(
@@ -129,7 +131,10 @@ export class ClientHiringService {
         },
       },
       relations: {
-        job: true,
+        job: {
+          frameworks: true,
+          optional_frameworks: true,
+        },
         // status: true,
         logs: true,
         developer: {
@@ -158,7 +163,39 @@ export class ClientHiringService {
       delete candidate.developer.user.password;
     });
 
-    return candidates;
+    const groupByJob = candidates.reduce((acc, candidate) => {
+      const jobId = candidate.job.id;
+      if (!acc[jobId]) {
+        acc[jobId] = [];
+      }
+      acc[jobId].push(candidate);
+      return acc;
+    }, {});
+
+    const rankedCandidates: PipelineCandidateEntity[] = [];
+
+    for (const jobId of Object.keys(groupByJob)) {
+      const job = groupByJob[jobId][0].job;
+      const developers = groupByJob[jobId].map(
+        (candidate: PipelineCandidateEntity) => candidate.developer,
+      );
+      const rankedDevelopers = this.agencyHiringService.rankCandidates(
+        job,
+        developers,
+      );
+
+      // match candidate with ranked developer
+      const matchedCandidates = rankedDevelopers.map((developer) => {
+        const candidate = groupByJob[jobId].find(
+          (c: PipelineCandidateEntity) => c.developer.id === developer.id,
+        );
+        return { ...candidate, developer };
+      });
+
+      rankedCandidates.push(...matchedCandidates);
+    }
+
+    return rankedCandidates.map((c, i) => ({ ...c, rank: i + 1 }));
   }
 
   async getCandidate(

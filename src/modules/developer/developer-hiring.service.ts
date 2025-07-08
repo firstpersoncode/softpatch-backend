@@ -161,7 +161,14 @@ export class DeveloperHiringService {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-  ): Promise<Array<AgencyTestEntity & { deadline: Date | null }>> {
+  ): Promise<
+    Array<
+      AgencyTestEntity & {
+        deadline: Date | null;
+        job: ClientJobEntity['id'] | null;
+      }
+    >
+  > {
     const candidates = await this.pipelineCandidateRepository.find({
       where: {
         developer: { id: session.user.entity.id },
@@ -191,7 +198,10 @@ export class DeveloperHiringService {
     });
 
     const testsWithDeadline: Array<
-      AgencyTestEntity & { deadline: Date | null }
+      AgencyTestEntity & {
+        deadline: Date | null;
+        job: ClientJobEntity['id'] | null;
+      }
     > = [];
 
     tests.forEach((test) => {
@@ -202,6 +212,7 @@ export class DeveloperHiringService {
       testsWithDeadline.push({
         ...test,
         deadline: deadline?.feedback?.data?.date ?? null,
+        job: deadline?.feedback?.data?.job ?? null,
       });
     });
 

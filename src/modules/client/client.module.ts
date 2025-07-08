@@ -22,9 +22,10 @@ import { ClientJobService } from './client-job.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { ClientGoogleAuthService } from './client-google-auth.service';
 import { ClientLinkedInAuthService } from './client-linkedin-auth.service';
-import { ClientHiringService } from './client-hiring.serrvice';
 import { ClientHiringActionService } from './client-hiring-action.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
+import { AgencyHiringService } from '../agency/agency-hiring.service';
+import { ClientHiringService } from './client-hiring.service';
 
 const ENTITIES = [
   UserEntity,
@@ -69,6 +70,7 @@ const ADD_ONS = [
   JWTService,
   // ZohoMiddlewareService,
   S3UploaderService,
+  AgencyHiringService,
 ];
 
 @Module({
