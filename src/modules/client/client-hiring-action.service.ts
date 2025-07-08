@@ -236,6 +236,12 @@ export class ClientHiringActionService {
         },
         pipeline: true,
         job: true,
+        logs: true,
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
       },
     });
 
@@ -323,27 +329,41 @@ export class ClientHiringActionService {
           // pipelineCandidateRepository,
         } = this.transactionalRepositories(entityManager);
 
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          owner: session.user,
-          status: 'interview_scheduled',
-          feedback: {
-            type: 'interview-schedule',
-            data: {
-              date: schedule.date,
-              time: schedule.time,
-              timezone: schedule.timezone,
-              method: schedule.method,
-              link: schedule.link,
+        const scheduleData: any = {
+          date: schedule.date,
+          time: schedule.time,
+          timezone: schedule.timezone,
+          method: schedule.method,
+          link: schedule.link,
+        };
+
+        const feedback: PipelineCandidateStatusEntity['feedback'] = {
+          type: 'interview-schedule',
+          data: scheduleData,
+        };
+
+        const lastLog = candidate.logs[candidate.logs.length - 1];
+        if (
+          lastLog.status === 'interview_scheduled' &&
+          lastLog.feedback?.type === 'interview-schedule'
+        ) {
+          await pipelineCandidateStatusRepository.update(
+            {
+              id: lastLog.id,
             },
-          },
-          message: 'Interview scheduled',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
+            {
+              feedback,
+            },
+          );
+        } else {
+          await pipelineCandidateStatusRepository.save({
+            candidate,
+            owner: session.user,
+            status: 'interview_scheduled',
+            feedback,
+            message: 'Interview scheduled',
+          });
+        }
       },
     );
   }
@@ -386,8 +406,8 @@ export class ClientHiringActionService {
 
     const clientCompany = job.client?.profile?.company_name;
 
-    const onBoardingLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/onboarding/${job.id}/${candidate.id}`;
-    const body = message.body.replace('[onBoardingLink]', onBoardingLink);
+    // const onBoardingLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/onboarding/${job.id}/${candidate.id}`;
+    // const body = message.body.replace('[onBoardingLink]', onBoardingLink);
 
     const emailTemplate = {
       subject: `${client.profile.company_name} has hired you as a ${job.title}`,
@@ -403,7 +423,7 @@ export class ClientHiringActionService {
         job?.title ? `as a ${job?.title}` : ''
       } ${clientCompany ? `at ${clientCompany}` : ''}</p>
       <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
+      <div style="margin-top: 20px; white-space: pre-wrap;">${message.body}</div>
       `,
     };
 

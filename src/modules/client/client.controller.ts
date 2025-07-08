@@ -40,7 +40,7 @@ import { Response } from 'express';
 import { ClientGoogleAuthService } from './client-google-auth.service';
 import { ClientLinkedInAuthService } from './client-linkedin-auth.service';
 import { getCookieName, isNotDev } from 'src/utils/helper';
-import { ClientHiringService } from './client-hiring.serrvice';
+import { ClientHiringService } from './client-hiring.service';
 import { ClientHiringActionService } from './client-hiring-action.service';
 import { PipelineEntity } from 'src/entities/pipeline/pipeline.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';

@@ -463,7 +463,7 @@ export class DeveloperHiringActionService {
 
         await pipelineCandidateStatusRepository.save({
           candidate,
-          status: 'interview_scheduled',
+          status: 'test_scheduled',
           owner: developer.user,
           feedback: {
             type: 'test-submitted',

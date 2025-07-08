@@ -80,10 +80,6 @@ export class AgencyHiringActionService {
 
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, pipeline: { id: pipelineId } },
-      relations: {
-        // status: true,
-        logs: true,
-      },
     });
 
     if (!candidate) {
@@ -311,6 +307,12 @@ export class AgencyHiringActionService {
           profile: true,
         },
         job: true,
+        logs: true,
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
       },
     });
 
@@ -371,9 +373,9 @@ export class AgencyHiringActionService {
       <p style="text-align:center;font-size:24px;font-weight:600;">You have an initial screening scheduled.</p>
       <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px;">
-        <p style="font-size:18px;">${agency.profile.company_name} has scheduled an initial screening for you.</p>
-        <p style="font-size:14px;font-weight:600;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
-        <p style="font-size:14px;font-weight:600;">Time: ${schedule.time} (${schedule.timezone})</p>
+        <p style="font-size:18px;text-align:center;">${agency.profile.company_name} has scheduled an initial screening for you.</p>
+        <p style="font-size:14px;font-weight:600;text-align:center;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
+        <p style="font-size:14px;font-weight:600;text-align:center;">Time: ${schedule.time} (${schedule.timezone})</p>
         ${methodInstructions[schedule.method]}
         <p style="font-size:16px;text-align:center;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
         <div style="text-align:center;margin-top:20px;"><a href="${calendarLink}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Add to Calendar</button></a></div>
@@ -394,27 +396,41 @@ export class AgencyHiringActionService {
           // pipelineCandidateRepository,
         } = this.transactionalRepositories(entityManager);
 
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          owner: session.user,
-          status: 'screening_scheduled',
-          feedback: {
-            type: 'screening-schedule',
-            data: {
-              date: schedule.date,
-              time: schedule.time,
-              timezone: schedule.timezone,
-              method: schedule.method,
-              link: schedule.link,
+        const scheduleData: any = {
+          date: schedule.date,
+          time: schedule.time,
+          timezone: schedule.timezone,
+          method: schedule.method,
+          link: schedule.link,
+        };
+
+        const feedback: PipelineCandidateStatusEntity['feedback'] = {
+          type: 'screening-schedule',
+          data: scheduleData,
+        };
+
+        const lastLog = candidate.logs[candidate.logs.length - 1];
+        if (
+          lastLog.status === 'screening_scheduled' &&
+          lastLog.feedback?.type === 'screening-schedule'
+        ) {
+          await pipelineCandidateStatusRepository.update(
+            {
+              id: lastLog.id,
             },
-          },
-          message: 'Screening scheduled',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
+            {
+              feedback,
+            },
+          );
+        } else {
+          await pipelineCandidateStatusRepository.save({
+            candidate,
+            owner: session.user,
+            status: 'screening_scheduled',
+            feedback,
+            message: 'Screening scheduled',
+          });
+        }
       },
     );
   }
@@ -438,6 +454,12 @@ export class AgencyHiringActionService {
           user: true,
         },
         job: true,
+        logs: true,
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
       },
     });
 
@@ -469,10 +491,9 @@ export class AgencyHiringActionService {
         <p style="font-size:18px;">${agency.profile.company_name} has assigned ${test.title} skill test for you.</p>
         <p style="font-size:14px;font-weight:600;">Please complete the skill test by ${format(schedule.date, 'MMM d, yyyy')}</p>
         <p style="font-size:16px;text-align:center;">You can access the skill test via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/tests/${test.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
-        <p style="font-size:16px;text-align:center;">When you have finished the skill test, please submit it via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/tests/${test.id}/${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Submit Skill Test</button></a></div>
-        <p style="font-size:16px;text-align:center;">Both links will be available on your profile page as well until ${format(schedule.date, 'MMM d, yyyy')}</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/tests/${test.id}/${candidate.job.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
+        <p style="font-size:16px;text-align:center;">When you have finished the skill test, please submit it via the "Submit Test" button in the skill test page.</p>
+        <p style="font-size:16px;text-align:center;">Test link will be available on your profile page until ${format(schedule.date, 'MMM d, yyyy')}</p>
       </div>
       `,
     };
@@ -490,25 +511,39 @@ export class AgencyHiringActionService {
           // pipelineCandidateRepository,
         } = this.transactionalRepositories(entityManager);
 
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          owner: session.user,
-          status: 'test_scheduled',
-          feedback: {
-            type: 'test-schedule',
-            data: {
-              date: schedule.date,
-              testId: schedule.testId,
-              job: candidate.job.id,
+        const scheduleData: any = {
+          date: schedule.date,
+          testId: schedule.testId,
+          job: candidate.job.id,
+        };
+
+        const feedback: PipelineCandidateStatusEntity['feedback'] = {
+          type: 'test-schedule',
+          data: scheduleData,
+        };
+
+        const lastLog = candidate.logs[candidate.logs.length - 1];
+        if (
+          lastLog.status === 'test_scheduled' &&
+          lastLog.feedback?.type === 'test-schedule'
+        ) {
+          await pipelineCandidateStatusRepository.update(
+            {
+              id: lastLog.id,
             },
-          },
-          message: 'Skill test scheduled',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
+            {
+              feedback,
+            },
+          );
+        } else {
+          await pipelineCandidateStatusRepository.save({
+            candidate,
+            owner: session.user,
+            status: 'test_scheduled',
+            feedback,
+            message: 'Skill test scheduled',
+          });
+        }
       },
     );
   }
@@ -551,8 +586,8 @@ export class AgencyHiringActionService {
 
     const clientCompany = job.client?.profile?.company_name;
 
-    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/shortlisted/${job.id}`;
-    const body = message.body.replace('[jobLink]', jobLink);
+    // const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/shortlisted/${job.id}`;
+    // const body = message.body.replace('[jobLink]', jobLink);
 
     const emailTemplate = {
       subject: `${agency.profile.company_name} has shortlisted you for ${job.title}`,
@@ -568,7 +603,7 @@ export class AgencyHiringActionService {
         job?.title ? `for ${job?.title}` : ''
       } ${clientCompany ? `at ${clientCompany}` : ''}</p>
       <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
+      <div style="margin-top: 20px; white-space: pre-wrap;">${message.body}</div>
       `,
     };
 

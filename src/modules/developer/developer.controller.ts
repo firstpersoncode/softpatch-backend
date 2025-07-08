@@ -762,4 +762,27 @@ export class DeveloperController {
   async fetchTest(@Param('testId') testId: string): Promise<AgencyTestEntity> {
     return this.developerHiringService.fetchTest(Number(testId));
   }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/submit-test')
+  async submitTestHiring(
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      submission: {
+        test_id: number;
+        repo_link: string;
+        app_link: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.developerHiringActionService.submitTest(
+      Number(candidateId),
+      body.submission,
+    );
+
+    return { message: 'Test submitted successfully' };
+  }
 }
