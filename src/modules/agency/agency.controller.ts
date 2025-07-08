@@ -711,6 +711,24 @@ export class AgencyController {
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/pipelines/:id/candidates/resync')
+  async resyncCandidatesInPipeline(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.resyncCandidatesInPipeline(
+      session,
+      Number(id),
+    );
+    return { message: 'Candidates resynced successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('hiring/pipelines/:id/candidates/:candidateId')
   async getCandidate(
     @Param('id') pipelineId: string,

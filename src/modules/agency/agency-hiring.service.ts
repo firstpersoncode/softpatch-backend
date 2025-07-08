@@ -264,7 +264,6 @@ export class AgencyHiringService {
               job,
               pipeline,
               developer: candidate,
-              status: null,
               logs: [],
               notes: [],
             });
@@ -611,14 +610,12 @@ export class AgencyHiringService {
         const {
           pipelineCandidateRepository,
           pipelineCandidateStatusRepository,
-          pipelineRepository,
         } = this.transactionalRepositories(entityManager);
 
         const newCandidate = await pipelineCandidateRepository.save({
           pipeline,
           job,
           developer: candidate,
-          // status: null,
           logs: [],
           notes: [],
         });
@@ -628,13 +625,6 @@ export class AgencyHiringService {
           status: 'candidate',
           message: 'Selected as "Candidate"',
         });
-
-        // newCandidate.status = status;
-        // newCandidate.logs = [status];
-        // await pipelineCandidateRepository.save(newCandidate);
-
-        pipeline.candidates = [...pipeline.candidates, newCandidate];
-        await pipelineRepository.save(pipeline);
       },
     );
   }
@@ -704,7 +694,7 @@ export class AgencyHiringService {
       const developers = groupByJob[jobId].map(
         (candidate: PipelineCandidateEntity) => candidate.developer,
       );
-      const rankedDevelopers = this.rankCandidates(job, developers);
+      const rankedDevelopers = this.rankCandidates(job, developers, false);
 
       // match candidate with ranked developer
       const matchedCandidates = rankedDevelopers.map((developer) => {
@@ -718,6 +708,99 @@ export class AgencyHiringService {
     }
 
     return rankedCandidates.map((c, i) => ({ ...c, rank: i + 1 }));
+  }
+
+  async resyncCandidatesInPipeline(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { id: pipelineId, agency: { id: agency.id } },
+      relations: {
+        jobs: {
+          frameworks: true,
+          optional_frameworks: true,
+        },
+        candidates: {
+          job: true,
+          developer: true,
+        },
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    const jobs = pipeline.jobs;
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const {
+          pipelineCandidateRepository,
+          pipelineCandidateStatusRepository,
+        } = this.transactionalRepositories(entityManager);
+
+        for (const job of jobs) {
+          const currentCandidates = pipeline.candidates.filter(
+            (c) => c.job.id === job.id,
+          );
+
+          const candidates = await this.developerRepository.find({
+            where:
+              currentCandidates.length > 0
+                ? {
+                    id: Not(In(currentCandidates.map((c) => c.developer.id))),
+                    agency: { id: agency.id },
+                  }
+                : {
+                    agency: { id: agency.id },
+                  },
+            relations: {
+              skills: {
+                framework: true,
+              },
+              experiences: {
+                frameworks: true,
+              },
+              projects: {
+                frameworks: true,
+              },
+            },
+          });
+
+          if (!candidates.length) {
+            continue;
+          }
+
+          const rankedCandidates = this.rankCandidates(job, candidates);
+
+          if (!rankedCandidates.length) {
+            continue;
+          }
+
+          for (const candidate of rankedCandidates) {
+            const newCandidate = await pipelineCandidateRepository.save({
+              pipeline,
+              job,
+              developer: candidate,
+              logs: [],
+              notes: [],
+            });
+
+            await pipelineCandidateStatusRepository.save({
+              candidate: newCandidate,
+              status: 'candidate',
+              message: 'Selected as "Candidate"',
+            });
+          }
+        }
+      },
+    );
   }
 
   async getCandidate(
@@ -783,6 +866,7 @@ export class AgencyHiringService {
   public rankCandidates(
     job: ClientJobEntity,
     developers: DeveloperEntity[],
+    filterUnmatched: boolean = true,
   ): Array<DeveloperEntity & { score: number }> {
     const matchingDevelopers = [];
 
@@ -790,14 +874,16 @@ export class AgencyHiringService {
     for (const developer of developers) {
       // Check experience requirement
       if (
-        !developer.profile?.years_of_experience ||
-        developer.profile.years_of_experience < job.years_of_experience
+        filterUnmatched &&
+        (!developer.profile?.years_of_experience ||
+          developer.profile.years_of_experience < job.years_of_experience)
       ) {
         continue;
       }
 
       // Check if developer has matching frameworks
       const developerFrameworks = this.getAllDeveloperFrameworks([developer]);
+
       const hasMatchingFramework = [
         ...job.frameworks,
         ...job.optional_frameworks,
@@ -808,6 +894,9 @@ export class AgencyHiringService {
       );
 
       if (hasMatchingFramework) {
+        const score = this.calculateScore(developer, job);
+        matchingDevelopers.push({ ...developer, score });
+      } else if (!filterUnmatched) {
         const score = this.calculateScore(developer, job);
         matchingDevelopers.push({ ...developer, score });
       }
