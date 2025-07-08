@@ -55,6 +55,7 @@ import { DeveloperHiringActionService } from './developer-hiring-action.service'
 import { DeveloperHiringService } from './developer-hiring.service';
 import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -658,16 +659,100 @@ export class DeveloperController {
   @Roles(['developer'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/candidates/:jobId')
+  async fetchCandidate(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('jobId') jobId: string,
+  ): Promise<PipelineCandidateEntity> {
+    return this.developerHiringService.fetchCandidate(session, Number(jobId));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, RolesGuard)
+  @Get('hiring/candidates/:candidateId/calendar')
+  async saveScheduleToCalendar(
+    @Param('candidateId') candidateId: string,
+  ): Promise<MessageDto> {
+    await this.developerHiringActionService.saveScheduleToCalendar(
+      Number(candidateId),
+    );
+
+    return { message: 'Schedule saved to calendar successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/candidates/:candidateId/msisdn')
+  async fetchMsisdn(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+  ): Promise<string> {
+    return this.developerHiringService.fetchMsisdn(
+      session,
+      Number(candidateId),
+    );
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/msisdn')
+  async confirmPhoneNumber(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body() body: { msisdn: string },
+  ): Promise<MessageDto> {
+    await this.developerHiringActionService.confirmPhoneNumber(
+      session,
+      Number(candidateId),
+      body.msisdn,
+    );
+
+    return { message: 'Phone number confirmed successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('hiring/candidates/:candidateId/jobs/:jobId')
   async readReachedOutEmail(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
     @Param('candidateId') candidateId: string,
     @Param('jobId') jobId: string,
   ): Promise<MessageDto> {
     await this.developerHiringActionService.readReachedOutEmail(
-      Number(candidateId),
+      session,
+      candidateId === 'NEW' ? null : Number(candidateId),
       Number(jobId),
     );
     return { message: 'Job read successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/tests')
+  async fetchTests(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<Array<AgencyTestEntity & { deadline: Date | null }>> {
+    return this.developerHiringService.fetchTests(session);
   }
 
   @Roles(['developer'])

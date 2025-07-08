@@ -330,21 +330,22 @@ export class AgencyHiringActionService {
     const formattedTimeEnd = `T${format(endTime, 'HHmm')}00`;
 
     const qs = new URLSearchParams();
-    qs.set('action', 'TEMPLATE');
-    qs.set('text', `Initial Screening Call - ${agency.profile.company_name}`);
+    qs.set('status', 'screening_scheduled');
+    qs.set('candidate', candidate.id.toString());
+    qs.set('job', candidate.job.id.toString());
+    qs.set('schedule_time', schedule.time);
+    qs.set('schedule_date', format(schedule.date, 'MM/dd/yyyy'));
+    qs.set('event', `Initial Screening Call - ${agency.profile.company_name}`);
     qs.set(
       'dates',
       `${formattedDate}${formattedTimeStart}/${formattedDate}${formattedTimeEnd}`,
     );
     qs.set('ctz', schedule.timezone);
-    qs.set('location', 'Online');
-    qs.set('sf', 'true');
-    qs.set('output', 'xml');
     if (schedule.method === 'video' && schedule.link) {
       qs.set('details', `Join the meeting at ${schedule.link}`);
     }
 
-    const calendarLink = `https://calendar.google.com/calendar/render?${qs.toString()}`;
+    const calendarLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/calendar?${qs.toString()}`;
 
     const methodInstructions = {
       phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via phone call.</p>
@@ -399,11 +400,13 @@ export class AgencyHiringActionService {
           status: 'screening_scheduled',
           feedback: {
             type: 'screening-schedule',
-            date: schedule.date,
-            time: schedule.time,
-            timezone: schedule.timezone,
-            method: schedule.method,
-            link: schedule.link,
+            data: {
+              date: schedule.date,
+              time: schedule.time,
+              timezone: schedule.timezone,
+              method: schedule.method,
+              link: schedule.link,
+            },
           },
           message: 'Screening scheduled',
         });
@@ -434,6 +437,7 @@ export class AgencyHiringActionService {
         developer: {
           user: true,
         },
+        job: true,
       },
     });
 
@@ -492,10 +496,11 @@ export class AgencyHiringActionService {
           status: 'test_scheduled',
           feedback: {
             type: 'test-schedule',
-            date: schedule.date,
-            testId: schedule.testId,
-            // link: `/skill-test/${schedule.testId}`,
-            // candidateLink: `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/skill-test/${schedule.testId}`,
+            data: {
+              date: schedule.date,
+              testId: schedule.testId,
+              job: candidate.job.id,
+            },
           },
           message: 'Skill test scheduled',
         });

@@ -18,22 +18,35 @@ import {
   AgencyTestEntity,
   AgencyTestRepository,
 } from 'src/entities/agency/agency_test.entity';
+import { In } from 'typeorm';
+import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { isBefore } from 'date-fns';
+import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
 
 @Injectable()
 export class DeveloperHiringService {
   constructor(
+    private readonly pipelineRepository: PipelineRepository,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
     private readonly developerRepository: DeveloperRepository,
     private readonly clientJobRepository: ClientJobRepository,
     private readonly agencyTestRepository: AgencyTestRepository,
+    private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
   ) {}
 
   async fetchCandidate(
-    candidateId: PipelineCandidateEntity['id'],
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    jobId: ClientJobEntity['id'],
   ): Promise<PipelineCandidateEntity> {
     return this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
+      where: {
+        developer: { id: session.user.entity.id },
+        job: { id: jobId },
+      },
       relations: {
+        logs: true,
         developer: {
           user: true,
         },
@@ -52,31 +65,25 @@ export class DeveloperHiringService {
     },
   ): Promise<ClientJobEntity[]> {
     // Get developer from session with all framework relations
-    const developer = await this.developerRepository.findOne({
-      where: { id: session.user.entity.id },
+    const developer = session.user.entity;
+
+    const pipelines = await this.pipelineRepository.find({
+      where: {
+        finished: false,
+      },
       relations: {
-        skills: {
-          framework: true,
-          history: {
-            tags: true,
-            skillTest: {
-              frameworks: true,
-            },
-          },
-        },
-        experiences: {
-          frameworks: true,
-        },
-        projects: {
-          frameworks: true,
-        },
+        jobs: true,
       },
     });
 
-    if (!developer) throw new BadRequestException('Developer is required');
+    const jobs = pipelines.map((pipeline) => pipeline.jobs).flat();
+    const jobIds = jobs.map((job) => job.id);
 
     // Query all jobs directly from database
     const allJobs = await this.clientJobRepository.find({
+      where: {
+        id: In(jobIds),
+      },
       relations: {
         frameworks: true,
         optional_frameworks: true,
@@ -126,7 +133,7 @@ export class DeveloperHiringService {
 
         return { job, score };
       })
-      .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
+      // .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
       .sort((a, b) => b.score - a.score) // Sort by score descending
       .map(({ job }) => job);
 
@@ -148,6 +155,59 @@ export class DeveloperHiringService {
     if (!job) throw new BadRequestException('Job is required');
 
     return job;
+  }
+
+  async fetchTests(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<Array<AgencyTestEntity & { deadline: Date | null }>> {
+    const candidates = await this.pipelineCandidateRepository.find({
+      where: {
+        developer: { id: session.user.entity.id },
+        pipeline: { finished: false },
+      },
+    });
+
+    if (!candidates.length) return [];
+
+    const statuses = await this.pipelineCandidateStatusRepository.find({
+      where: {
+        candidate: { id: In(candidates.map((candidate) => candidate.id)) },
+        status: 'test_scheduled',
+      },
+    });
+
+    if (!statuses.length) return [];
+
+    const testSchedules = statuses.filter(
+      (s) => s.feedback?.type === 'test-schedule' && !!s.feedback?.data,
+    );
+
+    const testIds = testSchedules.map((s) => s.feedback.data.testId);
+
+    const tests = await this.agencyTestRepository.find({
+      where: { id: In(testIds) },
+    });
+
+    const testsWithDeadline: Array<
+      AgencyTestEntity & { deadline: Date | null }
+    > = [];
+
+    tests.forEach((test) => {
+      const deadline = testSchedules.find(
+        (s) => s.feedback?.data?.testId === test.id,
+      );
+
+      testsWithDeadline.push({
+        ...test,
+        deadline: deadline?.feedback?.data?.date ?? null,
+      });
+    });
+
+    return testsWithDeadline.filter((test) => {
+      return !!test.deadline && isBefore(new Date(), new Date(test.deadline));
+    });
   }
 
   async fetchTest(
@@ -173,7 +233,7 @@ export class DeveloperHiringService {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-    jobId: ClientJobEntity['id'],
+    candidateId: PipelineCandidateEntity['id'],
   ): Promise<string> {
     const developer = await this.developerRepository.findOne({
       where: { id: session.user.entity.id },
@@ -190,7 +250,7 @@ export class DeveloperHiringService {
       throw new BadRequestException('Developer profile is required');
 
     const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { job: { id: jobId } },
+      where: { id: candidateId },
     });
 
     return profile.phonenumber ?? candidate?.phonenumber;
