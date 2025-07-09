@@ -18,7 +18,7 @@ import {
   AgencyTestEntity,
   AgencyTestRepository,
 } from 'src/entities/agency/agency_test.entity';
-import { In } from 'typeorm';
+import { ILike, In } from 'typeorm';
 import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { isBefore } from 'date-fns';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
@@ -63,6 +63,13 @@ export class DeveloperHiringService {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
+    filters: {
+      page: number;
+      limit: number;
+      frameworks?: string;
+      search?: string;
+      sortBy?: 'score' | 'updated_at';
+    },
   ): Promise<ClientJobEntity[]> {
     // Get developer from session with all framework relations
     const developer = session.user.entity;
@@ -79,11 +86,48 @@ export class DeveloperHiringService {
     const jobs = pipelines.map((pipeline) => pipeline.jobs).flat();
     const jobIds = jobs.map((job) => job.id);
 
+    let filterFrameworks = [];
+    // console.log(filters.frameworks);
+    if (filters.frameworks) {
+      filterFrameworks = filters.frameworks
+        .split(',')
+        .map((id) => parseInt(id.trim()))
+        .filter((id) => !isNaN(id));
+    }
+
+    const where: any = {
+      id: In(jobIds),
+      ...(filterFrameworks.length
+        ? {
+            frameworks: { id: In(filterFrameworks) },
+          }
+        : {}),
+    };
+
+    const wheres = [];
+
+    if (filters.search) {
+      wheres.push({
+        ...where,
+        title: ILike(`%${filters.search}%`),
+      });
+
+      wheres.push({
+        ...where,
+        client: {
+          profile: {
+            company_name: ILike(`%${filters.search}%`),
+          },
+        },
+      });
+    }
+
+    const skip = (Number(filters.page) - 1) * Number(filters.limit);
+    const take = Number(filters.limit);
+
     // Query all jobs directly from database
     const allJobs = await this.clientJobRepository.find({
-      where: {
-        id: In(jobIds),
-      },
+      where: wheres.length > 0 ? wheres : where,
       relations: {
         frameworks: true,
         optional_frameworks: true,
@@ -91,6 +135,8 @@ export class DeveloperHiringService {
           profile: true,
         },
       },
+      skip,
+      take,
     });
 
     if (!allJobs.length) {
@@ -134,10 +180,133 @@ export class DeveloperHiringService {
         return { job, score };
       })
       // .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
-      .sort((a, b) => b.score - a.score) // Sort by score descending
+      .sort((a, b) =>
+        filters.sortBy === 'score'
+          ? b.score - a.score
+          : new Date(b.job.updated_at || b.job.created_at).getTime() -
+            new Date(a.job.updated_at || a.job.created_at).getTime(),
+      ) // Sort by score descending
       .map(({ job }) => job);
 
     return scoredJobs;
+  }
+
+  async countJobs(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    filters: {
+      frameworks?: string;
+      search?: string;
+    },
+  ): Promise<number> {
+    const developer = session.user.entity;
+
+    const pipelines = await this.pipelineRepository.find({
+      where: {
+        finished: false,
+      },
+      relations: {
+        jobs: true,
+      },
+    });
+
+    const jobIds = pipelines
+      .map((pipeline) => pipeline.jobs)
+      .flat()
+      .map((job) => job.id);
+
+    let filterFrameworks = [];
+    if (filters.frameworks) {
+      filterFrameworks = filters.frameworks
+        .split(',')
+        .map((id) => parseInt(id.trim()))
+        .filter((id) => !isNaN(id));
+    }
+
+    const where: any = {
+      id: In(jobIds),
+      ...(filterFrameworks.length
+        ? {
+            frameworks: { id: In(filterFrameworks) },
+          }
+        : {}),
+    };
+
+    const wheres = [];
+
+    if (filters.search) {
+      wheres.push({
+        ...where,
+        title: ILike(`%${filters.search}%`),
+      });
+
+      wheres.push({
+        ...where,
+        client: {
+          profile: {
+            company_name: ILike(`%${filters.search}%`),
+          },
+        },
+      });
+    }
+
+    const allJobs = await this.clientJobRepository.find({
+      where: wheres.length > 0 ? wheres : where,
+      relations: {
+        frameworks: true,
+        optional_frameworks: true,
+        client: {
+          profile: true,
+        },
+      },
+    });
+
+    if (!allJobs.length) {
+      return 0;
+    }
+
+    // Get prioritized frameworks from developer profile
+    const prioritizedFrameworks = this.getPrioritizedFrameworks(developer);
+
+    // Count framework occurrences for frequency-based scoring
+    const frameworkCounts = new Map<number, number>();
+    prioritizedFrameworks.forEach((framework) => {
+      const count = frameworkCounts.get(framework.id) || 0;
+      frameworkCounts.set(framework.id, count + 1);
+    });
+
+    const uniqueFrameworkIds = Array.from(frameworkCounts.keys());
+
+    if (uniqueFrameworkIds.length === 0) {
+      // If developer has no frameworks, return all jobs
+      return allJobs.length;
+    }
+
+    // Filter and score jobs based on framework matching
+    const scoredJobs = allJobs
+      .map((job) => {
+        let score = 0;
+
+        // Score based on required frameworks
+        job.frameworks?.forEach((framework) => {
+          const count = frameworkCounts.get(framework.id) || 0;
+          score += count * 2; // Weight required frameworks higher
+        });
+
+        // Score based on optional frameworks
+        job.optional_frameworks?.forEach((framework) => {
+          const count = frameworkCounts.get(framework.id) || 0;
+          score += count; // Lower weight for optional frameworks
+        });
+
+        return { job, score };
+      })
+      // .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
+      .sort((a, b) => b.score - a.score) // Sort by score descending
+      .map(({ job }) => job);
+
+    return scoredJobs.length;
   }
 
   async fetchJob(jobId: ClientJobEntity['id']): Promise<ClientJobEntity> {

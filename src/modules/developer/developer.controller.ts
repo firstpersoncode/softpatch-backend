@@ -644,8 +644,34 @@ export class DeveloperController {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
+    @Query()
+    filters: {
+      page: number;
+      limit: number;
+      frameworks?: string;
+      search?: string;
+      sortBy?: 'score' | 'updated_at';
+    },
   ): Promise<ClientJobEntity[]> {
-    return this.developerHiringService.fetchJobs(session);
+    return this.developerHiringService.fetchJobs(session, filters);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs/count')
+  async countJobs(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Query()
+    filters: {
+      frameworks?: string;
+      search?: string;
+    },
+  ): Promise<number> {
+    return this.developerHiringService.countJobs(session, filters);
   }
 
   @Roles(['developer'])
