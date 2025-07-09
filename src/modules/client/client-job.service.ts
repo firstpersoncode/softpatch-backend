@@ -315,6 +315,7 @@ export class ClientJobService {
           custom_frameworks: customFrameworks,
           optional_frameworks: oframeworks,
           optional_custom_frameworks: ocustomFrameworks,
+          updated_at: new Date(),
         });
       },
     );
