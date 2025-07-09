@@ -33,7 +33,7 @@ export class PipelineCandidateNoteEntity {
   candidate: PipelineCandidateEntity;
 
   @ManyToOne(() => UserEntity, {
-    onDelete: 'SET NULL',
+    onDelete: 'CASCADE',
   })
   owner: UserEntity<AgencyEntity>;
 

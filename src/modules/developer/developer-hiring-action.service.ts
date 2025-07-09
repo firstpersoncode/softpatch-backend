@@ -403,8 +403,10 @@ export class DeveloperHiringActionService {
     candidateId: PipelineCandidateEntity['id'],
     submission: {
       test_id: AgencyTestEntity['id'];
+      job_id: ClientJobEntity['id'];
       repo_link?: string;
       app_link?: string;
+      note?: string;
     },
   ): Promise<void> {
     const candidate = await this.pipelineCandidateRepository.findOne({
@@ -467,7 +469,13 @@ export class DeveloperHiringActionService {
           owner: developer.user,
           feedback: {
             type: 'test-submitted',
-            data: submission,
+            data: {
+              test_id: Number(submission.test_id),
+              job_id: Number(submission.job_id),
+              repo_link: submission.repo_link,
+              app_link: submission.app_link,
+              note: submission.note,
+            },
           },
           message: 'Candidate has submitted the skill test',
         });

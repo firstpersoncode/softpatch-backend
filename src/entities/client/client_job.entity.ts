@@ -57,8 +57,11 @@ export class ClientJobEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  updated_at: Date;
+
   @ManyToOne(() => ClientEntity, (client) => client.jobs, {
-    onDelete: 'SET NULL',
+    onDelete: 'CASCADE',
   })
   client: ClientEntity;
 

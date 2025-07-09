@@ -56,6 +56,7 @@ import { DeveloperHiringService } from './developer-hiring.service';
 import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -644,8 +645,34 @@ export class DeveloperController {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
+    @Query()
+    filters: {
+      page: number;
+      limit: number;
+      frameworks?: string;
+      search?: string;
+      sortBy?: 'score' | 'updated_at';
+    },
   ): Promise<ClientJobEntity[]> {
-    return this.developerHiringService.fetchJobs(session);
+    return this.developerHiringService.fetchJobs(session, filters);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs/count')
+  async countJobs(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Query()
+    filters: {
+      frameworks?: string;
+      search?: string;
+    },
+  ): Promise<number> {
+    return this.developerHiringService.countJobs(session, filters);
   }
 
   @Roles(['developer'])
@@ -766,6 +793,22 @@ export class DeveloperController {
   @Roles(['developer'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/tests/:testId/:jobId/:candidateId/submissions')
+  async fetchTestSubmissions(
+    @Param('testId') testId: string,
+    @Param('jobId') jobId: string,
+    @Param('candidateId') candidateId: string,
+  ): Promise<PipelineCandidateStatusEntity[]> {
+    return this.developerHiringService.fetchTestSubmissions(
+      Number(testId),
+      Number(jobId),
+      Number(candidateId),
+    );
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('hiring/candidates/:candidateId/submit-test')
   async submitTestHiring(
     @Param('candidateId') candidateId: string,
@@ -773,8 +816,10 @@ export class DeveloperController {
     body: {
       submission: {
         test_id: number;
-        repo_link: string;
-        app_link: string;
+        job_id: number;
+        repo_link?: string;
+        app_link?: string;
+        note?: string;
       };
     },
   ): Promise<MessageDto> {

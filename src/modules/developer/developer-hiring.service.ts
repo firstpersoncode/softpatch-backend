@@ -9,7 +9,6 @@ import {
   DeveloperEntity,
   DeveloperRepository,
 } from 'src/entities/developer/developer.entity';
-import { FrameworkEntity } from 'src/entities/framework.entity';
 import {
   PipelineCandidateEntity,
   PipelineCandidateRepository,
@@ -18,10 +17,14 @@ import {
   AgencyTestEntity,
   AgencyTestRepository,
 } from 'src/entities/agency/agency_test.entity';
-import { In } from 'typeorm';
-import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { ILike, In } from 'typeorm';
+import {
+  PipelineCandidateStatusEntity,
+  PipelineCandidateStatusRepository,
+} from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { isBefore } from 'date-fns';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
+import { AgencyHiringService } from '../agency/agency-hiring.service';
 
 @Injectable()
 export class DeveloperHiringService {
@@ -32,6 +35,7 @@ export class DeveloperHiringService {
     private readonly clientJobRepository: ClientJobRepository,
     private readonly agencyTestRepository: AgencyTestRepository,
     private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
+    private readonly agencyHiringService: AgencyHiringService,
   ) {}
 
   async fetchCandidate(
@@ -63,6 +67,13 @@ export class DeveloperHiringService {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
+    filters: {
+      page: number;
+      limit: number;
+      frameworks?: string;
+      search?: string;
+      sortBy?: 'score' | 'updated_at';
+    },
   ): Promise<ClientJobEntity[]> {
     // Get developer from session with all framework relations
     const developer = session.user.entity;
@@ -79,11 +90,143 @@ export class DeveloperHiringService {
     const jobs = pipelines.map((pipeline) => pipeline.jobs).flat();
     const jobIds = jobs.map((job) => job.id);
 
+    let filterFrameworks = [];
+    // console.log(filters.frameworks);
+    if (filters.frameworks) {
+      filterFrameworks = filters.frameworks
+        .split(',')
+        .map((id) => parseInt(id.trim()))
+        .filter((id) => !isNaN(id));
+    }
+
+    const where: any = {
+      id: In(jobIds),
+      ...(filterFrameworks.length
+        ? {
+            frameworks: { id: In(filterFrameworks) },
+          }
+        : {}),
+    };
+
+    const wheres = [];
+
+    if (filters.search) {
+      wheres.push({
+        ...where,
+        title: ILike(`%${filters.search}%`),
+      });
+
+      wheres.push({
+        ...where,
+        client: {
+          profile: {
+            company_name: ILike(`%${filters.search}%`),
+          },
+        },
+      });
+    }
+
+    const skip = (Number(filters.page) - 1) * Number(filters.limit);
+    const take = Number(filters.limit);
+
     // Query all jobs directly from database
     const allJobs = await this.clientJobRepository.find({
-      where: {
-        id: In(jobIds),
+      where: wheres.length > 0 ? wheres : where,
+      relations: {
+        frameworks: true,
+        optional_frameworks: true,
+        client: {
+          profile: true,
+        },
       },
+      skip,
+      take,
+    });
+
+    if (!allJobs.length) {
+      return [];
+    }
+
+    // Filter and score jobs based on framework matching
+    const scoredJobs = allJobs
+      .map((job) => {
+        const score = this.agencyHiringService.calculateScore(developer, job);
+        return { job, score };
+      })
+      // .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
+      .sort((a, b) =>
+        filters.sortBy === 'score'
+          ? b.score - a.score
+          : new Date(b.job.updated_at || b.job.created_at).getTime() -
+            new Date(a.job.updated_at || a.job.created_at).getTime(),
+      ) // Sort by score descending
+      .map(({ job }) => job);
+
+    return scoredJobs;
+  }
+
+  async countJobs(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    filters: {
+      frameworks?: string;
+      search?: string;
+    },
+  ): Promise<number> {
+    // const developer = session.user.entity;
+
+    const pipelines = await this.pipelineRepository.find({
+      where: {
+        finished: false,
+      },
+      relations: {
+        jobs: true,
+      },
+    });
+
+    const jobIds = pipelines
+      .map((pipeline) => pipeline.jobs)
+      .flat()
+      .map((job) => job.id);
+
+    let filterFrameworks = [];
+    if (filters.frameworks) {
+      filterFrameworks = filters.frameworks
+        .split(',')
+        .map((id) => parseInt(id.trim()))
+        .filter((id) => !isNaN(id));
+    }
+
+    const where: any = {
+      id: In(jobIds),
+      ...(filterFrameworks.length
+        ? {
+            frameworks: { id: In(filterFrameworks) },
+          }
+        : {}),
+    };
+
+    const wheres = [];
+
+    if (filters.search) {
+      wheres.push({
+        ...where,
+        title: ILike(`%${filters.search}%`),
+      });
+
+      wheres.push({
+        ...where,
+        client: {
+          profile: {
+            company_name: ILike(`%${filters.search}%`),
+          },
+        },
+      });
+    }
+
+    const allJobs = await this.clientJobRepository.find({
+      where: wheres.length > 0 ? wheres : where,
       relations: {
         frameworks: true,
         optional_frameworks: true,
@@ -93,51 +236,7 @@ export class DeveloperHiringService {
       },
     });
 
-    if (!allJobs.length) {
-      return [];
-    }
-
-    // Get prioritized frameworks from developer profile
-    const prioritizedFrameworks = this.getPrioritizedFrameworks(developer);
-
-    // Count framework occurrences for frequency-based scoring
-    const frameworkCounts = new Map<number, number>();
-    prioritizedFrameworks.forEach((framework) => {
-      const count = frameworkCounts.get(framework.id) || 0;
-      frameworkCounts.set(framework.id, count + 1);
-    });
-
-    const uniqueFrameworkIds = Array.from(frameworkCounts.keys());
-
-    if (uniqueFrameworkIds.length === 0) {
-      // If developer has no frameworks, return all jobs
-      return allJobs;
-    }
-
-    // Filter and score jobs based on framework matching
-    const scoredJobs = allJobs
-      .map((job) => {
-        let score = 0;
-
-        // Score based on required frameworks
-        job.frameworks?.forEach((framework) => {
-          const count = frameworkCounts.get(framework.id) || 0;
-          score += count * 2; // Weight required frameworks higher
-        });
-
-        // Score based on optional frameworks
-        job.optional_frameworks?.forEach((framework) => {
-          const count = frameworkCounts.get(framework.id) || 0;
-          score += count; // Lower weight for optional frameworks
-        });
-
-        return { job, score };
-      })
-      // .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
-      .sort((a, b) => b.score - a.score) // Sort by score descending
-      .map(({ job }) => job);
-
-    return scoredJobs;
+    return allJobs.length;
   }
 
   async fetchJob(jobId: ClientJobEntity['id']): Promise<ClientJobEntity> {
@@ -240,6 +339,27 @@ export class DeveloperHiringService {
     return test;
   }
 
+  async fetchTestSubmissions(
+    testId: AgencyTestEntity['id'],
+    jobId: ClientJobEntity['id'],
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<PipelineCandidateStatusEntity[]> {
+    const logs = await this.pipelineCandidateStatusRepository.find({
+      where: { candidate: { id: candidateId }, status: 'test_scheduled' },
+    });
+
+    console.log(JSON.stringify(logs, null, 2));
+
+    const submissions = logs.filter(
+      (log) =>
+        log.feedback?.type === 'test-submitted' &&
+        log.feedback?.data?.test_id === testId &&
+        log.feedback?.data?.job_id === jobId,
+    );
+
+    return submissions;
+  }
+
   async fetchMsisdn(
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
@@ -265,81 +385,5 @@ export class DeveloperHiringService {
     });
 
     return profile.phonenumber ?? candidate?.phonenumber;
-  }
-
-  private getPrioritizedFrameworks(
-    developer: DeveloperEntity,
-  ): FrameworkEntity[] {
-    const currentSkills =
-      developer.skills
-        ?.filter((skill) => !!skill.framework)
-        ?.map((skill) => skill.framework) || [];
-
-    const currentTags =
-      developer.skills
-        ?.filter((skill) => !!skill.history?.length)
-        ?.map((skill) => skill.history.map((history) => history.tags).flat())
-        .flat() || [];
-
-    const historySkills =
-      developer.skills
-        ?.filter((skill) => !!skill.history?.length)
-        ?.map((skill) =>
-          skill.history
-            .filter((history) => !!history.skillTest?.frameworks?.length)
-            .map((history) => history.skillTest.frameworks)
-            .flat(),
-        )
-        .flat() || [];
-
-    const experiencedSkills =
-      developer.experiences
-        ?.filter((experience) => !!experience.frameworks?.length)
-        ?.map((experience) => experience.frameworks)
-        .flat() || [];
-
-    const projectSkills =
-      developer.projects
-        ?.filter((project) => !!project.frameworks?.length)
-        ?.map((project) => project.frameworks)
-        .flat() || [];
-
-    const allSkills = [
-      ...currentSkills,
-      ...historySkills,
-      ...currentTags,
-      ...experiencedSkills,
-      ...projectSkills,
-    ];
-
-    // Count occurrences of each framework
-    const frameworkCounts = new Map<
-      number,
-      { framework: FrameworkEntity; count: number }
-    >();
-
-    allSkills.forEach((framework) => {
-      const existing = frameworkCounts.get(framework.id);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        frameworkCounts.set(framework.id, { framework, count: 1 });
-      }
-    });
-
-    // Sort by count (descending) and return the frameworks in sorted order
-    const sortedFrameworkEntries = Array.from(frameworkCounts.values()).sort(
-      (a, b) => b.count - a.count,
-    );
-
-    // Return frameworks in order, with duplicates based on their count
-    const result: FrameworkEntity[] = [];
-    sortedFrameworkEntries.forEach(({ framework, count }) => {
-      for (let i = 0; i < count; i++) {
-        result.push(framework);
-      }
-    });
-
-    return result;
   }
 }

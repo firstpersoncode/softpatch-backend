@@ -2,24 +2,15 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 // import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
-import {
-  ClientJobEntity,
-  ClientJobRepository,
-} from 'src/entities/client/client_job.entity';
-import { DeveloperRepository } from 'src/entities/developer/developer.entity';
+import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import {
   PipelineEntity,
   PipelineRepository,
 } from 'src/entities/pipeline/pipeline.entity';
-import { EntityManager } from 'typeorm';
 import {
   PipelineCandidateEntity,
   PipelineCandidateRepository,
 } from 'src/entities/pipeline/pipeline_candidate.entity';
-import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
-import { PipelineCandidateNoteRepository } from 'src/entities/pipeline/pipeline_candidate-note.entity';
-import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
 import { ClientEntity } from 'src/entities/client/client.entity';
 import { AgencyHiringService } from '../agency/agency-hiring.service';
 
@@ -28,12 +19,6 @@ export class ClientHiringService {
   constructor(
     private readonly pipelineRepository: PipelineRepository,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
-    private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
-    private readonly pipelineCandidateNoteRepository: PipelineCandidateNoteRepository,
-    private readonly pipelineCandidateNoteFileRepository: PipelineCandidateNoteFileRepository,
-    private readonly developerRepository: DeveloperRepository,
-    private readonly clientJobRepository: ClientJobRepository,
-    private readonly entityTransactionService: EntityTransactionService,
     private readonly agencyHiringService: AgencyHiringService,
   ) {}
 
@@ -182,6 +167,7 @@ export class ClientHiringService {
       const rankedDevelopers = this.agencyHiringService.rankCandidates(
         job,
         developers,
+        false,
       );
 
       // match candidate with ranked developer
@@ -256,21 +242,5 @@ export class ClientHiringService {
     }
 
     return candidate;
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      pipelineRepository: this.pipelineRepository.transactional(entityManager),
-      pipelineCandidateRepository:
-        this.pipelineCandidateRepository.transactional(entityManager),
-      pipelineCandidateStatusRepository:
-        this.pipelineCandidateStatusRepository.transactional(entityManager),
-      pipelineCandidateNoteRepository:
-        this.pipelineCandidateNoteRepository.transactional(entityManager),
-      pipelineCandidateNoteFileRepository:
-        this.pipelineCandidateNoteFileRepository.transactional(entityManager),
-      clientJobRepository:
-        this.clientJobRepository.transactional(entityManager),
-    };
   }
 }

@@ -45,7 +45,7 @@ export class AgencyTestEntity {
   }[];
 
   @ManyToOne(() => AgencyEntity, (agency) => agency.tests, {
-    onDelete: 'SET NULL',
+    onDelete: 'CASCADE',
   })
   agency: AgencyEntity;
 

@@ -942,6 +942,37 @@ export class AgencyController {
   @Roles(['agency'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('hiring/candidates/:candidateId/schedule-screening/:scheduleId')
+  async updateScreeningSchedule(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Param('scheduleId') scheduleId: string,
+    @Body()
+    body: {
+      schedule: {
+        date: Date;
+        time: string;
+        timezone: string;
+        method: 'phone' | 'video';
+        link: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.updateScreeningSchedule(
+      session,
+      Number(candidateId),
+      Number(scheduleId),
+      body.schedule,
+    );
+    return { message: 'Screening schedule updated successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('hiring/candidates/:candidateId/skill-test')
   async scheduleSkillTest(
     @Session('agency')

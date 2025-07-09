@@ -608,6 +608,37 @@ export class ClientController {
   @Roles(['client'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('hiring/candidates/:candidateId/schedule-interview/:scheduleId')
+  async updateInterviewSchedule(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Param('scheduleId') scheduleId: string,
+    @Body()
+    body: {
+      schedule: {
+        date: Date;
+        time: string;
+        timezone: string;
+        method: 'phone' | 'video';
+        link: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.clientHiringActionService.updateInterviewSchedule(
+      session,
+      Number(candidateId),
+      Number(scheduleId),
+      body.schedule,
+    );
+    return { message: 'Interview schedule updated successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('hiring/candidates/:candidateId/onboarding')
   async sendOnboardingEmail(
     @Session('client')
