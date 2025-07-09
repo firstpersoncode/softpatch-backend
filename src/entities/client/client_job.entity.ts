@@ -61,7 +61,7 @@ export class ClientJobEntity {
   updated_at: Date;
 
   @ManyToOne(() => ClientEntity, (client) => client.jobs, {
-    onDelete: 'SET NULL',
+    onDelete: 'CASCADE',
   })
   client: ClientEntity;
 

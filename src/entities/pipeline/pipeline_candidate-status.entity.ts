@@ -20,7 +20,7 @@ export class PipelineCandidateStatusEntity {
   id: number;
 
   @ManyToOne(() => UserEntity, {
-    onDelete: 'SET NULL',
+    onDelete: 'CASCADE',
   })
   owner: UserEntity<AgencyEntity>;
 

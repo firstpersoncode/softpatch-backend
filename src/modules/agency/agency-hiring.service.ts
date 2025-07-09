@@ -943,11 +943,31 @@ export class AgencyHiringService {
     return allFrameworks;
   }
 
-  private calculateScore(
+  public calculateScore(
     developer: DeveloperEntity,
     job: ClientJobEntity,
   ): number {
     let score = 0;
+
+    if (developer.profile?.setting_status === 'available') {
+      score += 25;
+    }
+
+    if (developer.profile?.years_of_experience > job.years_of_experience) {
+      score += 25;
+    }
+
+    if (developer.profile?.country === job.location) {
+      score += 25;
+    }
+
+    if (developer.profile?.setting_location === job.location) {
+      score += 25;
+    }
+
+    if (developer.profile?.setting_work_setup === job.work_setup) {
+      score += 25;
+    }
 
     const jobFrameworkIds = new Set<number>(
       [...job.frameworks, ...job.optional_frameworks].map((f) => f.id),
