@@ -251,12 +251,12 @@ export class SchedulerProfileCompletionService
       html: `
         <div style="text-align: left;">
           <span style="vertical-align: middle;">
-            <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
           </span>
           <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
         </div>
         <p style="text-align:center;font-size:24px;font-weight:600;">You're Almost There!</p>
-        <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
         <p style="text-align:center;">${notification.payload.message}</p>
         <div style="text-align:center;margin-top:20px;">
           <a href="${profileUrl}" target="_blank">
