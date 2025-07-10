@@ -315,12 +315,12 @@ export class AdminUsersService {
           html: `
           <div style="text-align: left;">
             <span style="vertical-align: middle;">
-              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
             </span>
             <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
           </div>
           <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as an Admin of Softpatch!</p>
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
           <p style="text-align:center;">Use the following credentials to sign up.</p>
           <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
@@ -398,12 +398,12 @@ export class AdminUsersService {
           html: `
           <div style="text-align: left;">
             <span style="vertical-align: middle;">
-              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
             </span>
             <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
           </div>
           <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as an Agency of Softpatch!</p>
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
           <p style="text-align:center;">Use the following credentials to sign up.</p>
           <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
@@ -488,12 +488,12 @@ export class AdminUsersService {
           html: `
           <div style="text-align: left;">
             <span style="vertical-align: middle;">
-              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
             </span>
             <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
           </div>
           <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as a Developer of Softpatch!</p>
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
           <p style="text-align:center;">Use the following credentials to sign up.</p>
           <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
@@ -571,13 +571,13 @@ export class AdminUsersService {
           html: `
           <div style="text-align: left;">
             <span style="vertical-align: middle;">
-              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
             </span>
             <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
           </div>
           <p style="text-align
 :center;font-size:24px;font-weight:600;">You are invited as a Client of Softpatch!</p>
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
           <p style="text-align:center;">Use the following credentials to sign up.</p>
           <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>

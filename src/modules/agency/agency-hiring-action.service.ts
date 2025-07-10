@@ -246,12 +246,12 @@ export class AgencyHiringActionService {
       html: `
       <div style="text-align: left;">
         <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
         </span>
         <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
       </div>
       <p style="text-align:center;font-size:24px;font-weight:600;">You have a new opportunity from ${agency.profile.company_name}!</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
       `,
     };
@@ -368,12 +368,12 @@ export class AgencyHiringActionService {
       html: `
       <div style="text-align: left;">
         <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
         </span>
         <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
       </div>
       <p style="text-align:center;font-size:24px;font-weight:600;">You have an initial screening scheduled.</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px;">
         <p style="font-size:18px;text-align:center;">${agency.profile.company_name} has scheduled an initial screening for you.</p>
         <p style="font-size:14px;font-weight:600;text-align:center;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
@@ -542,12 +542,12 @@ export class AgencyHiringActionService {
       html: `
       <div style="text-align: left;">
         <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
         </span>
         <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
       </div>
       <p style="text-align:center;font-size:24px;font-weight:600;">You have an initial screening scheduled.</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px;">
         <p style="font-size:18px;text-align:center;">${agency.profile.company_name} has updated the initial screening schedule for you.</p>
         <p style="font-size:14px;font-weight:600;text-align:center;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
@@ -612,12 +612,12 @@ export class AgencyHiringActionService {
       html: `
       <div style="text-align: left;">
         <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
         </span>
         <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
       </div>
       <p style="text-align:center;font-size:24px;font-weight:600;">You have a new skill test scheduled.</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px;">
         <p style="font-size:18px;text-align:center;">${agency.profile.company_name} has assigned ${test.title} skill test for you.</p>
         <p style="font-size:14px;font-weight:600;text-align:center;">Please complete the skill test by ${format(schedule.date, 'MMM d, yyyy')}</p>
@@ -726,14 +726,14 @@ export class AgencyHiringActionService {
       html: `
       <div style="text-align: left;">
         <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
         </span>
         <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
       </div>
       <p style="text-align:center;font-size:24px;font-weight:600;">You have been shortlisted ${
         job?.title ? `for ${job?.title}` : ''
       } ${clientCompany ? `at ${clientCompany}` : ''}</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px; white-space: pre-wrap;">${message.body}</div>
       `,
     };
@@ -806,14 +806,14 @@ export class AgencyHiringActionService {
       html: `
       <div style="text-align: left;">
         <span style="vertical-align: middle;">
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
         </span>
         <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
       </div>
       <p style="text-align:center;font-size:24px;font-weight:600;">You have been rejected ${
         job?.title ? `for ${job?.title}` : ''
       } ${clientCompany ? `at ${clientCompany}` : ''}</p>
-      <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
       `,
     };

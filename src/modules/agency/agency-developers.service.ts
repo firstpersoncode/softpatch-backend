@@ -367,12 +367,12 @@ export class AgencyDevelopersService {
           html: `
           <div style="text-align: left;">
             <span style="vertical-align: middle;">
-              <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
             </span>
             <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
           </div>
           <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${session.user.entity.profile.company_name}!</p>
-          <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
           <p style="text-align:center;">Use the following credentials to sign up.</p>
           <p style="text-align:center;">Email: <strong style="font-size: 18px;">${user.username}</strong></p>
           <p style="text-align:center;">Password: <strong style="font-size: 18px;">${isNewUser ? password : 'If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.'}</strong></p>
@@ -421,12 +421,12 @@ export class AgencyDevelopersService {
         html: `
         <div style="text-align: left;">
           <span style="vertical-align: middle;">
-            <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
           </span>
           <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
         </div>
         <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${session.user.entity.profile.company_name}!</p>
-        <img src="https://softpatch-notifications.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
         <p style="text-align:center;">Use the following credentials to sign up.</p>
         <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
         <p style="text-align:center;">Password: <strong style="font-size: 18px;">If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.</strong></p>
