@@ -35,7 +35,7 @@ export class DeveloperSkillEntity {
   history: DeveloperSkillHistoryEntity[];
 
   @ManyToOne(() => FrameworkEntity, {
-    onDelete: 'SET NULL',
+    onDelete: 'CASCADE',
     nullable: true,
   })
   framework: FrameworkEntity;

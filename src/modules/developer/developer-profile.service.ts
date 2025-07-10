@@ -88,20 +88,20 @@ export class DeveloperProfileService {
             body.projects,
           );
 
-        if (body.agency?.id)
-          await this.saveAgency(
-            entity,
-            developerRepository,
-            agencyRepository,
-            body.agency.id,
-          );
-        else if (entity.agency?.id)
-          await developerRepository.update(
-            { id: entity.id },
-            {
-              agency: null,
-            },
-          );
+        // if (body.agency?.id)
+        //   await this.saveAgency(
+        //     entity,
+        //     developerRepository,
+        //     agencyRepository,
+        //     body.agency.id,
+        //   );
+        // else if (entity.agency?.id)
+        //   await developerRepository.update(
+        //     { id: entity.id },
+        //     {
+        //       agency: null,
+        //     },
+        //   );
 
         const profile = {
           name: body.profile.name,
@@ -268,7 +268,6 @@ export class DeveloperProfileService {
   } {
     const entity = developer;
     const profile = entity.profile;
-    if (!profile) return { total: 0, missing: [] };
     let total = 0;
 
     const totalBasicFields = 35;
@@ -290,29 +289,68 @@ export class DeveloperProfileService {
       };
     });
 
-    const missingFields = [];
-
-    basicFields.forEach((field) => {
-      if (!!profile?.[field.field]) total += field.value;
-      else missingFields.push(field);
-    });
-
-    if (entity?.educations?.length > 0) total += 10;
-    else
-      missingFields.push({
+    let missingFields = [
+      ...basicFields,
+      {
         field: 'educations',
         value: 10,
-      });
-
-    if (entity?.certifications?.length > 0) total += 10;
-    else
-      missingFields.push({
+      },
+      {
         field: 'certifications',
         value: 10,
-      });
+      },
+      {
+        field: 'experiences',
+        value: 7.5,
+      },
+      {
+        field: 'experiences.frameworks',
+        value: 7.5,
+      },
+      {
+        field: 'projects',
+        value: 7.5,
+      },
+      {
+        field: 'projects.frameworks',
+        value: 7.5,
+      },
+      {
+        field: 'skills',
+        value: 15,
+      },
+    ];
+
+    if (!profile) {
+      return {
+        total: 0,
+        missing: missingFields,
+      };
+    }
+
+    basicFields.forEach((field) => {
+      if (!!profile?.[field.field]) {
+        total += field.value;
+        missingFields = missingFields.filter((f) => f.field !== field.field);
+      }
+    });
+
+    if (entity?.educations?.length > 0) {
+      const field = missingFields.find((f) => f.field === 'educations');
+      total += field.value;
+      missingFields = missingFields.filter((f) => f.field !== field.field);
+    }
+
+    if (entity?.certifications?.length > 0) {
+      const field = missingFields.find((f) => f.field === 'certifications');
+      total += field.value;
+      missingFields = missingFields.filter((f) => f.field !== field.field);
+    }
 
     if (entity?.experiences?.length > 0) {
-      total += 7.5;
+      const field = missingFields.find((f) => f.field === 'experiences');
+      total += field.value;
+      missingFields = missingFields.filter((f) => f.field !== field.field);
       const frameworks = entity.experiences.reduce((acc, experience) => {
         if (experience.frameworks) {
           experience.frameworks.forEach((framework) => {
@@ -323,20 +361,19 @@ export class DeveloperProfileService {
         }
         return acc;
       }, []);
-      if (frameworks.length > 0) total += 7.5;
-      else
-        missingFields.push({
-          field: 'experiences.frameworks',
-          value: 7.5,
-        });
-    } else
-      missingFields.push({
-        field: 'experiences',
-        value: 15,
-      });
+      if (frameworks.length > 0) {
+        const field = missingFields.find(
+          (f) => f.field === 'experiences.frameworks',
+        );
+        total += field.value;
+        missingFields = missingFields.filter((f) => f.field !== field.field);
+      }
+    }
 
     if (entity?.projects?.length > 0) {
-      total += 7.5;
+      const field = missingFields.find((f) => f.field === 'projects');
+      total += field.value;
+      missingFields = missingFields.filter((f) => f.field !== field.field);
       const frameworks = entity.projects.reduce((acc, project) => {
         if (project.frameworks) {
           project.frameworks.forEach((framework) => {
@@ -347,24 +384,20 @@ export class DeveloperProfileService {
         }
         return acc;
       }, []);
-      if (frameworks.length > 0) total += 7.5;
-      else
-        missingFields.push({
-          field: 'projects.frameworks',
-          value: 7.5,
-        });
-    } else
-      missingFields.push({
-        field: 'projects',
-        value: 15,
-      });
+      if (frameworks.length > 0) {
+        const field = missingFields.find(
+          (f) => f.field === 'projects.frameworks',
+        );
+        total += field.value;
+        missingFields = missingFields.filter((f) => f.field !== field.field);
+      }
+    }
 
-    if (entity?.skills?.length > 0) total += 15;
-    else
-      missingFields.push({
-        field: 'skills',
-        value: 15,
-      });
+    if (entity?.skills?.length > 0) {
+      const field = missingFields.find((f) => f.field === 'skills');
+      total += field.value;
+      missingFields = missingFields.filter((f) => f.field !== field.field);
+    }
 
     return {
       total,

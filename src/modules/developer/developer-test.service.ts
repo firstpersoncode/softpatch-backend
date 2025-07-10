@@ -1,40 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { EntityManager, In } from 'typeorm';
-import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { TaskDto, TestsFiltersDto } from './developer.dtos';
-import {
-  DeveloperEntity,
-  DeveloperRepository,
-} from 'src/entities/developer/developer.entity';
+import { SkillTestWithQuestionsCount, TestsFiltersDto } from './developer.dtos';
+import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
   SkillTestEntity,
   SkillTestRepository,
 } from 'src/entities/skill-test/skill-test.entity';
-import {
-  FrameworkEntity,
-  FrameworkRepository,
-} from 'src/entities/framework.entity';
-import { DeveloperSkillRepository } from 'src/entities/developer/developer_skill.entity';
-import { DeveloperSkillHistoryRepository } from 'src/entities/developer/developer_skill-history.entity';
+import { FrameworkEntity } from 'src/entities/framework.entity';
 
 // import NodeSchedule from 'node-schedule';
 @Injectable()
 export class DeveloperTestService {
-  constructor(
-    private readonly developerRepository: DeveloperRepository,
-    private readonly skillTestRepository: SkillTestRepository,
-    private readonly developerSkillRepository: DeveloperSkillRepository,
-    private readonly developerSkillHistoryRepository: DeveloperSkillHistoryRepository,
-    private readonly frameworkRepository: FrameworkRepository,
-    private readonly entityTransactionService: EntityTransactionService,
-  ) {}
+  constructor(private readonly skillTestRepository: SkillTestRepository) {}
 
   async getTests(
     session: SessionEntity & { user: UserEntity<DeveloperEntity> },
     filters: TestsFiltersDto,
-  ): Promise<SkillTestEntity[]> {
+  ): Promise<SkillTestWithQuestionsCount[]> {
     const query = this.skillTestRepository
       .createQueryBuilder('skill_test')
       .leftJoinAndSelect('skill_test.tasks', 'tasks')
@@ -75,36 +58,63 @@ export class DeveloperTestService {
     query.skip(skip).take(limit);
 
     const suggested = await this.getPrioritizedFrameworks(session.user.entity);
-    const suggestedSkillIds = suggested.map((skill) => skill.id);
 
-    if (suggestedSkillIds.length > 0) {
+    // Count framework occurrences for frequency-based scoring
+    const frameworkCounts = new Map<number, number>();
+    suggested.forEach((skill) => {
+      const count = frameworkCounts.get(skill.id) || 0;
+      frameworkCounts.set(skill.id, count + 1);
+    });
+
+    const uniqueSkillIds = Array.from(frameworkCounts.keys());
+
+    if (uniqueSkillIds.length > 0) {
+      // Build CASE statement for framework frequency scoring
+      const frameworkScoreCase = Array.from(frameworkCounts.entries())
+        .map(([frameworkId, count]) => `WHEN ${frameworkId} THEN ${count}`)
+        .join(' ');
+
       query
         .addSelect(
-          `CASE WHEN frameworks.id IN (:...suggestedIds) OR tags.id IN (:...suggestedIds) THEN 1 ELSE 2 END`,
-          'framework_priority',
+          `(
+            COALESCE((
+              SELECT SUM(CASE stf."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+              FROM skill_tests_frameworks_frameworks stf
+              WHERE stf."skillTestsId" = skill_test.id AND stf."frameworksId" IN (:...suggestedIds)
+            ), 0) +
+            COALESCE((
+              SELECT SUM(CASE stt."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+              FROM skill_tests_tags_frameworks stt
+              WHERE stt."skillTestsId" = skill_test.id AND stt."frameworksId" IN (:...suggestedIds)
+            ), 0)
+          )`,
+          'framework_score',
         )
-        .setParameter('suggestedIds', suggestedSkillIds)
-        .orderBy('framework_priority', 'ASC')
+        .setParameter('suggestedIds', uniqueSkillIds)
+        .orderBy('framework_score', 'DESC')
         .addOrderBy('skill_test.created_at', 'DESC');
     } else {
       query.orderBy('skill_test.created_at', 'DESC');
     }
 
-    const result = await query.getMany();
+    const skillTests = await query.getMany();
 
-    if (result.length) {
-      result.forEach((test) => {
-        test.tasks.forEach((task) => {
-          task.questions.forEach((question) => {
-            question.options.forEach((option) => {
-              option.value = undefined;
-            });
-          });
+    const result: SkillTestWithQuestionsCount[] = [];
+
+    if (skillTests.length) {
+      skillTests.forEach((test) => {
+        result.push({
+          ...test,
+          tasks: test.tasks.map((task) => ({
+            ...task,
+            questions: undefined,
+            questions_count: task.questions.length,
+          })),
         });
       });
     }
 
-    return result;
+    return result as SkillTestWithQuestionsCount[];
   }
 
   async countTests(
@@ -144,10 +154,49 @@ export class DeveloperTestService {
       }
     }
 
+    // Apply the same framework frequency logic as getTests for consistent counting
+    const suggested = await this.getPrioritizedFrameworks(session.user.entity);
+
+    // Count framework occurrences for frequency-based scoring
+    const frameworkCounts = new Map<number, number>();
+    suggested.forEach((skill) => {
+      const count = frameworkCounts.get(skill.id) || 0;
+      frameworkCounts.set(skill.id, count + 1);
+    });
+
+    const uniqueSkillIds = Array.from(frameworkCounts.keys());
+
+    if (uniqueSkillIds.length > 0) {
+      // Build CASE statement for framework frequency scoring
+      const frameworkScoreCase = Array.from(frameworkCounts.entries())
+        .map(([frameworkId, count]) => `WHEN ${frameworkId} THEN ${count}`)
+        .join(' ');
+
+      query
+        .addSelect(
+          `(
+            COALESCE((
+              SELECT SUM(CASE stf."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+              FROM skill_tests_frameworks_frameworks stf
+              WHERE stf."skillTestsId" = skill_test.id AND stf."frameworksId" IN (:...suggestedIds)
+            ), 0) +
+            COALESCE((
+              SELECT SUM(CASE stt."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+              FROM skill_tests_tags_frameworks stt
+              WHERE stt."skillTestsId" = skill_test.id AND stt."frameworksId" IN (:...suggestedIds)
+            ), 0)
+          )`,
+          'framework_score',
+        )
+        .setParameter('suggestedIds', uniqueSkillIds);
+    }
+
     return query.getCount();
   }
 
-  async getTest(id: SkillTestEntity['id']): Promise<SkillTestEntity> {
+  async getTest(
+    id: SkillTestEntity['id'],
+  ): Promise<SkillTestWithQuestionsCount> {
     const skillTest = await this.skillTestRepository.findOne({
       where: { id },
       relations: {
@@ -157,17 +206,20 @@ export class DeveloperTestService {
       },
     });
 
+    let result: SkillTestWithQuestionsCount | null = null;
+
     if (skillTest) {
-      skillTest.tasks.forEach((task) => {
-        task.questions.forEach((question) => {
-          question.options.forEach((option) => {
-            option.value = undefined;
-          });
-        });
-      });
+      result = {
+        ...skillTest,
+        tasks: skillTest.tasks.map((task) => ({
+          ...task,
+          questions: undefined,
+          questions_count: task.questions.length,
+        })),
+      };
     }
 
-    return skillTest;
+    return result as SkillTestWithQuestionsCount;
   }
 
   async getSuggestedSkills(
@@ -178,203 +230,95 @@ export class DeveloperTestService {
     const entity = session.user.entity;
     const skills = await this.getPrioritizedFrameworks(entity);
 
-    return skills.slice(0, 20);
+    return skills
+      .filter(
+        (skill, index, self) =>
+          self.findIndex((s) => s.id === skill.id) === index,
+      )
+      .slice(0, 20);
   }
 
   async getSuggestedSkillTests(
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-  ): Promise<SkillTestEntity[]> {
+  ): Promise<SkillTestWithQuestionsCount[]> {
     const entity = session.user.entity;
     const skills = await this.getPrioritizedFrameworks(entity);
-    const skillIds = skills.map((skill) => skill.id);
 
-    const skillTests = await this.skillTestRepository.find({
-      where: [
-        {
-          frameworks: { id: In(skillIds) },
-        },
-        {
-          tags: { id: In(skillIds) },
-        },
-      ],
-      relations: {
-        tasks: { questions: true },
-        frameworks: true,
-        tags: true,
-      },
-      take: 3,
+    // Count framework occurrences
+    const frameworkCounts = new Map<number, number>();
+    skills.forEach((skill) => {
+      const count = frameworkCounts.get(skill.id) || 0;
+      frameworkCounts.set(skill.id, count + 1);
     });
+
+    const uniqueSkillIds = Array.from(frameworkCounts.keys());
+
+    if (uniqueSkillIds.length === 0) {
+      return [];
+    }
+
+    // Build CASE statement for framework scoring
+    const frameworkScoreCase = Array.from(frameworkCounts.entries())
+      .map(([frameworkId, count]) => `WHEN ${frameworkId} THEN ${count}`)
+      .join(' ');
+
+    // Get top 5 skill tests with scoring done in SQL
+    const skillTests = await this.skillTestRepository
+      .createQueryBuilder('skill_test')
+      .leftJoinAndSelect('skill_test.tasks', 'tasks')
+      .leftJoinAndSelect('tasks.questions', 'questions')
+      .leftJoinAndSelect('skill_test.frameworks', 'frameworks')
+      .leftJoinAndSelect('skill_test.tags', 'tags')
+      .where('skill_test.published = :published', { published: true })
+      .andWhere(
+        `(EXISTS (
+          SELECT 1 FROM skill_tests_frameworks_frameworks stf 
+          WHERE stf."skillTestsId" = skill_test.id AND stf."frameworksId" IN (:...skillIds)
+        ) OR EXISTS (
+          SELECT 1 FROM skill_tests_tags_frameworks stt 
+          WHERE stt."skillTestsId" = skill_test.id AND stt."frameworksId" IN (:...skillIds)
+        ))`,
+        { skillIds: uniqueSkillIds },
+      )
+      .addSelect(
+        `(
+          COALESCE((
+            SELECT SUM(CASE stf."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+            FROM skill_tests_frameworks_frameworks stf
+            WHERE stf."skillTestsId" = skill_test.id AND stf."frameworksId" IN (:...skillIds)
+          ), 0) +
+          COALESCE((
+            SELECT SUM(CASE stt."frameworksId" ${frameworkScoreCase} ELSE 0 END)
+            FROM skill_tests_tags_frameworks stt
+            WHERE stt."skillTestsId" = skill_test.id AND stt."frameworksId" IN (:...skillIds)
+          ), 0)
+        )`,
+        'framework_score',
+      )
+      .setParameter('skillIds', uniqueSkillIds)
+      .orderBy('framework_score', 'DESC')
+      .addOrderBy('skill_test.created_at', 'DESC')
+      .take(3)
+      .getMany();
+
+    const result: SkillTestWithQuestionsCount[] = [];
 
     if (skillTests.length) {
       skillTests.forEach((test) => {
-        test.tasks.forEach((task) => {
-          task.questions.forEach((question) => {
-            question.options.forEach((option) => {
-              option.value = undefined;
-            });
-          });
+        result.push({
+          ...test,
+          tasks: test.tasks.map((task) => ({
+            ...task,
+            questions: undefined,
+            questions_count: task.questions.length,
+          })),
         });
       });
     }
 
-    return skillTests;
-  }
-
-  async submitTest(
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    testId: SkillTestEntity['id'],
-    tasks: TaskDto[],
-  ): Promise<void> {
-    const entity = session.user.entity;
-
-    const skillTest = await this.skillTestRepository.findOne({
-      where: { id: testId },
-      relations: {
-        tasks: { questions: true },
-        frameworks: true,
-        tags: true,
-      },
-    });
-
-    if (!skillTest) {
-      throw new Error('Skill test not found');
-    }
-
-    // const totalPoints = skillTest.tasks.reduce(
-    //   (acc, task) => acc + (task.points ?? 0),
-    //   0,
-    // );
-    // const taskWithoutPoints = skillTest.tasks.filter((task) => !task.points);
-
-    tasks = tasks.map((task) => {
-      const correctAnswers = [];
-      const wrongAnswers = [];
-
-      const selectedTask = skillTest.tasks.find((t) => t.id === task.id);
-
-      task.questions.forEach((question) => {
-        const selectedQuestion = selectedTask.questions.find(
-          (q) => q.id === question.id,
-        );
-
-        question.options.forEach((option) => {
-          const selectedOption = selectedQuestion.options.find(
-            (o) => o.oid === option.oid,
-          );
-
-          option.value = selectedOption.value;
-        });
-
-        if (question.type === 'options') {
-          const selectedOption = question.options.find(
-            (option) => option.selected,
-          );
-          if (!!selectedOption?.value) correctAnswers.push(question);
-          else wrongAnswers.push(question);
-        } else if (question.type === 'cases') {
-          const passed = question.options.some((option) => option.selected);
-          if (!!passed) correctAnswers.push(question);
-          else wrongAnswers.push(question);
-        }
-      });
-
-      // const taskWeight = task.points ?? (100 - totalPoints) / taskWithoutPoints.length;
-
-      const taskScorePercentage =
-        (correctAnswers.length / task.questions.length) * 100;
-
-      task.score = Math.floor(taskScorePercentage);
-
-      return task;
-    });
-
-    const totalTasksScore = tasks.reduce(
-      (acc, task) => acc + (task.score ?? 0),
-      0,
-    );
-    const score = Math.floor(totalTasksScore / tasks.length);
-
-    const frameworks = skillTest.frameworks;
-    const tags = skillTest.tags;
-    const history = {
-      score,
-      status: score >= (skillTest.min_score ?? 50) ? 'pass' : 'fail',
-      title: skillTest.title,
-      level: skillTest.level,
-      tasks: skillTest.tasks.map((task) => {
-        const selectedTask = tasks.find((t) => t.id === task.id);
-
-        return {
-          name: task.name,
-          points: task.points,
-          score: selectedTask ? selectedTask.score : 0,
-          questions: selectedTask
-            ? selectedTask.questions.map((question) => ({
-                type: question.type,
-                options: question.options.map((option) => ({
-                  value: option.value,
-                  selected: option.selected,
-                })),
-              }))
-            : [],
-        };
-      }),
-      tags,
-    };
-
-    await this.entityTransactionService.transaction(
-      async (entityManager: EntityManager) => {
-        const { developerSkillRepository, developerSkillHistoryRepository } =
-          this.transactionalRepositories(entityManager);
-
-        for (const framework of frameworks) {
-          const skill = await developerSkillRepository.findOne({
-            where: {
-              developer: { id: entity.id },
-              framework: { id: framework.id },
-            },
-            relations: { history: true },
-          });
-
-          if (skill) {
-            await developerSkillHistoryRepository.save({ ...history, skill });
-            const historyScore = skill.history.reduce(
-              (acc, curr) => acc + curr.score,
-              0,
-            );
-            const averageScore = Math.floor(
-              (historyScore + score) / (skill.history.length + 1),
-            );
-            await developerSkillRepository.update(
-              {
-                developer: { id: entity.id },
-                framework: { id: framework.id },
-              },
-              {
-                score: averageScore,
-                updated_at: new Date(),
-              },
-            );
-          } else {
-            const newSkill = await developerSkillRepository.save({
-              developer: entity,
-              name: framework.name,
-              framework,
-              score,
-            });
-
-            await developerSkillHistoryRepository.save({
-              ...history,
-              skill: newSkill,
-            });
-          }
-        }
-      },
-    );
+    return result;
   }
 
   private async getPrioritizedFrameworks(developer: DeveloperEntity) {
@@ -387,6 +331,16 @@ export class DeveloperTestService {
         ?.filter((skill) => !!skill.history?.length)
         ?.map((skill) => skill.history.map((history) => history.tags).flat())
         .flat() || [];
+    const historySkills =
+      developer.skills
+        ?.filter((skill) => !!skill.history?.length)
+        ?.map((skill) =>
+          skill.history
+            .filter((history) => !!history.skillTest?.frameworks?.length)
+            .map((history) => history.skillTest.frameworks)
+            .flat(),
+        )
+        .flat() || [];
     const experiencedSkills =
       developer.experiences
         ?.filter((project) => !!project.frameworks?.length)
@@ -398,30 +352,42 @@ export class DeveloperTestService {
         ?.map((project) => project.frameworks)
         .flat() || [];
 
-    const skills = [];
-
-    [
+    const allSkills = [
       ...currentSkills,
+      ...historySkills,
       ...currentTags,
       ...experiencedSkills,
       ...projectSkills,
-    ].forEach((skill) => {
-      if (!skills.find((s) => s.id === skill.id)) {
-        skills.push(skill);
+    ];
+
+    // Count occurrences of each framework
+    const frameworkCounts = new Map<
+      number,
+      { framework: FrameworkEntity; count: number }
+    >();
+
+    allSkills.forEach((skill) => {
+      const existing = frameworkCounts.get(skill.id);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        frameworkCounts.set(skill.id, { framework: skill, count: 1 });
       }
     });
 
-    return skills;
-  }
+    // Sort by count (descending) and return the frameworks in sorted order
+    const sortedFrameworkEntries = Array.from(frameworkCounts.values()).sort(
+      (a, b) => b.count - a.count,
+    );
 
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      skillTestRepository:
-        this.skillTestRepository.transactional(entityManager),
-      developerSkillRepository:
-        this.developerSkillRepository.transactional(entityManager),
-      developerSkillHistoryRepository:
-        this.developerSkillHistoryRepository.transactional(entityManager),
-    };
+    // Return frameworks in order, with duplicates based on their count
+    const result: FrameworkEntity[] = [];
+    sortedFrameworkEntries.forEach(({ framework, count }) => {
+      for (let i = 0; i < count; i++) {
+        result.push(framework);
+      }
+    });
+
+    return result;
   }
 }

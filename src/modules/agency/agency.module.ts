@@ -13,7 +13,6 @@ import { AgencyProfileService } from './agency-profile.service';
 import { AgencyService } from './agency.service';
 import { AgencyDevelopersService } from './agency-developers.service';
 import { AgencyDeveloperProfileService } from './agency-developer-profile.service';
-import { AgencyTestService } from './agency-test.service';
 import {
   CategoryEntity,
   CategoryRepository,
@@ -29,6 +28,10 @@ import {
 import { clientEntities, clientRepositories } from 'src/entities/client';
 import { AgencyGoogleAuthService } from './agency-google-auth.service';
 import { AgencyLinkedInAuthService } from './agency-linkedin-auth.service';
+import { AgencyHiringService } from './agency-hiring.service';
+import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
+import { AgencyTestService } from './agency-test.service';
+import { AgencyHiringActionService } from './agency-hiring-action.service';
 
 const ENTITIES = [
   UserEntity,
@@ -39,6 +42,7 @@ const ENTITIES = [
   ...agencyEntities,
   ...developerEntities,
   ...clientEntities,
+  ...pipelineEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -52,6 +56,7 @@ const REPOSITORIES = [
   ...agencyRepositories,
   ...developerRepositories,
   ...clientRepositories,
+  ...pipelineRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -66,6 +71,8 @@ const SERVICES = [
   AgencyDevelopersService,
   AgencyDeveloperProfileService,
   AgencyTestService,
+  AgencyHiringService,
+  AgencyHiringActionService,
 ];
 
 const ADD_ONS = [

@@ -14,19 +14,30 @@ import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { DeveloperSkillEntity } from './developer_skill.entity';
 import { FrameworkEntity } from '../framework.entity';
+import { DeveloperEntity } from './developer.entity';
+import { SkillTestEntity } from '../skill-test/skill-test.entity';
 
 class DeveloperSkillTaskQuestionHistory {
+  index: number;
+  id: number;
   type: string;
-  options: { value?: any; selected: boolean }[];
+  options: { oid: number; case: string; value?: any; selected?: boolean }[];
 }
 
-class DeveloperSkillTaskHistory {
+export class DeveloperSkillTaskHistory {
+  id: number;
   name: string;
   points: number;
   score: number;
   questions: DeveloperSkillTaskQuestionHistory[];
 }
 
+export class DeveloperSkillTaskHistoryLogs {
+  type: string;
+  title: string;
+  message: string;
+  created_at: Date;
+}
 @Entity({ name: 'developer_skill_history' })
 export class DeveloperSkillHistoryEntity {
   @PrimaryGeneratedColumn()
@@ -47,6 +58,9 @@ export class DeveloperSkillHistoryEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
+  @Column({ nullable: true })
+  updated_at: Date;
+
   @Column({
     type: 'jsonb',
     array: false,
@@ -57,12 +71,32 @@ export class DeveloperSkillHistoryEntity {
 
   @ManyToOne(() => DeveloperSkillEntity, (skill) => skill.history, {
     onDelete: 'CASCADE',
+    nullable: true,
   })
   skill: DeveloperSkillEntity;
+
+  @ManyToOne(() => SkillTestEntity, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
+  skillTest: SkillTestEntity;
+
+  @ManyToOne(() => DeveloperEntity, {
+    onDelete: 'CASCADE',
+  })
+  developer: DeveloperEntity;
 
   @ManyToMany(() => FrameworkEntity)
   @JoinTable()
   tags: FrameworkEntity[];
+
+  @Column({
+    type: 'jsonb',
+    array: false,
+    default: () => "'[]'",
+    nullable: false,
+  })
+  logs: DeveloperSkillTaskHistoryLogs[];
 }
 
 @Injectable()

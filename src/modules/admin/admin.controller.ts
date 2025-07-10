@@ -50,8 +50,9 @@ import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 import { AdminTestService } from './admin-test.service';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { AdminFrameworkService } from './admin-framework.service';
+import { AdminCustomFrameworkService } from './admin-custom-framework.service';
 import { Response } from 'express';
-import { getCookieName, isNotDev, removeUrlProtocol } from 'src/utils/helper';
+import { getCookieName, isNotDev } from 'src/utils/helper';
 
 @Controller('api/admin')
 export class AdminController {
@@ -61,6 +62,7 @@ export class AdminController {
     private readonly adminUsersService: AdminUsersService,
     private readonly adminTestService: AdminTestService,
     private readonly adminFrameworkService: AdminFrameworkService,
+    private readonly adminCustomFrameworkService: AdminCustomFrameworkService,
   ) {}
 
   @Roles(['admin'])
@@ -435,12 +437,69 @@ export class AdminController {
     await this.adminFrameworkService.uploadFrameworkIcon(Number(fid), files);
     return { message: 'Framework icon uploaded successfully' };
   }
-
   @Roles(['admin'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('frameworks/:id')
   async getFramework(@Param('id') id: string): Promise<FrameworkEntity> {
     return this.adminFrameworkService.getFramework(Number(id));
+  }
+
+  // Custom frameworks routes
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('custom-frameworks')
+  async getCustomFrameworks(
+    @Query() filters: FrameworksFiltersDto,
+  ): Promise<FrameworkEntity[]> {
+    return this.adminCustomFrameworkService.getFrameworks(filters);
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('custom-frameworks/count')
+  async countCustomFrameworks(
+    @Query() filters: FrameworksFiltersDto,
+  ): Promise<number> {
+    return this.adminCustomFrameworkService.countFrameworks(filters);
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('custom-frameworks/promotes')
+  async promoteFrameworks(
+    @Body()
+    body: Array<
+      FrameworkDto & {
+        source_table: string;
+        source_column: string;
+        source_id: number;
+      }
+    >,
+  ): Promise<MessageDto> {
+    await this.adminCustomFrameworkService.promoteFrameworks(body);
+    return { message: 'Frameworks promoted to main list successfully' };
+  }
+
+  @Roles(['admin'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('custom-frameworks/replaces')
+  async replaceFrameworks(
+    @Body()
+    body: Array<
+      FrameworkDto & {
+        source_table: string;
+        source_column: string;
+        source_id: number;
+        target_id: number;
+      }
+    >,
+  ): Promise<MessageDto> {
+    await this.adminCustomFrameworkService.replaceFrameworks(body);
+    return { message: 'Frameworks promoted to main list successfully' };
   }
 }

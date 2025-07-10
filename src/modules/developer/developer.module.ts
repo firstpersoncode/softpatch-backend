@@ -29,6 +29,12 @@ import {
   FrameworkEntity,
   FrameworkRepository,
 } from 'src/entities/framework.entity';
+import { DeveloperTestTakingService } from './developer-test-taking.service';
+import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
+import { DeveloperHiringActionService } from './developer-hiring-action.service';
+import { DeveloperHiringService } from './developer-hiring.service';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
+import { AgencyHiringService } from '../agency/agency-hiring.service';
 
 const ENTITIES = [
   UserEntity,
@@ -40,6 +46,7 @@ const ENTITIES = [
   ...developerEntities,
   ...clientEntities,
   ...skillTestEntities,
+  ...pipelineEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -54,6 +61,7 @@ const REPOSITORIES = [
   ...developerRepositories,
   ...clientRepositories,
   ...skillTestRepositories,
+  ...pipelineRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -65,12 +73,17 @@ const SERVICES = [
   DeveloperRequestPasswordService,
   DeveloperProfileService,
   DeveloperTestService,
+  DeveloperTestTakingService,
+  DeveloperHiringService,
+  DeveloperHiringActionService,
+  AgencyHiringService,
 ];
 
 const ADD_ONS = [
   EntityTransactionService,
   SendgridService,
   JWTService,
+  S3UploaderService,
   // ZohoMiddlewareService,
 ];
 

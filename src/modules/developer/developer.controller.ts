@@ -10,7 +10,12 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { DeveloperDto, TaskDto, TestsFiltersDto } from './developer.dtos';
+import {
+  DeveloperDto,
+  SkillTestResultDto,
+  SkillTestWithQuestionsCount,
+  TestsFiltersDto,
+} from './developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import {
@@ -35,10 +40,23 @@ import { DeveloperProfileService } from './developer-profile.service';
 import { HeaderGuard } from 'src/guards/header.guard';
 // import { ZohoConsumerGuard } from 'src/guards/zoho-consumer.guard';
 import { DeveloperTestService } from './developer-test.service';
-import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { Response } from 'express';
 import { getCookieName, isNotDev } from 'src/utils/helper';
+import { DeveloperTestTakingService } from './developer-test-taking.service';
+import { SkillTestTaskQuestionEntity } from 'src/entities/skill-test/skill-test_task-question.entity';
+import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
+import {
+  DeveloperSkillHistoryEntity,
+  DeveloperSkillTaskHistoryLogs,
+} from 'src/entities/developer/developer_skill-history.entity';
+import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.entity';
+import { DeveloperHiringActionService } from './developer-hiring-action.service';
+import { DeveloperHiringService } from './developer-hiring.service';
+import { ClientJobEntity } from 'src/entities/client/client_job.entity';
+import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -55,6 +73,9 @@ export class DeveloperController {
     private readonly developerRequestPasswordService: DeveloperRequestPasswordService,
     private readonly developerProfileService: DeveloperProfileService,
     private readonly developerTestService: DeveloperTestService,
+    private readonly developerTestTakingService: DeveloperTestTakingService,
+    private readonly developerHiringService: DeveloperHiringService,
+    private readonly developerHiringActionService: DeveloperHiringActionService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -339,7 +360,7 @@ export class DeveloperController {
       user: UserEntity<DeveloperEntity>;
     },
     @Query() filters: TestsFiltersDto,
-  ): Promise<SkillTestEntity[]> {
+  ): Promise<SkillTestWithQuestionsCount[]> {
     return this.developerTestService.getTests(session, filters);
   }
 
@@ -379,32 +400,211 @@ export class DeveloperController {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-  ): Promise<SkillTestEntity[]> {
+  ): Promise<SkillTestWithQuestionsCount[]> {
     return this.developerTestService.getSuggestedSkillTests(session);
   }
 
   @Roles(['developer'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/on-going')
+  async getOnGoingTests(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<DeveloperSkillHistoryEntity[]> {
+    return this.developerTestTakingService.getOnGoingTests(session);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/results')
+  async getResults(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Query('testIds') testIds: string,
+  ): Promise<SkillTestResultDto> {
+    return this.developerTestTakingService.getResults(
+      session,
+      testIds.split(',').map(Number),
+    );
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/:id')
-  async getTest(@Param('id') id: string): Promise<SkillTestEntity> {
+  async getTest(@Param('id') id: string): Promise<SkillTestWithQuestionsCount> {
     return this.developerTestService.getTest(Number(id));
   }
 
   @Roles(['developer'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('tests/:id')
+  @Get('tests/:id/start')
+  async startTest(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<SkillTestEntity> {
+    return this.developerTestTakingService.startTest(session, Number(id));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/access')
+  async getTakenTest(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<SkillTestEntity> {
+    return this.developerTestTakingService.getTest(session, Number(id));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('tests/:id/log')
+  async setLog(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Body() log: DeveloperSkillTaskHistoryLogs,
+  ): Promise<MessageDto> {
+    await this.developerTestTakingService.setLog(session, Number(id), log);
+    return { message: 'Log saved successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/task')
+  async getTask(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<SkillTestTaskEntity | string> {
+    return this.developerTestTakingService.getTask(session, Number(id));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/history')
+  async getHistory(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Query('taskId') taskId: string,
+  ): Promise<{ answered: any[]; skipped: any[] }> {
+    return this.developerTestTakingService.getHistory(
+      session,
+      Number(id),
+      Number(taskId),
+    );
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/question')
+  async getQuestion(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Query('taskId') taskId: string,
+    @Query('questionId') questionId: string | null,
+  ): Promise<SkillTestTaskQuestionEntity | string> {
+    return this.developerTestTakingService.getQuestion(
+      session,
+      Number(id),
+      Number(taskId),
+      questionId ? Number(questionId) : null,
+    );
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/question/skip')
+  async skipQuestion(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Query('taskId') taskId: string,
+    @Query('questionId') questionId: string,
+  ): Promise<MessageDto> {
+    await this.developerTestTakingService.skipQuestion(
+      session,
+      Number(id),
+      Number(taskId),
+      Number(questionId),
+    );
+
+    return { message: 'Question skipped successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/question/submit')
+  async submitAnswer(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('id') id: string,
+    @Query('taskId') taskId: string,
+    @Query('questionId') questionId: string,
+    @Query('oid') oid: string,
+  ): Promise<MessageDto> {
+    await this.developerTestTakingService.submitAnswer(
+      session,
+      Number(id),
+      Number(taskId),
+      Number(questionId),
+      Number(oid),
+    );
+
+    return { message: 'Answer submitted successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('tests/:id/submit')
   async submitTest(
     @Session('developer')
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
     @Param('id') id: string,
-    @Body() body: TaskDto[],
   ): Promise<MessageDto> {
-    await this.developerTestService.submitTest(session, Number(id), body);
-    return { message: 'Test submitted successfully' };
+    const ids = await this.developerTestTakingService.submitTest(
+      session,
+      Number(id),
+    );
+
+    return { message: 'Test submitted successfully', data: ids };
   }
 
   // @UseGuards(ZohoConsumerGuard)
@@ -435,4 +635,199 @@ export class DeveloperController {
   //   await this.zohoMiddlewareService.updateContactRefs(body);
   //   return { message: 'Zoho contact refs updated successfully' };
   // }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs')
+  async fetchJobs(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Query()
+    filters: {
+      page: number;
+      limit: number;
+      frameworks?: string;
+      search?: string;
+      sortBy?: 'score' | 'updated_at';
+    },
+  ): Promise<ClientJobEntity[]> {
+    return this.developerHiringService.fetchJobs(session, filters);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs/count')
+  async countJobs(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Query()
+    filters: {
+      frameworks?: string;
+      search?: string;
+    },
+  ): Promise<number> {
+    return this.developerHiringService.countJobs(session, filters);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs/:jobId')
+  async fetchJob(@Param('jobId') jobId: string): Promise<ClientJobEntity> {
+    return this.developerHiringService.fetchJob(Number(jobId));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/candidates/:jobId')
+  async fetchCandidate(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('jobId') jobId: string,
+  ): Promise<PipelineCandidateEntity> {
+    return this.developerHiringService.fetchCandidate(session, Number(jobId));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, RolesGuard)
+  @Get('hiring/candidates/:candidateId/calendar')
+  async saveScheduleToCalendar(
+    @Param('candidateId') candidateId: string,
+  ): Promise<MessageDto> {
+    await this.developerHiringActionService.saveScheduleToCalendar(
+      Number(candidateId),
+    );
+
+    return { message: 'Schedule saved to calendar successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/candidates/:candidateId/msisdn')
+  async fetchMsisdn(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+  ): Promise<string> {
+    return this.developerHiringService.fetchMsisdn(
+      session,
+      Number(candidateId),
+    );
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/msisdn')
+  async confirmPhoneNumber(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body() body: { msisdn: string },
+  ): Promise<MessageDto> {
+    await this.developerHiringActionService.confirmPhoneNumber(
+      session,
+      Number(candidateId),
+      body.msisdn,
+    );
+
+    return { message: 'Phone number confirmed successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/candidates/:candidateId/jobs/:jobId')
+  async readReachedOutEmail(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Param('jobId') jobId: string,
+  ): Promise<MessageDto> {
+    await this.developerHiringActionService.readReachedOutEmail(
+      session,
+      candidateId === 'NEW' ? null : Number(candidateId),
+      Number(jobId),
+    );
+    return { message: 'Job read successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/tests')
+  async fetchTests(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<Array<AgencyTestEntity & { deadline: Date | null }>> {
+    return this.developerHiringService.fetchTests(session);
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/tests/:testId')
+  async fetchTest(@Param('testId') testId: string): Promise<AgencyTestEntity> {
+    return this.developerHiringService.fetchTest(Number(testId));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/tests/:testId/:jobId/:candidateId/submissions')
+  async fetchTestSubmissions(
+    @Param('testId') testId: string,
+    @Param('jobId') jobId: string,
+    @Param('candidateId') candidateId: string,
+  ): Promise<PipelineCandidateStatusEntity[]> {
+    return this.developerHiringService.fetchTestSubmissions(
+      Number(testId),
+      Number(jobId),
+      Number(candidateId),
+    );
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/submit-test')
+  async submitTestHiring(
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      submission: {
+        test_id: number;
+        job_id: number;
+        repo_link?: string;
+        app_link?: string;
+        note?: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.developerHiringActionService.submitTest(
+      Number(candidateId),
+      body.submission,
+    );
+
+    return { message: 'Test submitted successfully' };
+  }
 }

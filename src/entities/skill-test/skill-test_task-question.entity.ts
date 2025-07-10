@@ -31,7 +31,7 @@ export class SkillTestTaskQuestionEntity {
     default: () => "'[]'",
     nullable: false,
   })
-  options: { oid: number; case: string; value?: any }[];
+  options: { oid: number; case: string; value?: any; selected?: boolean }[];
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

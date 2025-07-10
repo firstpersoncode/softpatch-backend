@@ -99,21 +99,13 @@ class ParseSessionPipe implements PipeTransform {
         relations: {
           profile: true,
           developers: true,
-          jobs: true,
           tests: true,
-          trainings: true,
         },
         order: {
           developers: {
             id: 'ASC',
           },
-          jobs: {
-            id: 'ASC',
-          },
           tests: {
-            id: 'ASC',
-          },
-          trainings: {
             id: 'ASC',
           },
         },
@@ -130,7 +122,10 @@ class ParseSessionPipe implements PipeTransform {
           projects: { frameworks: true },
           agency: { profile: true },
           invited_by: { profile: true },
-          skills: { history: { tags: true }, framework: true },
+          skills: {
+            history: { tags: true, skillTest: { frameworks: true } },
+            framework: true,
+          },
         },
         order: {
           educations: {
@@ -146,6 +141,7 @@ class ParseSessionPipe implements PipeTransform {
             id: 'ASC',
           },
           skills: {
+            updated_at: 'DESC',
             history: {
               created_at: 'DESC',
             },

@@ -33,25 +33,29 @@ import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
 import {
   AgencyDto,
+  AgencyTestDto,
   DeveloperDto,
   DevelopersFiltersDto,
   InvitedDeveloperDto,
-  SkillTestDto,
-  TestsFiltersDto,
 } from './agency.dtos';
 import { AgencyProfileService } from './agency-profile.service';
 import { AgencyService } from './agency.service';
 import { AgencyDevelopersService } from './agency-developers.service';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { AgencyDeveloperProfileService } from './agency-developer-profile.service';
-import { AgencyTestService } from './agency-test.service';
-import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
-import { CategoryEntity } from 'src/entities/category.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { AgencyGoogleAuthService } from './agency-google-auth.service';
 import { AgencyLinkedInAuthService } from './agency-linkedin-auth.service';
 import { getCookieName, isNotDev } from 'src/utils/helper';
+import { AgencyHiringService } from './agency-hiring.service';
+import { ClientJobEntity } from 'src/entities/client/client_job.entity';
+import { PipelineEntity } from 'src/entities/pipeline/pipeline.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
+import { AgencyTestService } from './agency-test.service';
+import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { AgencyHiringActionService } from './agency-hiring-action.service';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -63,9 +67,11 @@ export class AgencyController {
     private readonly agencyProfileService: AgencyProfileService,
     private readonly agencyDevelopersService: AgencyDevelopersService,
     private readonly agencyDeveloperProfileService: AgencyDeveloperProfileService,
-    private readonly agencyTestService: AgencyTestService,
     private readonly agencyGoogleAuthService: AgencyGoogleAuthService,
     private readonly agencyLinkedInAuthService: AgencyLinkedInAuthService,
+    private readonly agencyTestService: AgencyTestService,
+    private readonly agencyHiringService: AgencyHiringService,
+    private readonly agencyHiringActionService: AgencyHiringActionService,
   ) {}
 
   @Roles(['agency', 'developer'])
@@ -354,8 +360,15 @@ export class AgencyController {
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Put('developers')
-  async reinviteDevelopers(@Query('ids') ids: string): Promise<MessageDto> {
+  async reinviteDevelopers(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('ids') ids: string,
+  ): Promise<MessageDto> {
     await this.agencyDevelopersService.reinviteDevelopers(
+      session,
       ids.split(',').map(Number),
     );
     return { message: 'Developers reinvited successfully' };
@@ -421,30 +434,9 @@ export class AgencyController {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
-    @Query() filters: TestsFiltersDto,
+    @Query('search') search: string,
   ): Promise<AgencyTestEntity[]> {
-    return this.agencyTestService.getTests(session, filters);
-  }
-
-  @Roles(['agency'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('tests/count')
-  async countTests(
-    @Session('agency')
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Query() filters: TestsFiltersDto,
-  ): Promise<number> {
-    return this.agencyTestService.countTests(session, filters);
-  }
-
-  @Roles(['agency'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
-  @Get('tests/categories')
-  async getCategories(): Promise<CategoryEntity[]> {
-    return this.agencyService.getCategories();
+    return this.agencyTestService.getTests(session, search);
   }
 
   @Roles(['agency'])
@@ -456,7 +448,7 @@ export class AgencyController {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
-    @Body() body: SkillTestDto,
+    @Body() body: AgencyTestDto,
   ): Promise<MessageDto> {
     const test = await this.agencyTestService.createTest(session, body);
     return { message: 'Test saved successfully', data: test.id };
@@ -467,44 +459,12 @@ export class AgencyController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Post('tests/files')
   @UseInterceptors(FilesInterceptor('files', 10))
-  async uploadTestFile(
+  async uploadTestFiles(
     @Query('testId') testId: number,
     @UploadedFiles() files: Array<any>,
   ): Promise<MessageDto> {
-    await this.agencyTestService.uploadTestFile(testId, files);
+    await this.agencyTestService.uploadTestFiles(testId, files);
     return { message: 'Test saved successfully' };
-  }
-
-  @Roles(['agency'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('tests/assign')
-  async assignTest(
-    @Session('agency')
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Query('testId') testId: string,
-    @Query('developerIds') developerIds: string,
-  ): Promise<MessageDto> {
-    await this.agencyTestService.assignTest(session, testId, developerIds);
-    return { message: 'Test assigned successfully' };
-  }
-
-  @Roles(['agency'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Delete('tests/unassign')
-  async unassignTest(
-    @Session('agency')
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Query('testId') testId: string,
-    @Query('developerId') developerId: string,
-  ): Promise<MessageDto> {
-    await this.agencyTestService.unassignTest(session, testId, developerId);
-    return { message: 'Test unassigned successfully' };
   }
 
   @Roles(['agency'])
@@ -519,5 +479,572 @@ export class AgencyController {
     @Param('id') id: string,
   ): Promise<AgencyTestEntity> {
     return this.agencyTestService.getTest(session, Number(id));
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('tests/:id')
+  async updateTest(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+    @Body() body: AgencyTestDto,
+  ): Promise<MessageDto> {
+    const test = await this.agencyTestService.updateTest(
+      session,
+      Number(id),
+      body,
+    );
+    return { message: 'Test updated successfully', data: test.id };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('tests/:id')
+  async deleteTest(@Param('id') id: string): Promise<MessageDto> {
+    await this.agencyTestService.deleteTest(Number(id));
+    return { message: 'Test deleted successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs')
+  async listMatchedJobs(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('pipelineId') pipelineId: string,
+    @Query('term') term: string,
+  ): Promise<ClientJobEntity[]> {
+    return this.agencyHiringService.listMatchedJobs(
+      session,
+      Number(pipelineId),
+      term,
+    );
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/jobs/pipelines')
+  async getJobPipelines(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('jobId') jobId: string,
+  ): Promise<PipelineEntity[]> {
+    return this.agencyHiringService.getJobPipelines(session, Number(jobId));
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('hiring/jobs/pipelines')
+  async addPipelineToJob(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('jobId') jobId: string,
+    @Body()
+    body: {
+      pipeline: number;
+      candidates: number[];
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.addPipelineToJob(
+      session,
+      Number(jobId),
+      Number(body.pipeline),
+      body.candidates.map(Number),
+    );
+
+    return { message: 'Pipeline added to job successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('hiring/jobs/pipelines')
+  async removePipelineFromJob(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('jobId') jobId: string,
+    @Query('pipelineId') pipelineId: string,
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.removePipelineFromJob(
+      session,
+      Number(jobId),
+      Number(pipelineId),
+    );
+    return { message: 'Pipeline removed from job successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines')
+  async getPipelines(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+  ): Promise<PipelineEntity[]> {
+    return this.agencyHiringService.getPipelines(session);
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/finished')
+  async getFinishedPipelines(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+  ): Promise<PipelineEntity[]> {
+    return this.agencyHiringService.getFinishedPipelines(session);
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/pipelines')
+  async createPipeline(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Body() body: any,
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.createPipeline(session, body);
+    return { message: 'Pipeline created successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/:id')
+  async getPipeline(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<PipelineEntity> {
+    return this.agencyHiringService.getPipeline(session, Number(id));
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('hiring/pipelines/:id/finish')
+  async finishPipeline(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.finishPipeline(session, Number(id));
+    return { message: 'Pipeline finished successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('hiring/pipelines/:id/resume')
+  async resumePipeline(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.resumePipeline(session, Number(id));
+    return { message: 'Pipeline resumed successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('hiring/pipelines/:id')
+  async deletePipeline(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.deletePipeline(session, Number(id));
+    return { message: 'Pipeline deleted successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/:id/candidates')
+  async getPipelineCandidates(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+    @Query('jobId') jobId: string,
+  ): Promise<PipelineCandidateEntity[]> {
+    return this.agencyHiringService.getPipelineCandidates(
+      session,
+      Number(id),
+      Number(jobId),
+    );
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/pipelines/:id/candidates/resync')
+  async resyncCandidatesInPipeline(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.resyncCandidatesInPipeline(
+      session,
+      Number(id),
+    );
+    return { message: 'Candidates resynced successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/:id/candidates/:candidateId')
+  async getCandidate(
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+  ): Promise<PipelineCandidateEntity> {
+    return this.agencyHiringService.getCandidate(
+      Number(pipelineId),
+      Number(candidateId),
+    );
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('hiring/pipelines/:id/candidates/:candidateId')
+  async updateCandidateStatus(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+    // @Query('status') status: AgencyPipelineCandidateStatusEntity['status'],
+    @Body()
+    body: {
+      status: PipelineCandidateStatusEntity['status'];
+      message?: string;
+    },
+  ): Promise<MessageDto> {
+    const note = await this.agencyHiringActionService.updateCandidateStatus(
+      session,
+      Number(pipelineId),
+      Number(candidateId),
+      body.status,
+      body.message,
+    );
+    return {
+      message: 'Candidate status updated successfully',
+      data: note,
+    };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/pipelines/:id/candidates/:candidateId/notes')
+  async addCandidateNote(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+    @Body() body: { message: string },
+  ): Promise<MessageDto> {
+    const note = await this.agencyHiringActionService.addCandidateNote(
+      session,
+      Number(pipelineId),
+      Number(candidateId),
+      body.message,
+    );
+    return { message: 'Note added successfully', data: note };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('hiring/pipelines/:id/candidates/:candidateId/notes/:noteId')
+  async deleteCandidateNote(
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+    @Param('noteId') noteId: string,
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.deleteCandidateNote(
+      Number(pipelineId),
+      Number(candidateId),
+      Number(noteId),
+    );
+    return { message: 'Note deleted successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @UseInterceptors(FilesInterceptor('files', 10))
+  @Post('hiring/pipelines/:id/candidates/:candidateId/files')
+  async uploadNoteFiles(
+    @Query('noteId') noteId: number,
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.uploadNoteFiles(
+      Number(pipelineId),
+      Number(candidateId),
+      Number(noteId),
+      files,
+    );
+    return { message: 'Note files uploaded successfully', data: files };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/candidates')
+  async getCandidates(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query('term') term: string,
+  ): Promise<DeveloperEntity[]> {
+    return this.agencyHiringService.getCandidates(session, term);
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/candidates/:candidateId/jobs')
+  async listAvailableJobsForCandidate(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Query('pipelineId') pipelineId: string,
+  ): Promise<ClientJobEntity[]> {
+    return this.agencyHiringService.listAvailableJobsForCandidate(
+      session,
+      Number(pipelineId),
+      Number(candidateId),
+    );
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId')
+  async addCandidateToPipeline(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body() body: { job: number; pipeline: number },
+  ): Promise<MessageDto> {
+    await this.agencyHiringService.addCandidateToPipeline(
+      session,
+      Number(body.pipeline),
+      Number(body.job),
+      Number(candidateId),
+    );
+    return { message: 'Candidate added to pipeline successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/reached-out')
+  async sendReachedOutEmail(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      message: {
+        body: string;
+        jobLink: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.sendReachedOutEmail(
+      session,
+      Number(candidateId),
+      body.message,
+    );
+    return { message: 'Reached out email sent successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/schedule-screening')
+  async scheduleScreening(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      schedule: {
+        date: Date;
+        time: string;
+        timezone: string;
+        method: 'phone' | 'video';
+        link: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.scheduleScreening(
+      session,
+      Number(candidateId),
+      body.schedule,
+    );
+    return { message: 'Screening scheduled successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('hiring/candidates/:candidateId/schedule-screening/:scheduleId')
+  async updateScreeningSchedule(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Param('scheduleId') scheduleId: string,
+    @Body()
+    body: {
+      schedule: {
+        date: Date;
+        time: string;
+        timezone: string;
+        method: 'phone' | 'video';
+        link: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.updateScreeningSchedule(
+      session,
+      Number(candidateId),
+      Number(scheduleId),
+      body.schedule,
+    );
+    return { message: 'Screening schedule updated successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/skill-test')
+  async scheduleSkillTest(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      schedule: {
+        date: Date;
+        testId: number;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.scheduleSkillTest(
+      session,
+      Number(candidateId),
+      body.schedule,
+    );
+    return { message: 'Skill test scheduled successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/shortlisted')
+  async sendShortlistedEmail(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      message: {
+        body: string;
+        jobLink: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.sendShortlistedEmail(
+      session,
+      Number(candidateId),
+      body.message,
+    );
+    return { message: 'Shortlisted email sent successfully' };
+  }
+
+  @Roles(['agency'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('hiring/candidates/:candidateId/rejected')
+  async sendRejectedEmail(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      message: {
+        body: string;
+        jobLink: string;
+      };
+    },
+  ): Promise<MessageDto> {
+    await this.agencyHiringActionService.sendRejectedEmail(
+      session,
+      Number(candidateId),
+      body.message,
+    );
+    return { message: 'Rejected email sent successfully' };
   }
 }

@@ -5,13 +5,9 @@ import {
   ManyToOne,
   CreateDateColumn,
   OneToMany,
-  JoinTable,
-  ManyToMany,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
-import { CategoryEntity } from '../category.entity';
 import { AgencyTestFileEntity } from './agency_test-file.entity';
-import { DeveloperEntity } from '../developer/developer.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -22,35 +18,31 @@ export class AgencyTestEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Column({ default: false })
+  published: boolean;
+
   @Column()
   title: string;
 
-  @Column({ nullable: true })
+  @Column()
   description: string;
-
-  @Column({ nullable: true })
-  link?: string;
-
-  @Column({ nullable: true })
-  duration_minutes?: number;
-
-  @Column({ nullable: true })
-  duration_hours?: number;
-
-  @Column({ nullable: true })
-  duration_days?: number;
-
-  @Column({ nullable: true })
-  passing_score?: string;
-
-  @Column({ default: 'active' })
-  status: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  @ManyToOne(() => CategoryEntity)
-  category: CategoryEntity;
+  @Column({ nullable: true })
+  updated_at: Date;
+
+  @Column({
+    type: 'jsonb',
+    array: false,
+    default: () => "'[]'",
+    nullable: false,
+  })
+  urls: {
+    label: string;
+    url: string;
+  }[];
 
   @ManyToOne(() => AgencyEntity, (agency) => agency.tests, {
     onDelete: 'CASCADE',
@@ -59,13 +51,6 @@ export class AgencyTestEntity {
 
   @OneToMany(() => AgencyTestFileEntity, (file) => file.test)
   files: AgencyTestFileEntity[];
-
-  @ManyToMany(() => DeveloperEntity, (developer) => developer.agency_tests, {
-    cascade: true,
-    onDelete: 'NO ACTION',
-  })
-  @JoinTable()
-  developers: DeveloperEntity[];
 }
 
 @Injectable()

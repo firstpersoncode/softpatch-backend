@@ -1,0 +1,1028 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { SessionEntity } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
+// import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
+import {
+  ClientJobEntity,
+  ClientJobRepository,
+} from 'src/entities/client/client_job.entity';
+import {
+  DeveloperEntity,
+  DeveloperRepository,
+} from 'src/entities/developer/developer.entity';
+import { FrameworkEntity } from 'src/entities/framework.entity';
+import {
+  PipelineEntity,
+  PipelineRepository,
+} from 'src/entities/pipeline/pipeline.entity';
+import { And, EntityManager, ILike, In, IsNull, MoreThan, Not } from 'typeorm';
+import {
+  PipelineCandidateEntity,
+  PipelineCandidateRepository,
+} from 'src/entities/pipeline/pipeline_candidate.entity';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { PipelineCandidateNoteRepository } from 'src/entities/pipeline/pipeline_candidate-note.entity';
+import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
+@Injectable()
+export class AgencyHiringService {
+  constructor(
+    private readonly pipelineRepository: PipelineRepository,
+    private readonly pipelineCandidateRepository: PipelineCandidateRepository,
+    private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
+    private readonly pipelineCandidateNoteRepository: PipelineCandidateNoteRepository,
+    private readonly pipelineCandidateNoteFileRepository: PipelineCandidateNoteFileRepository,
+    private readonly developerRepository: DeveloperRepository,
+    private readonly clientJobRepository: ClientJobRepository,
+    private readonly entityTransactionService: EntityTransactionService,
+  ) {}
+
+  async listMatchedJobs(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+    term: string,
+  ): Promise<ClientJobEntity[]> {
+    const agency = session.user.entity;
+
+    let jobIds: number[] = [];
+
+    if (pipelineId) {
+      const pipeline = await this.pipelineRepository.findOne({
+        where: { id: pipelineId },
+        relations: {
+          jobs: true,
+        },
+      });
+
+      if (!pipeline) {
+        throw new NotFoundException('Pipeline not found');
+      }
+
+      jobIds = pipeline.jobs.map((job) => job.id);
+    }
+
+    // Get all jobs first
+    const allJobs = await this.clientJobRepository.find({
+      where: term
+        ? [
+            {
+              title: ILike(`%${term}%`),
+              ...(jobIds.length > 0 ? { id: Not(In(jobIds)) } : {}),
+            },
+            {
+              client: { profile: { company_name: ILike(`%${term}%`) } },
+              ...(jobIds.length > 0 ? { id: Not(In(jobIds)) } : {}),
+            },
+            {
+              frameworks: {
+                name: ILike(`%${term}%`),
+              },
+              ...(jobIds.length > 0 ? { id: Not(In(jobIds)) } : {}),
+            },
+            {
+              optional_frameworks: {
+                name: ILike(`%${term}%`),
+              },
+              ...(jobIds.length > 0 ? { id: Not(In(jobIds)) } : {}),
+            },
+          ]
+        : jobIds.length > 0
+          ? { id: Not(In(jobIds)) }
+          : undefined,
+      relations: {
+        frameworks: true,
+        optional_frameworks: true,
+        client: { profile: true },
+        files: true,
+      },
+    });
+
+    if (allJobs.length === 0) {
+      return [];
+    }
+
+    // Get all developers in this agency with full relations
+    const developers = await this.developerRepository.find({
+      where: {
+        agency: { id: agency.id },
+        user: { active: true },
+      },
+      relations: {
+        profile: true,
+        user: true,
+        skills: {
+          framework: true,
+          history: {
+            tags: true,
+            skillTest: {
+              frameworks: true,
+            },
+          },
+        },
+        experiences: {
+          frameworks: true,
+        },
+        projects: {
+          frameworks: true,
+        },
+      },
+    });
+
+    if (developers.length === 0) {
+      return [];
+    }
+
+    developers.forEach((developer) => {
+      delete developer.user.password;
+    });
+
+    // Process each job to find matching developers
+    const jobsWithDevelopers = [];
+
+    for (const job of allJobs) {
+      const rankedCandidates = this.rankCandidates(job, developers);
+
+      if (rankedCandidates.length > 0) {
+        jobsWithDevelopers.push({
+          ...job,
+          developers: rankedCandidates,
+          developerCount: rankedCandidates.length,
+        });
+      }
+    }
+
+    // Sort by developer count (most matches first)
+    return jobsWithDevelopers.sort(
+      (a, b) => b.developerCount - a.developerCount,
+    );
+  }
+
+  async getJobPipelines(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    jobId: ClientJobEntity['id'],
+  ): Promise<PipelineEntity[]> {
+    const agency = session.user.entity;
+
+    return this.pipelineRepository.find({
+      where: {
+        agency: { id: agency.id },
+        jobs: { id: jobId },
+        finished: false,
+      },
+      relations: {
+        candidates: true,
+      },
+    });
+  }
+
+  async addPipelineToJob(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    jobId: ClientJobEntity['id'],
+    pipelineId: PipelineEntity['id'],
+    candidateIds: DeveloperEntity['id'][],
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    const job = await this.clientJobRepository.findOne({
+      where: { id: jobId },
+    });
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { agency: { id: agency.id }, id: pipelineId },
+      relations: {
+        agency: true,
+        jobs: true,
+        candidates: true,
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    const existingJob = pipeline.jobs.find((j) => j.id === job.id);
+    if (existingJob) {
+      throw new BadRequestException('Job already in pipeline');
+    }
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const {
+          // clientJobRepository,
+          pipelineRepository,
+          pipelineCandidateRepository,
+          pipelineCandidateStatusRepository,
+        } = this.transactionalRepositories(entityManager);
+        const newCandidates = [];
+        const pipelineCandidates = pipeline.candidates;
+
+        const currentCandidates = await pipelineCandidateRepository.find({
+          where: {
+            pipeline: IsNull(),
+            job: { id: job.id },
+          },
+        });
+
+        if (currentCandidates.length > 0) {
+          for (const candidate of currentCandidates) {
+            candidate.pipeline = pipeline;
+            pipelineCandidates.push(candidate);
+            await pipelineCandidateRepository.update(candidate.id, {
+              pipeline,
+            });
+          }
+        } else {
+          const candidates = await this.developerRepository.find({
+            where: { id: In(candidateIds) },
+          });
+
+          for (const candidate of candidates) {
+            const existingCandidate = newCandidates.find(
+              (c) => c.developer.id === candidate.id && c.job.id === job.id,
+            );
+
+            if (existingCandidate) {
+              continue;
+            }
+
+            const newCandidate = await pipelineCandidateRepository.save({
+              job,
+              pipeline,
+              developer: candidate,
+              logs: [],
+              notes: [],
+            });
+
+            await pipelineCandidateStatusRepository.save({
+              candidate: newCandidate,
+              status: 'candidate',
+              message: 'Selected as "Candidate"',
+            });
+
+            // newCandidate.status = status;
+            // newCandidate.logs = [status];
+            // await pipelineCandidateRepository.save(newCandidate);
+            newCandidates.push(newCandidate);
+          }
+        }
+
+        pipeline.jobs = [...pipeline.jobs, job];
+        pipeline.candidates = [...pipelineCandidates, ...newCandidates];
+        await pipelineRepository.save(pipeline);
+      },
+    );
+  }
+
+  async removePipelineFromJob(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    jobId: ClientJobEntity['id'],
+    pipelineId: PipelineEntity['id'],
+  ): Promise<void> {
+    const agency = session.user.entity;
+    const job = await this.clientJobRepository.findOne({
+      where: { id: jobId },
+    });
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { id: pipelineId, agency: { id: agency.id } },
+      relations: {
+        agency: true,
+        jobs: true,
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    const existingJob = pipeline.jobs.find((j) => j.id === job.id);
+    if (!existingJob) {
+      throw new BadRequestException('Job not in pipeline');
+    }
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { pipelineRepository, pipelineCandidateRepository } =
+          this.transactionalRepositories(entityManager);
+
+        pipeline.jobs = pipeline.jobs.filter((job) => job.id !== jobId);
+        await pipelineRepository.save(pipeline);
+
+        await pipelineCandidateRepository.update(
+          {
+            pipeline: { id: pipelineId },
+            job: { id: jobId },
+          },
+          { pipeline: null },
+        );
+      },
+    );
+  }
+
+  async getPipelines(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+  ): Promise<PipelineEntity[]> {
+    const agency = session.user.entity;
+
+    const pipelines = await this.pipelineRepository.find({
+      where: { agency: { id: agency.id }, finished: false },
+      relations: {
+        candidates: true,
+        jobs: true,
+      },
+    });
+
+    return pipelines;
+  }
+
+  async getFinishedPipelines(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+  ): Promise<PipelineEntity[]> {
+    const agency = session.user.entity;
+
+    return this.pipelineRepository.find({
+      where: { agency: { id: agency.id }, finished: true },
+      relations: {
+        candidates: true,
+        jobs: true,
+      },
+    });
+  }
+
+  async getPipeline(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+  ): Promise<PipelineEntity> {
+    const agency = session.user.entity;
+
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { id: pipelineId, agency: { id: agency.id } },
+      relations: {
+        jobs: true,
+        candidates: {
+          job: true,
+          // status: true,
+        },
+      },
+    });
+
+    // delete developer password
+    // pipeline.candidates.forEach((candidate) => {
+    //   delete candidate.developer.user.password;
+    // });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    return pipeline;
+  }
+
+  async finishPipeline(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    await this.pipelineRepository.update(
+      { id: pipelineId, agency: { id: agency.id } },
+      { finished: true, finished_at: new Date() },
+    );
+  }
+
+  async resumePipeline(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    await this.pipelineRepository.update(
+      {
+        id: pipelineId,
+        agency: { id: agency.id },
+        finished: true,
+        finished_at: Not(IsNull()),
+        end_date: And(Not(IsNull()), MoreThan(new Date())),
+      },
+      { finished: false, finished_at: null },
+    );
+  }
+
+  async createPipeline(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    body: any,
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    await this.pipelineRepository.save({
+      ...body,
+      agency: { id: agency.id },
+    });
+  }
+
+  async deletePipeline(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    await this.pipelineRepository.delete({
+      id: pipelineId,
+      agency: { id: agency.id },
+    });
+  }
+
+  async getCandidates(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    term: string,
+  ): Promise<DeveloperEntity[]> {
+    const agency = session.user.entity;
+
+    const developers = await this.developerRepository.find({
+      where: term
+        ? [
+            {
+              agency: { id: agency.id },
+              user: { active: true },
+              profile: { name: ILike(`%${term}%`) },
+            },
+            {
+              agency: { id: agency.id },
+              user: { active: true, username: ILike(`%${term}%`) },
+            },
+          ]
+        : {
+            agency: { id: agency.id },
+            user: { active: true },
+          },
+      relations: {
+        user: true,
+        profile: true,
+        skills: {
+          framework: true,
+        },
+        experiences: {
+          frameworks: true,
+        },
+        projects: {
+          frameworks: true,
+        },
+      },
+    });
+
+    // delete developer password
+    developers.forEach((developer) => {
+      delete developer.user.password;
+    });
+
+    return developers;
+  }
+
+  async listAvailableJobsForCandidate(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+    candidateId: DeveloperEntity['id'],
+  ): Promise<ClientJobEntity[]> {
+    const agency = session.user.entity;
+
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { id: pipelineId, agency: { id: agency.id } },
+      relations: {
+        candidates: {
+          developer: true,
+          job: true,
+        },
+        jobs: true,
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    const candidate = await this.developerRepository.findOne({
+      where: { id: candidateId, agency: { id: agency.id } },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    const availableJobs = pipeline.jobs.filter((job) => {
+      const existingCandidate = pipeline.candidates.find(
+        (c) => c.developer.id === candidate.id && c.job.id === job.id,
+      );
+
+      return !existingCandidate;
+    });
+
+    return availableJobs;
+  }
+
+  async addCandidateToPipeline(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+    jobId: ClientJobEntity['id'],
+    candidateId: DeveloperEntity['id'],
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { id: pipelineId, agency: { id: agency.id } },
+      relations: {
+        candidates: {
+          developer: true,
+          job: true,
+        },
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    const candidate = await this.developerRepository.findOne({
+      where: { id: candidateId, agency: { id: agency.id } },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    const job = await this.clientJobRepository.findOne({
+      where: { id: jobId },
+    });
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const existingCandidate = pipeline.candidates.find(
+      (c) => c.developer.id === candidate.id && c.job.id === job.id,
+    );
+
+    if (existingCandidate) {
+      throw new BadRequestException('Candidate already in pipeline');
+    }
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const {
+          pipelineCandidateRepository,
+          pipelineCandidateStatusRepository,
+        } = this.transactionalRepositories(entityManager);
+
+        const newCandidate = await pipelineCandidateRepository.save({
+          pipeline,
+          job,
+          developer: candidate,
+          logs: [],
+          notes: [],
+        });
+
+        await pipelineCandidateStatusRepository.save({
+          candidate: newCandidate,
+          status: 'candidate',
+          message: 'Selected as "Candidate"',
+        });
+      },
+    );
+  }
+
+  async getPipelineCandidates(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+    jobId: ClientJobEntity['id'],
+  ): Promise<PipelineCandidateEntity[]> {
+    const agency = session.user.entity;
+
+    const candidates = await this.pipelineCandidateRepository.find({
+      where: {
+        pipeline: { id: pipelineId, agency: { id: agency.id } },
+        job: {
+          id: jobId,
+        },
+      },
+      relations: {
+        job: {
+          frameworks: true,
+          optional_frameworks: true,
+        },
+        // status: true,
+        logs: true,
+        developer: {
+          profile: true,
+          user: true,
+          skills: {
+            framework: true,
+          },
+          experiences: {
+            frameworks: true,
+          },
+          projects: {
+            frameworks: true,
+          },
+        },
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
+      },
+    });
+
+    // delete developer password
+    candidates.forEach((candidate) => {
+      delete candidate.developer.user.password;
+    });
+
+    const groupByJob = candidates.reduce((acc, candidate) => {
+      const jobId = candidate.job.id;
+      if (!acc[jobId]) {
+        acc[jobId] = [];
+      }
+      acc[jobId].push(candidate);
+      return acc;
+    }, {});
+
+    const rankedCandidates: PipelineCandidateEntity[] = [];
+
+    for (const jobId of Object.keys(groupByJob)) {
+      const job = groupByJob[jobId][0].job;
+      const developers = groupByJob[jobId].map(
+        (candidate: PipelineCandidateEntity) => candidate.developer,
+      );
+      const rankedDevelopers = this.rankCandidates(job, developers, false);
+
+      // match candidate with ranked developer
+      const matchedCandidates = rankedDevelopers.map((developer) => {
+        const candidate = groupByJob[jobId].find(
+          (c: PipelineCandidateEntity) => c.developer.id === developer.id,
+        );
+        return { ...candidate, developer };
+      });
+
+      rankedCandidates.push(...matchedCandidates);
+    }
+
+    return rankedCandidates.map((c, i) => ({ ...c, rank: i + 1 }));
+  }
+
+  async resyncCandidatesInPipeline(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    pipelineId: PipelineEntity['id'],
+  ): Promise<void> {
+    const agency = session.user.entity;
+
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { id: pipelineId, agency: { id: agency.id } },
+      relations: {
+        jobs: {
+          frameworks: true,
+          optional_frameworks: true,
+        },
+        candidates: {
+          job: true,
+          developer: true,
+        },
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    const jobs = pipeline.jobs;
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const {
+          pipelineCandidateRepository,
+          pipelineCandidateStatusRepository,
+        } = this.transactionalRepositories(entityManager);
+
+        for (const job of jobs) {
+          const currentCandidates = pipeline.candidates.filter(
+            (c) => c.job.id === job.id,
+          );
+
+          const candidates = await this.developerRepository.find({
+            where:
+              currentCandidates.length > 0
+                ? {
+                    id: Not(In(currentCandidates.map((c) => c.developer.id))),
+                    agency: { id: agency.id },
+                  }
+                : {
+                    agency: { id: agency.id },
+                  },
+            relations: {
+              skills: {
+                framework: true,
+              },
+              experiences: {
+                frameworks: true,
+              },
+              projects: {
+                frameworks: true,
+              },
+            },
+          });
+
+          if (!candidates.length) {
+            continue;
+          }
+
+          const rankedCandidates = this.rankCandidates(job, candidates);
+
+          if (!rankedCandidates.length) {
+            continue;
+          }
+
+          for (const candidate of rankedCandidates) {
+            const newCandidate = await pipelineCandidateRepository.save({
+              pipeline,
+              job,
+              developer: candidate,
+              logs: [],
+              notes: [],
+            });
+
+            await pipelineCandidateStatusRepository.save({
+              candidate: newCandidate,
+              status: 'candidate',
+              message: 'Selected as "Candidate"',
+            });
+          }
+        }
+      },
+    );
+  }
+
+  async getCandidate(
+    pipelineId: PipelineEntity['id'],
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<PipelineCandidateEntity> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId, pipeline: { id: pipelineId } },
+      relations: {
+        job: {
+          client: {
+            profile: true,
+          },
+          frameworks: true,
+          optional_frameworks: true,
+        },
+        // status: {
+        //   owner: true,
+        // },
+        logs: {
+          owner: true,
+        },
+        notes: {
+          owner: true,
+          files: true,
+        },
+        developer: {
+          profile: true,
+          user: true,
+          educations: true,
+          certifications: true,
+          skills: {
+            framework: true,
+          },
+          experiences: {
+            frameworks: true,
+          },
+          projects: {
+            frameworks: true,
+          },
+        },
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
+        notes: {
+          created_at: 'ASC',
+        },
+      },
+    });
+
+    // delete developer password
+    delete candidate.developer.user.password;
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    return candidate;
+  }
+
+  public rankCandidates(
+    job: ClientJobEntity,
+    developers: DeveloperEntity[],
+    filterUnmatched: boolean = true,
+  ): Array<DeveloperEntity & { score: number }> {
+    const matchingDevelopers = [];
+
+    // Check each developer against this job
+    for (const developer of developers) {
+      // Check experience requirement
+      if (
+        filterUnmatched &&
+        (!developer.profile?.years_of_experience ||
+          developer.profile.years_of_experience < job.years_of_experience)
+      ) {
+        continue;
+      }
+
+      // Check if developer has matching frameworks
+      const developerFrameworks = this.getAllDeveloperFrameworks([developer]);
+
+      const hasMatchingFramework = [
+        ...job.frameworks,
+        ...job.optional_frameworks,
+      ].some((jobFramework) =>
+        developerFrameworks.some(
+          (devFramework) => devFramework.id === jobFramework.id,
+        ),
+      );
+
+      if (hasMatchingFramework) {
+        const score = this.calculateScore(developer, job);
+        matchingDevelopers.push({ ...developer, score });
+      } else if (!filterUnmatched) {
+        const score = this.calculateScore(developer, job);
+        matchingDevelopers.push({ ...developer, score });
+      }
+    }
+
+    return matchingDevelopers.sort((a, b) => b.score - a.score);
+  }
+
+  private getAllDeveloperFrameworks(
+    developers: DeveloperEntity[],
+  ): FrameworkEntity[] {
+    const allFrameworks: FrameworkEntity[] = [];
+
+    developers.forEach((developer) => {
+      // Get frameworks from current skills
+      const currentSkills =
+        developer.skills
+          ?.filter((skill) => !!skill.framework)
+          ?.map((skill) => skill.framework) || [];
+
+      // Get frameworks from work experience
+      const experienceSkills =
+        developer.experiences
+          ?.filter((experience) => !!experience.frameworks?.length)
+          ?.map((experience) => experience.frameworks)
+          .flat() || [];
+
+      // Get frameworks from projects
+      const projectSkills =
+        developer.projects
+          ?.filter((project) => !!project.frameworks?.length)
+          ?.map((project) => project.frameworks)
+          .flat() || [];
+
+      allFrameworks.push(
+        ...currentSkills,
+        // ...historyTags,
+        // ...historySkills,
+        ...experienceSkills,
+        ...projectSkills,
+      );
+    });
+
+    return allFrameworks;
+  }
+
+  public calculateScore(
+    developer: DeveloperEntity,
+    job: ClientJobEntity,
+  ): number {
+    let score = 0;
+
+    if (developer.profile?.setting_status === 'available') {
+      score += 25;
+    }
+
+    if (developer.profile?.years_of_experience > job.years_of_experience) {
+      score += 25;
+    }
+
+    if (developer.profile?.country === job.location) {
+      score += 25;
+    }
+
+    if (developer.profile?.setting_location === job.location) {
+      score += 25;
+    }
+
+    if (developer.profile?.setting_work_setup === job.work_setup) {
+      score += 25;
+    }
+
+    const jobFrameworkIds = new Set<number>(
+      [...job.frameworks, ...job.optional_frameworks].map((f) => f.id),
+    );
+
+    // 1. Skill scores for matched frameworks
+    const skillFrameworkBestScore = new Map<number, number>();
+    developer.skills?.forEach((skill) => {
+      const frameworkId = skill.framework?.id;
+      if (frameworkId && jobFrameworkIds.has(frameworkId)) {
+        const existing = skillFrameworkBestScore.get(frameworkId) ?? 0;
+        if (skill.score > existing) {
+          skillFrameworkBestScore.set(frameworkId, skill.score);
+        }
+      }
+    });
+    score += Array.from(skillFrameworkBestScore.values()).reduce(
+      (sum, val) => sum + val,
+      0,
+    );
+
+    // 2. Experience frameworks, 25 each
+    const experienceFrameworkIds = new Set<number>();
+    developer.experiences?.forEach((exp) => {
+      exp.frameworks?.forEach((f) => {
+        if (jobFrameworkIds.has(f.id)) experienceFrameworkIds.add(f.id);
+      });
+    });
+    score += experienceFrameworkIds.size * 25;
+
+    // 3. Project frameworks, 25 each
+    const projectFrameworkIds = new Set<number>();
+    developer.projects?.forEach((proj) => {
+      proj.frameworks?.forEach((f) => {
+        if (jobFrameworkIds.has(f.id)) projectFrameworkIds.add(f.id);
+      });
+    });
+    score += projectFrameworkIds.size * 25;
+
+    return score;
+  }
+
+  private transactionalRepositories(entityManager: EntityManager) {
+    return {
+      pipelineRepository: this.pipelineRepository.transactional(entityManager),
+      pipelineCandidateRepository:
+        this.pipelineCandidateRepository.transactional(entityManager),
+      pipelineCandidateStatusRepository:
+        this.pipelineCandidateStatusRepository.transactional(entityManager),
+      pipelineCandidateNoteRepository:
+        this.pipelineCandidateNoteRepository.transactional(entityManager),
+      pipelineCandidateNoteFileRepository:
+        this.pipelineCandidateNoteFileRepository.transactional(entityManager),
+      clientJobRepository:
+        this.clientJobRepository.transactional(entityManager),
+    };
+  }
+}

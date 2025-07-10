@@ -13,12 +13,18 @@ import {
   developerRepositories,
 } from 'src/entities/developer';
 import { clientEntities, clientRepositories } from 'src/entities/client';
-import { SchedulerService } from './scheduler.service';
+import {
+  skillTestEntities,
+  skillTestRepositories,
+} from 'src/entities/skill-test';
 import {
   NotificationEntity,
   NotificationRepository,
 } from 'src/entities/notification.entity';
 import { DeveloperProfileService } from '../developer/developer-profile.service';
+import { SchedulerProfileCompletionService } from './scheduler-profile-completion.service';
+import { SchedulerObsoleteSkillsService } from './scheduler-obsolete-skills.service';
+import { SchedulerNewSkillTestsService } from './scheduler-new-skill-tests.service';
 
 const ENTITIES = [
   UserEntity,
@@ -29,6 +35,7 @@ const ENTITIES = [
   ...agencyEntities,
   ...developerEntities,
   ...clientEntities,
+  ...skillTestEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -42,11 +49,17 @@ const REPOSITORIES = [
   ...agencyRepositories,
   ...developerRepositories,
   ...clientRepositories,
+  ...skillTestRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
 
-const SERVICES = [SchedulerService, DeveloperProfileService];
+const SERVICES = [
+  SchedulerProfileCompletionService,
+  SchedulerObsoleteSkillsService,
+  SchedulerNewSkillTestsService,
+  DeveloperProfileService,
+];
 
 const ADD_ONS = [EntityTransactionService, SendgridService];
 
