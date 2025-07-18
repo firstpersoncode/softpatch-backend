@@ -17,6 +17,7 @@ import { Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { ClientJobEntity } from '../client/client_job.entity';
 import { PipelineCandidateEntity } from './pipeline_candidate.entity';
+import { OrganizationEntity } from '../organization/organization.entity';
 // import { PipelineCandidateEntity } from './agency_pipeline-candidate.entity';
 
 @Entity({ name: 'pipelines' })
@@ -55,7 +56,16 @@ export class PipelineEntity {
   @ManyToOne(() => AgencyEntity, (agency) => agency.pipelines, {
     onDelete: 'CASCADE',
   })
-  agency: AgencyEntity;
+  owner: AgencyEntity;
+
+  @ManyToOne(
+    () => OrganizationEntity,
+    (organization) => organization.pipelines,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
+  organization: OrganizationEntity;
 }
 
 @Injectable()

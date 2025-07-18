@@ -32,6 +32,11 @@ import { AgencyHiringService } from './agency-hiring.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
 import { AgencyTestService } from './agency-test.service';
 import { AgencyHiringActionService } from './agency-hiring-action.service';
+import {
+  organizationEntities,
+  organizationRepositories,
+} from 'src/entities/organization';
+import { AgencyOrganizationService } from './agency-organization.service';
 
 const ENTITIES = [
   UserEntity,
@@ -43,6 +48,7 @@ const ENTITIES = [
   ...developerEntities,
   ...clientEntities,
   ...pipelineEntities,
+  ...organizationEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -57,6 +63,7 @@ const REPOSITORIES = [
   ...developerRepositories,
   ...clientRepositories,
   ...pipelineRepositories,
+  ...organizationRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -73,6 +80,7 @@ const SERVICES = [
   AgencyTestService,
   AgencyHiringService,
   AgencyHiringActionService,
+  AgencyOrganizationService,
 ];
 
 const ADD_ONS = [

@@ -1,12 +1,8 @@
-import {
-  BadRequestException,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import {
   PipelineCandidateEntity,
   PipelineCandidateRepository,
@@ -16,13 +12,14 @@ import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipelin
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
-import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
 import {
   ClientJobEntity,
   ClientJobRepository,
 } from 'src/entities/client/client_job.entity';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
-
+import { AgencyRepository } from 'src/entities/agency/agency.entity';
+import * as schedule from 'node-schedule';
 @Injectable()
 export class DeveloperHiringActionService {
   constructor(
@@ -32,6 +29,7 @@ export class DeveloperHiringActionService {
     private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
     private readonly developerProfileRepository: DeveloperProfileRepository,
     private readonly entityTransactionService: EntityTransactionService,
+    private readonly agencyRepository: AgencyRepository,
     private readonly sendgridService: SendgridService,
   ) {}
 
@@ -40,41 +38,41 @@ export class DeveloperHiringActionService {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-    candidateId: PipelineCandidateEntity['id'] | null,
+    candidateId: PipelineCandidateEntity['id'],
     jobId: ClientJobEntity['id'],
   ): Promise<void> {
-    if (!candidateId) {
-      const job = await this.clientJobRepository.findOne({
-        where: { id: jobId },
-      });
+    // if (!candidateId) {
+    //   const job = await this.clientJobRepository.findOne({
+    //     where: { id: jobId },
+    //   });
 
-      if (!job) throw new BadRequestException('Job is required');
+    //   if (!job) throw new BadRequestException('Job is required');
 
-      const pipelines = await this.pipelineRepository.find({
-        where: {
-          jobs: {
-            id: job.id,
-          },
-        },
-      });
+    //   const pipelines = await this.pipelineRepository.find({
+    //     where: {
+    //       jobs: {
+    //         id: job.id,
+    //       },
+    //     },
+    //   });
 
-      if (pipelines.length) {
-        await this.entityTransactionService.transaction<void>(
-          async (entityManager) => {
-            const { pipelineCandidateRepository } =
-              this.transactionalRepositories(entityManager);
+    //   if (pipelines.length) {
+    //     await this.entityTransactionService.transaction<void>(
+    //       async (entityManager) => {
+    //         const { pipelineCandidateRepository } =
+    //           this.transactionalRepositories(entityManager);
 
-            for (const pipeline of pipelines) {
-              await pipelineCandidateRepository.save({
-                pipeline,
-                developer: session.user.entity,
-                job,
-              });
-            }
-          },
-        );
-      }
-    }
+    //         for (const pipeline of pipelines) {
+    //           await pipelineCandidateRepository.save({
+    //             pipeline,
+    //             developer: session.user.entity,
+    //             job,
+    //           });
+    //         }
+    //       },
+    //     );
+    //   }
+    // }
 
     const reachedOut = await this.pipelineCandidateStatusRepository.findOne({
       where: {
@@ -97,51 +95,16 @@ export class DeveloperHiringActionService {
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, job: { id: jobId } },
       relations: {
-        developer: {
-          user: true,
-        },
         pipeline: {
-          agency: {
-            user: true,
-          },
+          organization: true,
         },
       },
     });
 
     if (!candidate) throw new BadRequestException('Candidate is required');
 
-    const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
     const pipeline = candidate.pipeline;
-
-    if (!pipeline) throw new BadRequestException('Pipeline is required');
-
-    const emailTemplate = {
-      subject: `Candidate ${candidate.developer.user.username} has checked the job description`,
-      to: pipeline.agency.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has read your reach out notification and checked the job description!</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-      <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to schedule an initial screening with the candidate.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
+    const organization = pipeline.organization;
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
@@ -153,7 +116,7 @@ export class DeveloperHiringActionService {
         await pipelineCandidateStatusRepository.save({
           candidate,
           status: 'reached_out',
-          owner: developer.user,
+          owner: session.user,
           feedback: {
             type: 'job-read',
             data: {
@@ -170,6 +133,53 @@ export class DeveloperHiringActionService {
         // await pipelineCandidateRepository.save(candidate);
       },
     );
+
+    const agencies = await this.agencyRepository.find({
+      where: {
+        organization: { id: organization.id },
+        roles: { role: In(['admin', 'owner', 'pipeline']) },
+      },
+      relations: {
+        user: true,
+      },
+    });
+
+    const templates = [];
+    for (const agency of agencies) {
+      const emailTemplate = {
+        subject: `Candidate ${session.user.username} has checked the job description`,
+        to: agency.user.username,
+        html: `
+          <div style="text-align: left;">
+            <span style="vertical-align: middle;">
+              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            </span>
+            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+          </div>
+          <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${session.user.username} has read your reach out notification and checked the job description!</p>
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+          <div style="margin-top: 20px;">
+          <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to schedule an initial screening with the candidate.</p>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+          </div>
+          `,
+      };
+      templates.push(emailTemplate);
+    }
+
+    const executeTime = new Date(Date.now() + 1000);
+    schedule.scheduleJob(executeTime, async () => {
+      for (const template of templates) {
+        try {
+          await this.sendgridService.send(template as MailDataRequired);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        } catch (err) {
+          // throw new InternalServerErrorException(err.message);
+          console.log(err.message);
+          continue;
+        }
+      }
+    });
   }
 
   async saveScheduleToCalendar(
@@ -180,11 +190,6 @@ export class DeveloperHiringActionService {
       relations: {
         developer: {
           user: true,
-        },
-        pipeline: {
-          agency: {
-            user: true,
-          },
         },
         logs: true,
       },
@@ -198,8 +203,6 @@ export class DeveloperHiringActionService {
     if (!candidate) throw new BadRequestException('Candidate is required');
 
     const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
@@ -235,42 +238,13 @@ export class DeveloperHiringActionService {
       where: { id: candidateId },
       relations: {
         pipeline: {
-          agency: {
-            user: true,
-          },
+          organization: true,
         },
         logs: true,
       },
     });
 
     if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const pipeline = candidate.pipeline;
-
-    if (!pipeline) throw new BadRequestException('Pipeline is required');
-
-    const emailTemplate = {
-      subject: `Candidate ${session.user.username} has confirmed their phone number`,
-      to: pipeline.agency.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${session.user.username}'s latest phone number is ${msisdn}</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
 
     const currentPhonenumber =
       developer.profile.phonenumber ?? candidate.phonenumber;
@@ -310,6 +284,53 @@ export class DeveloperHiringActionService {
         });
       },
     );
+
+    const pipeline = candidate.pipeline;
+    const agencies = await this.agencyRepository.find({
+      where: {
+        organization: { id: pipeline.organization.id },
+        roles: { role: In(['admin', 'owner', 'pipeline']) },
+      },
+      relations: {
+        user: true,
+      },
+    });
+
+    const templates = [];
+    for (const agency of agencies) {
+      const emailTemplate = {
+        subject: `Candidate ${session.user.username} has confirmed their phone number`,
+        to: agency.user.username,
+        html: `
+        <div style="text-align: left;">
+          <span style="vertical-align: middle;">
+            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          </span>
+          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+        </div>
+        <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${session.user.username}'s latest phone number is ${msisdn}</p>
+        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+        </div>
+        `,
+      };
+
+      templates.push(emailTemplate);
+    }
+
+    const executeTime = new Date(Date.now() + 1000);
+    schedule.scheduleJob(executeTime, async () => {
+      for (const template of templates) {
+        try {
+          await this.sendgridService.send(template as MailDataRequired);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        } catch (err) {
+          // throw new InternalServerErrorException(err.message);
+          console.log(err.message);
+          continue;
+        }
+      }
+    });
   }
 
   // read test scheduled
@@ -337,9 +358,7 @@ export class DeveloperHiringActionService {
           user: true,
         },
         pipeline: {
-          agency: {
-            user: true,
-          },
+          organization: true,
         },
       },
     });
@@ -347,37 +366,6 @@ export class DeveloperHiringActionService {
     if (!candidate) throw new BadRequestException('Candidate is required');
 
     const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const pipeline = candidate.pipeline;
-
-    if (!pipeline) throw new BadRequestException('Pipeline is required');
-
-    const emailTemplate = {
-      subject: `Candidate ${developer.user.username} has check the assigned skill test`,
-      to: pipeline.agency.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has check the assigned skill test</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-      <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
@@ -396,13 +384,63 @@ export class DeveloperHiringActionService {
         });
       },
     );
+
+    const pipeline = candidate.pipeline;
+
+    const agencies = await this.agencyRepository.find({
+      where: {
+        organization: { id: pipeline.organization.id },
+        roles: { role: In(['admin', 'owner', 'pipeline']) },
+      },
+      relations: {
+        user: true,
+      },
+    });
+
+    const templates = [];
+    for (const agency of agencies) {
+      const emailTemplate = {
+        subject: `Candidate ${developer.user.username} has check the assigned skill test`,
+        to: agency.user.username,
+        html: `
+        <div style="text-align: left;">
+          <span style="vertical-align: middle;">
+            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          </span>
+          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+        </div>
+        <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has check the assigned skill test</p>
+        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+        <div style="margin-top: 20px;">
+        <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+        </div>
+        `,
+      };
+
+      templates.push(emailTemplate);
+    }
+
+    const executeTime = new Date(Date.now() + 1000);
+    schedule.scheduleJob(executeTime, async () => {
+      for (const template of templates) {
+        try {
+          await this.sendgridService.send(template as MailDataRequired);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        } catch (err) {
+          // throw new InternalServerErrorException(err.message);
+          console.log(err.message);
+          continue;
+        }
+      }
+    });
   }
 
   // submit test
   async submitTest(
     candidateId: PipelineCandidateEntity['id'],
     submission: {
-      test_id: AgencyTestEntity['id'];
+      test_id: OrganizationTestEntity['id'];
       job_id: ClientJobEntity['id'];
       repo_link?: string;
       app_link?: string;
@@ -416,9 +454,7 @@ export class DeveloperHiringActionService {
           user: true,
         },
         pipeline: {
-          agency: {
-            user: true,
-          },
+          organization: true,
         },
       },
     });
@@ -426,37 +462,6 @@ export class DeveloperHiringActionService {
     if (!candidate) throw new BadRequestException('Candidate is required');
 
     const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const pipeline = candidate.pipeline;
-
-    if (!pipeline) throw new BadRequestException('Pipeline is required');
-
-    const emailTemplate = {
-      subject: `Candidate ${developer.user.username} has submitted the skill test`,
-      to: pipeline.agency.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has submitted the skill test</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-      <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
@@ -481,6 +486,56 @@ export class DeveloperHiringActionService {
         });
       },
     );
+
+    const pipeline = candidate.pipeline;
+
+    const agencies = await this.agencyRepository.find({
+      where: {
+        organization: { id: pipeline.organization.id },
+        roles: { role: In(['admin', 'owner', 'pipeline']) },
+      },
+      relations: {
+        user: true,
+      },
+    });
+
+    const templates = [];
+    for (const agency of agencies) {
+      const emailTemplate = {
+        subject: `Candidate ${developer.user.username} has submitted the skill test`,
+        to: agency.user.username,
+        html: `
+        <div style="text-align: left;">
+          <span style="vertical-align: middle;">
+            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          </span>
+          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+        </div>
+        <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has submitted the skill test</p>
+        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+        <div style="margin-top: 20px;">
+        <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+        </div>
+        `,
+      };
+
+      templates.push(emailTemplate);
+    }
+
+    const executeTime = new Date(Date.now() + 1000);
+    schedule.scheduleJob(executeTime, async () => {
+      for (const template of templates) {
+        try {
+          await this.sendgridService.send(template as MailDataRequired);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        } catch (err) {
+          // throw new InternalServerErrorException(err.message);
+          console.log(err.message);
+          continue;
+        }
+      }
+    });
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

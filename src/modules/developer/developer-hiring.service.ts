@@ -13,10 +13,6 @@ import {
   PipelineCandidateEntity,
   PipelineCandidateRepository,
 } from 'src/entities/pipeline/pipeline_candidate.entity';
-import {
-  AgencyTestEntity,
-  AgencyTestRepository,
-} from 'src/entities/agency/agency_test.entity';
 import { ILike, In } from 'typeorm';
 import {
   PipelineCandidateStatusEntity,
@@ -25,6 +21,10 @@ import {
 import { isBefore } from 'date-fns';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
 import { AgencyHiringService } from '../agency/agency-hiring.service';
+import {
+  OrganizationTestEntity,
+  OrganizationTestRepository,
+} from 'src/entities/organization/organization_test.entity';
 
 @Injectable()
 export class DeveloperHiringService {
@@ -33,7 +33,7 @@ export class DeveloperHiringService {
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
     private readonly developerRepository: DeveloperRepository,
     private readonly clientJobRepository: ClientJobRepository,
-    private readonly agencyTestRepository: AgencyTestRepository,
+    private readonly organizationTestRepository: OrganizationTestRepository,
     private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
     private readonly agencyHiringService: AgencyHiringService,
   ) {}
@@ -55,9 +55,7 @@ export class DeveloperHiringService {
           user: true,
         },
         pipeline: {
-          agency: {
-            user: true,
-          },
+          organization: true,
         },
       },
     });
@@ -262,7 +260,7 @@ export class DeveloperHiringService {
     },
   ): Promise<
     Array<
-      AgencyTestEntity & {
+      OrganizationTestEntity & {
         deadline: Date | null;
         job: ClientJobEntity['id'] | null;
       }
@@ -292,12 +290,12 @@ export class DeveloperHiringService {
 
     const testIds = testSchedules.map((s) => s.feedback.data.testId);
 
-    const tests = await this.agencyTestRepository.find({
+    const tests = await this.organizationTestRepository.find({
       where: { id: In(testIds) },
     });
 
     const testsWithDeadline: Array<
-      AgencyTestEntity & {
+      OrganizationTestEntity & {
         deadline: Date | null;
         job: ClientJobEntity['id'] | null;
       }
@@ -321,15 +319,13 @@ export class DeveloperHiringService {
   }
 
   async fetchTest(
-    testId: AgencyTestEntity['id'],
+    testId: OrganizationTestEntity['id'],
     // candidateId: PipelineCandidateEntity['id'],
-  ): Promise<AgencyTestEntity> {
-    const test = await this.agencyTestRepository.findOne({
+  ): Promise<OrganizationTestEntity> {
+    const test = await this.organizationTestRepository.findOne({
       where: { id: testId },
       relations: {
-        agency: {
-          profile: true,
-        },
+        organization: true,
         files: true,
       },
     });
@@ -340,15 +336,13 @@ export class DeveloperHiringService {
   }
 
   async fetchTestSubmissions(
-    testId: AgencyTestEntity['id'],
+    testId: OrganizationTestEntity['id'],
     jobId: ClientJobEntity['id'],
     candidateId: PipelineCandidateEntity['id'],
   ): Promise<PipelineCandidateStatusEntity[]> {
     const logs = await this.pipelineCandidateStatusRepository.find({
       where: { candidate: { id: candidateId }, status: 'test_scheduled' },
     });
-
-    console.log(JSON.stringify(logs, null, 2));
 
     const submissions = logs.filter(
       (log) =>

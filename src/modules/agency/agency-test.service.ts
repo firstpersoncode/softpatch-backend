@@ -5,22 +5,21 @@ import {
 } from '@nestjs/common';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { EntityManager, ILike } from 'typeorm';
-import {
-  AgencyTestEntity,
-  AgencyTestRepository,
-} from 'src/entities/agency/agency_test.entity';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AgencyTestFileRepository } from 'src/entities/agency/agency_test-file.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { AgencyTestDto } from './agency.dtos';
-
+import {
+  OrganizationTestEntity,
+  OrganizationTestRepository,
+} from 'src/entities/organization/organization_test.entity';
+import { OrganizationTestFileRepository } from 'src/entities/organization/organization_test-file.entity';
 @Injectable()
 export class AgencyTestService {
   constructor(
-    private readonly agencyTestRepository: AgencyTestRepository,
-    private readonly agencyTestFileRepository: AgencyTestFileRepository,
+    private readonly organizationTestRepository: OrganizationTestRepository,
+    private readonly organizationTestFileRepository: OrganizationTestFileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly s3UploaderService: S3UploaderService,
   ) {}
@@ -28,30 +27,40 @@ export class AgencyTestService {
   async getTests(
     session: SessionEntity & { user: UserEntity<AgencyEntity> },
     search: string,
-  ): Promise<AgencyTestEntity[]> {
+  ): Promise<OrganizationTestEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization)
+      throw new BadRequestException('Organization is required');
+
     const where: any = {
-      agency: { id: agency.id },
+      organization: { id: organization.id },
     };
 
     if (search) {
       where.title = ILike(`%${search}%`);
     }
 
-    return this.agencyTestRepository.find({
+    return this.organizationTestRepository.find({
       where,
     });
   }
 
   async getTest(
     session: SessionEntity & { user: UserEntity<AgencyEntity> },
-    id: AgencyTestEntity['id'],
-  ): Promise<AgencyTestEntity> {
+    id: OrganizationTestEntity['id'],
+  ): Promise<OrganizationTestEntity> {
     const agency = session.user.entity;
-    const test = await this.agencyTestRepository.findOne({
-      where: { id, agency: { id: agency.id } },
+    const organization = agency.organization;
+
+    if (!organization)
+      throw new BadRequestException('Organization is required');
+
+    const test = await this.organizationTestRepository.findOne({
+      where: { id, organization: { id: organization.id } },
       relations: {
-        agency: true,
+        organization: true,
         files: true,
       },
     });
@@ -64,19 +73,23 @@ export class AgencyTestService {
   async createTest(
     session: SessionEntity & { user: UserEntity<AgencyEntity> },
     test: AgencyTestDto,
-  ): Promise<AgencyTestEntity> {
+  ): Promise<OrganizationTestEntity> {
     const agency = session.user.entity;
+    const organization = agency.organization;
 
-    return this.entityTransactionService.transaction<AgencyTestEntity>(
+    if (!organization)
+      throw new BadRequestException('Organization is required');
+
+    return this.entityTransactionService.transaction<OrganizationTestEntity>(
       async (entityManager) => {
-        const { agencyTestRepository } =
+        const { organizationTestRepository } =
           this.transactionalRepositories(entityManager);
 
-        const testEntity = await agencyTestRepository.save({
+        const testEntity = await organizationTestRepository.save({
           title: test.title,
           description: test.description,
           urls: test.urls,
-          agency,
+          organization,
         });
 
         return testEntity;
@@ -86,22 +99,26 @@ export class AgencyTestService {
 
   async updateTest(
     session: SessionEntity & { user: UserEntity<AgencyEntity> },
-    id: AgencyTestEntity['id'],
+    id: OrganizationTestEntity['id'],
     test: AgencyTestDto,
-  ): Promise<AgencyTestEntity> {
+  ): Promise<OrganizationTestEntity> {
     const agency = session.user.entity;
+    const organization = agency.organization;
 
-    return this.entityTransactionService.transaction<AgencyTestEntity>(
+    if (!organization)
+      throw new BadRequestException('Organization is required');
+
+    return this.entityTransactionService.transaction<OrganizationTestEntity>(
       async (entityManager) => {
-        const { agencyTestRepository } =
+        const { organizationTestRepository } =
           this.transactionalRepositories(entityManager);
 
-        const testEntity = await agencyTestRepository.save({
+        const testEntity = await organizationTestRepository.save({
           id,
           title: test.title,
           description: test.description,
           urls: test.urls,
-          agency,
+          organization,
         });
 
         return testEntity;
@@ -110,7 +127,7 @@ export class AgencyTestService {
   }
 
   async uploadTestFiles(testId: number, files: any[]): Promise<void> {
-    const test = await this.agencyTestRepository.findOne({
+    const test = await this.organizationTestRepository.findOne({
       where: { id: testId },
     });
 
@@ -118,7 +135,7 @@ export class AgencyTestService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { agencyTestFileRepository } =
+        const { organizationTestFileRepository } =
           this.transactionalRepositories(entityManager);
 
         if (files.length) {
@@ -127,7 +144,7 @@ export class AgencyTestService {
               const fileLocation =
                 await this.s3UploaderService.uploadFile(file);
 
-              await agencyTestFileRepository.save({
+              await organizationTestFileRepository.save({
                 name: file.originalname,
                 location: fileLocation,
                 test,
@@ -141,18 +158,18 @@ export class AgencyTestService {
     );
   }
 
-  async deleteTest(id: AgencyTestEntity['id']): Promise<void> {
-    await this.agencyTestRepository.delete({
+  async deleteTest(id: OrganizationTestEntity['id']): Promise<void> {
+    await this.organizationTestRepository.delete({
       id,
     });
   }
 
   private transactionalRepositories(entityManager: EntityManager) {
     return {
-      agencyTestRepository:
-        this.agencyTestRepository.transactional(entityManager),
-      agencyTestFileRepository:
-        this.agencyTestFileRepository.transactional(entityManager),
+      organizationTestRepository:
+        this.organizationTestRepository.transactional(entityManager),
+      organizationTestFileRepository:
+        this.organizationTestFileRepository.transactional(entityManager),
     };
   }
 }

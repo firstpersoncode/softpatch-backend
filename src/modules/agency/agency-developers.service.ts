@@ -17,6 +17,7 @@ import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { DevelopersFiltersDto, InvitedDeveloperDto } from './agency.dtos';
+import { OrganizationRepository } from 'src/entities/organization/organization.entity';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 
 @Injectable()
@@ -27,6 +28,7 @@ export class AgencyDevelopersService {
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
+    private readonly organizationRepository: OrganizationRepository,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -36,12 +38,17 @@ export class AgencyDevelopersService {
     },
     id: DeveloperEntity['id'],
   ): Promise<DeveloperEntity> {
+    const entity = session.user.entity;
+    const organization = entity.organization;
+
+    if (!organization) return null;
+
     const developer = await this.developerRepository.findOne({
-      where: { id, agency: { id: session.user.entity.id } },
+      where: { id, organizations: { id: organization.id } },
       relations: {
         user: true,
         profile: true,
-        agency: { profile: true },
+        organizations: { founder: { profile: true } },
         certifications: true,
         educations: true,
         experiences: { frameworks: true },
@@ -77,6 +84,11 @@ export class AgencyDevelopersService {
     },
     filters: DevelopersFiltersDto,
   ): Promise<DeveloperEntity[]> {
+    const entity = session.user.entity;
+    const organization = entity.organization;
+
+    if (!organization) return [];
+
     const query = this.developerRepository
       .createQueryBuilder('developer')
       .select([
@@ -91,15 +103,15 @@ export class AgencyDevelopersService {
         'profile.name',
         'profile.job_title',
         'profile.draft',
-        'agency.id',
-        'agency.created_at',
+        'organization.id',
+        'organization.created_at',
       ])
       .leftJoin('developer.user', 'user')
       .leftJoin('developer.profile', 'profile')
-      .leftJoin('developer.agency', 'agency');
+      .leftJoin('developer.organizations', 'organization');
 
-    let where: string = 'agency.id = :agencyId';
-    let params: any = { agencyId: session.user.entity.id };
+    let where: string = 'organization.id = :organizationId';
+    let params: any = { organizationId: organization.id };
 
     if (filters.search) {
       where +=
@@ -190,6 +202,11 @@ export class AgencyDevelopersService {
     },
     filters: DevelopersFiltersDto,
   ): Promise<number> {
+    const entity = session.user.entity;
+    const organization = entity.organization;
+
+    if (!organization) return 0;
+
     const query = this.developerRepository
       .createQueryBuilder('developer')
       .select([
@@ -204,15 +221,15 @@ export class AgencyDevelopersService {
         'profile.name',
         'profile.job_title',
         'profile.draft',
-        'agency.id',
-        'agency.created_at',
+        'organization.id',
+        'organization.created_at',
       ])
       .leftJoin('developer.user', 'user')
       .leftJoin('developer.profile', 'profile')
-      .leftJoin('developer.agency', 'agency');
+      .leftJoin('developer.organizations', 'organization');
 
-    let where: string = 'agency.id = :agencyId';
-    let params: any = { agencyId: session.user.entity.id };
+    let where: string = 'organization.id = :organizationId';
+    let params: any = { organizationId: organization.id };
 
     if (filters.search) {
       where +=
@@ -283,6 +300,11 @@ export class AgencyDevelopersService {
     },
     body: InvitedDeveloperDto,
   ): Promise<void> {
+    const entity = session.user.entity;
+    const organization = entity.organization;
+
+    if (!organization) throw new UnauthorizedException('No organization');
+
     let isNewUser = true;
     let user: UserEntity<DeveloperEntity>;
     let developer: DeveloperEntity;
@@ -298,18 +320,20 @@ export class AgencyDevelopersService {
     if (user) {
       isNewUser = false;
       developer = await this.developerRepository.findOne({
-        where: { user: { id: user.id } },
+        where: {
+          user: { id: user.id },
+        },
         relations: {
-          agency: true,
+          organizations: true,
         },
       });
 
-      if (developer && developer.agency) {
-        if (developer.agency.id === session.user.entity.id) {
-          throw new UnauthorizedException('User already invited');
-        } else {
-          throw new UnauthorizedException('User already under another agency');
-        }
+      if (
+        developer &&
+        developer.organizations?.length > 0 &&
+        developer.organizations.some((r) => r.id === organization.id)
+      ) {
+        throw new UnauthorizedException('User already invited');
       }
     }
 
@@ -332,26 +356,26 @@ export class AgencyDevelopersService {
 
           developer = await developerRepository.save({
             user,
-            invited_by: session.user.entity,
-            agency: session.user.entity,
           });
         } else {
           if (!developer) {
             developer = await developerRepository.save({
               user,
-              invited_by: session.user.entity,
-              agency: session.user.entity,
             });
-          } else {
-            await developerRepository.update(
-              { id: developer.id },
-              {
-                invited_by: session.user.entity,
-                agency: session.user.entity,
-              },
-            );
           }
         }
+
+        developer.organizations = [
+          ...(developer.organizations || []),
+          organization,
+        ];
+
+        await developerRepository.save(developer);
+
+        // await organizationRepository.update(
+        //   { id: organization.id },
+        //   { developers: [...(organization.developers || []), developer] },
+        // );
 
         // const zoho_ref = await this.zohoMiddlewareService.createContact({
         //   ...newDeveloper,
@@ -362,7 +386,7 @@ export class AgencyDevelopersService {
         // await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
 
         const emailTemplate = {
-          subject: `${session.user.entity.profile.company_name} invited you to be their team member`,
+          subject: `${entity.profile.company_name} invited you to be part of their team`,
           to: user.username,
           html: `
           <div style="text-align: left;">
@@ -371,7 +395,7 @@ export class AgencyDevelopersService {
             </span>
             <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
           </div>
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${session.user.entity.profile.company_name}!</p>
+          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${entity.profile.company_name}!</p>
           <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
           <p style="text-align:center;">Use the following credentials to sign up.</p>
           <p style="text-align:center;">Email: <strong style="font-size: 18px;">${user.username}</strong></p>
@@ -395,6 +419,11 @@ export class AgencyDevelopersService {
     },
     userIds: UserEntity<DeveloperEntity>['id'][],
   ): Promise<void> {
+    const entity = session.user.entity;
+    const organization = entity.organization;
+
+    if (!organization) throw new UnauthorizedException('No organization');
+
     const users = await this.userRepository.find({
       where: { id: In(userIds), entity_role: 'developer' },
     });
@@ -407,7 +436,7 @@ export class AgencyDevelopersService {
       const developer = await this.developerRepository.findOne({
         where: {
           user: { id: invitedUser.id },
-          agency: { id: session.user.entity.id },
+          organizations: { id: organization.id },
         },
       });
 
@@ -416,7 +445,7 @@ export class AgencyDevelopersService {
       }
 
       const emailTemplate = {
-        subject: `${session.user.entity.profile.company_name} invited you to be their team member`,
+        subject: `${entity.profile.company_name} invited you to be part of their team`,
         to: invitedUser.username,
         html: `
         <div style="text-align: left;">
@@ -425,7 +454,7 @@ export class AgencyDevelopersService {
           </span>
           <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
         </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${session.user.entity.profile.company_name}!</p>
+        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${entity.profile.company_name}!</p>
         <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
         <p style="text-align:center;">Use the following credentials to sign up.</p>
         <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
@@ -444,19 +473,44 @@ export class AgencyDevelopersService {
   }
 
   async deleteDevelopers(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
     userIds: UserEntity<DeveloperEntity>['id'][],
   ): Promise<void> {
+    const entity = session.user.entity;
+    const organization = entity.organization;
+
+    if (!organization) throw new UnauthorizedException('No organization');
+
     const users = await this.userRepository.find({
       where: { id: In(userIds), entity_role: 'developer' },
     });
     if (!users.length)
       throw new UnauthorizedException('No developer to delete');
     for (const user of users) {
+      const developer = await this.developerRepository.findOne({
+        where: {
+          user: { id: user.id },
+          organizations: { id: organization.id },
+        },
+        relations: {
+          organizations: true,
+        },
+      });
+
+      if (!developer) continue;
+
       await this.entityTransactionService.transaction<void>(
         async (entityManager) => {
-          const { userRepository } =
+          const { developerRepository } =
             this.transactionalRepositories(entityManager);
-          await userRepository.delete({ id: user.id });
+
+          developer.organizations = developer.organizations.filter(
+            (r) => r.id !== organization.id,
+          );
+
+          await developerRepository.save(developer);
         },
       );
     }
@@ -468,6 +522,8 @@ export class AgencyDevelopersService {
       userRepository: this.userRepository.transactional(entityManager),
       developerRepository:
         this.developerRepository.transactional(entityManager),
+      organizationRepository:
+        this.organizationRepository.transactional(entityManager),
     };
   }
 }
