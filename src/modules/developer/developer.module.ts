@@ -35,6 +35,10 @@ import { DeveloperHiringActionService } from './developer-hiring-action.service'
 import { DeveloperHiringService } from './developer-hiring.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { AgencyHiringService } from '../agency/agency-hiring.service';
+import {
+  organizationEntities,
+  organizationRepositories,
+} from 'src/entities/organization';
 
 const ENTITIES = [
   UserEntity,
@@ -47,6 +51,7 @@ const ENTITIES = [
   ...clientEntities,
   ...skillTestEntities,
   ...pipelineEntities,
+  ...organizationEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -62,6 +67,7 @@ const REPOSITORIES = [
   ...clientRepositories,
   ...skillTestRepositories,
   ...pipelineRepositories,
+  ...organizationRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];

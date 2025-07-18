@@ -38,12 +38,10 @@ export class AgencyDeveloperProfileService {
   ): Promise<void> {
     const entity = await this.developerRepository.findOne({
       where: { id },
-      relations: { profile: true, user: true },
+      relations: { profile: true },
     });
 
     if (!entity) throw new NotFoundException('Developer not found');
-
-    const user = entity.user;
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {

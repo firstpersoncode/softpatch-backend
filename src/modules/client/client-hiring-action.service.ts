@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
@@ -31,6 +30,7 @@ import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { addMinutes, format, setHours, setMinutes } from 'date-fns';
 import { ClientEntity } from 'src/entities/client/client.entity';
+import * as schedule from 'node-schedule';
 
 @Injectable()
 export class ClientHiringActionService {
@@ -215,7 +215,7 @@ export class ClientHiringActionService {
       user: UserEntity<ClientEntity>;
     },
     candidateId: PipelineCandidateEntity['id'],
-    schedule: {
+    interviewSchedule: {
       date: Date;
       time: string;
       timezone: string;
@@ -245,83 +245,6 @@ export class ClientHiringActionService {
 
     if (!candidate) throw new BadRequestException('Candidate is required');
 
-    const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const pipeline = candidate.pipeline;
-
-    if (!pipeline) throw new BadRequestException('Pipeline is required');
-
-    const [hours, minutes] = schedule.time.split(':').map(Number);
-    const startTime = setMinutes(
-      setHours(new Date(), Number(hours)),
-      Number(minutes),
-    );
-    const endTime = addMinutes(startTime, 30);
-
-    const formattedDate = format(schedule.date, 'yyyyMMdd');
-    const formattedTimeStart = `T${schedule.time.split(':').join('')}00`;
-    const formattedTimeEnd = `T${format(endTime, 'HHmm')}00`;
-
-    const qs = new URLSearchParams();
-    qs.set('status', 'screening_scheduled');
-    qs.set('candidate', candidate.id.toString());
-    qs.set('job', candidate.job.id.toString());
-    qs.set('schedule_time', schedule.time);
-    qs.set('schedule_date', format(schedule.date, 'MM/dd/yyyy'));
-    qs.set('event', `Interview - ${client.profile.company_name}`);
-    qs.set(
-      'dates',
-      `${formattedDate}${formattedTimeStart}/${formattedDate}${formattedTimeEnd}`,
-    );
-    qs.set('ctz', schedule.timezone);
-    if (schedule.method === 'video' && schedule.link) {
-      qs.set('details', `Join the meeting at ${schedule.link}`);
-    }
-
-    const calendarLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/calendar?${qs.toString()}`;
-
-    const methodInstructions = {
-      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via phone call.</p>
-      <p style="font-size:14px;text-align:center;">Please check and provide your active phone number in this link below.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/msisdn/${candidate.job.id}?type=interview&caller=${client.profile.company_name}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
-      `,
-      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via video call.</p>
-      <p style="font-size:14px;text-align:center;">Please use this link to join the video call.</p>
-      <div style="margin-top:20px; font-size:14px;text-align:center;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
-      `,
-    };
-
-    const emailTemplate = {
-      subject: `Interview scheduled with ${client.profile.company_name}`,
-      to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have an interview scheduled.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-        <p style="font-size:18px;">${client.profile.company_name} has scheduled an interview for you.</p>
-        <p style="font-size:14px;font-weight:600;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
-        <p style="font-size:14px;font-weight:600;">Time: ${schedule.time} (${schedule.timezone})</p>
-        ${methodInstructions[schedule.method]}
-        <p style="font-size:16px;text-align:center;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${calendarLink}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Add to Calendar</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
         const {
@@ -330,11 +253,11 @@ export class ClientHiringActionService {
         } = this.transactionalRepositories(entityManager);
 
         const scheduleData: any = {
-          date: schedule.date,
-          time: schedule.time,
-          timezone: schedule.timezone,
-          method: schedule.method,
-          link: schedule.link,
+          date: interviewSchedule.date,
+          time: interviewSchedule.time,
+          timezone: interviewSchedule.timezone,
+          method: interviewSchedule.method,
+          link: interviewSchedule.link,
         };
 
         const feedback: PipelineCandidateStatusEntity['feedback'] = {
@@ -366,6 +289,80 @@ export class ClientHiringActionService {
         }
       },
     );
+
+    const developer = candidate.developer;
+
+    const [hours, minutes] = interviewSchedule.time.split(':').map(Number);
+    const startTime = setMinutes(
+      setHours(new Date(), Number(hours)),
+      Number(minutes),
+    );
+    const endTime = addMinutes(startTime, 30);
+
+    const formattedDate = format(interviewSchedule.date, 'yyyyMMdd');
+    const formattedTimeStart = `T${interviewSchedule.time.split(':').join('')}00`;
+    const formattedTimeEnd = `T${format(endTime, 'HHmm')}00`;
+
+    const qs = new URLSearchParams();
+    qs.set('status', 'screening_scheduled');
+    qs.set('candidate', candidate.id.toString());
+    qs.set('job', candidate.job.id.toString());
+    qs.set('schedule_time', interviewSchedule.time);
+    qs.set('schedule_date', format(interviewSchedule.date, 'MM/dd/yyyy'));
+    qs.set('event', `Interview - ${client.profile.company_name}`);
+    qs.set(
+      'dates',
+      `${formattedDate}${formattedTimeStart}/${formattedDate}${formattedTimeEnd}`,
+    );
+    qs.set('ctz', interviewSchedule.timezone);
+    if (interviewSchedule.method === 'video' && interviewSchedule.link) {
+      qs.set('details', `Join the meeting at ${interviewSchedule.link}`);
+    }
+
+    const calendarLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/calendar?${qs.toString()}`;
+
+    const methodInstructions = {
+      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via phone call.</p>
+      <p style="font-size:14px;text-align:center;">Please check and provide your active phone number in this link below.</p>
+      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/msisdn/${candidate.job.id}?type=interview&caller=${client.profile.company_name}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
+      `,
+      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via video call.</p>
+      <p style="font-size:14px;text-align:center;">Please use this link to join the video call.</p>
+      <div style="margin-top:20px; font-size:14px;text-align:center;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${interviewSchedule.link}" target="_blank">${interviewSchedule.link}</a></div>
+      `,
+    };
+
+    const emailTemplate = {
+      subject: `Interview scheduled with ${client.profile.company_name}`,
+      to: developer.user.username,
+      html: `
+      <div style="text-align: left;">
+        <span style="vertical-align: middle;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+        </span>
+        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+      </div>
+      <p style="text-align:center;font-size:24px;font-weight:600;">You have an interview scheduled.</p>
+      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+      <div style="margin-top: 20px;">
+        <p style="font-size:18px;">${client.profile.company_name} has scheduled an interview for you.</p>
+        <p style="font-size:14px;font-weight:600;">Date: ${format(interviewSchedule.date, 'MMM d, yyyy')}</p>
+        <p style="font-size:14px;font-weight:600;">Time: ${interviewSchedule.time} (${interviewSchedule.timezone})</p>
+        ${methodInstructions[interviewSchedule.method]}
+        <p style="font-size:16px;text-align:center;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${calendarLink}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Add to Calendar</button></a></div>
+      </div>
+      `,
+    };
+
+    const executeTime = new Date(Date.now() + 1000);
+    schedule.scheduleJob(executeTime, async () => {
+      try {
+        await this.sendgridService.send(emailTemplate as MailDataRequired);
+      } catch (err) {
+        console.error(err.message);
+      }
+    });
   }
 
   async updateInterviewSchedule(
@@ -374,7 +371,7 @@ export class ClientHiringActionService {
     },
     candidateId: PipelineCandidateEntity['id'],
     scheduleId: PipelineCandidateStatusEntity['id'],
-    schedule: {
+    interviewSchedule: {
       date: Date;
       time: string;
       timezone: string;
@@ -401,11 +398,11 @@ export class ClientHiringActionService {
     if (!candidate) throw new BadRequestException('Candidate is required');
 
     const scheduleData: any = {
-      date: schedule.date,
-      time: schedule.time,
-      timezone: schedule.timezone,
-      method: schedule.method,
-      link: schedule.link,
+      date: interviewSchedule.date,
+      time: interviewSchedule.time,
+      timezone: interviewSchedule.timezone,
+      method: interviewSchedule.method,
+      link: interviewSchedule.link,
     };
 
     const feedback: PipelineCandidateStatusEntity['feedback'] = {
@@ -428,33 +425,31 @@ export class ClientHiringActionService {
 
     const developer = candidate.developer;
 
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const [hours, minutes] = schedule.time.split(':').map(Number);
+    const [hours, minutes] = interviewSchedule.time.split(':').map(Number);
     const startTime = setMinutes(
       setHours(new Date(), Number(hours)),
       Number(minutes),
     );
     const endTime = addMinutes(startTime, 30);
 
-    const formattedDate = format(schedule.date, 'yyyyMMdd');
-    const formattedTimeStart = `T${schedule.time.split(':').join('')}00`;
+    const formattedDate = format(interviewSchedule.date, 'yyyyMMdd');
+    const formattedTimeStart = `T${interviewSchedule.time.split(':').join('')}00`;
     const formattedTimeEnd = `T${format(endTime, 'HHmm')}00`;
 
     const qs = new URLSearchParams();
     qs.set('status', 'interview_scheduled');
     qs.set('candidate', candidate.id.toString());
     qs.set('job', candidate.job.id.toString());
-    qs.set('schedule_time', schedule.time);
-    qs.set('schedule_date', format(schedule.date, 'MM/dd/yyyy'));
+    qs.set('schedule_time', interviewSchedule.time);
+    qs.set('schedule_date', format(interviewSchedule.date, 'MM/dd/yyyy'));
     qs.set('event', `Interview - ${client.profile.company_name}`);
     qs.set(
       'dates',
       `${formattedDate}${formattedTimeStart}/${formattedDate}${formattedTimeEnd}`,
     );
-    qs.set('ctz', schedule.timezone);
-    if (schedule.method === 'video' && schedule.link) {
-      qs.set('details', `Join the meeting at ${schedule.link}`);
+    qs.set('ctz', interviewSchedule.timezone);
+    if (interviewSchedule.method === 'video' && interviewSchedule.link) {
+      qs.set('details', `Join the meeting at ${interviewSchedule.link}`);
     }
 
     const calendarLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/calendar?${qs.toString()}`;
@@ -466,7 +461,7 @@ export class ClientHiringActionService {
       `,
       video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via video call.</p>
       <p style="font-size:14px;text-align:center;">Please use this link to join the video call.</p>
-      <div style="margin-top:20px; font-size:14px;text-align:center;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
+      <div style="margin-top:20px; font-size:14px;text-align:center;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${interviewSchedule.link}" target="_blank">${interviewSchedule.link}</a></div>
       `,
     };
 
@@ -484,20 +479,23 @@ export class ClientHiringActionService {
       <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
       <div style="margin-top: 20px;">
         <p style="font-size:18px;text-align:center;">${client.profile.company_name} has updated the interview schedule for you.</p>
-        <p style="font-size:14px;font-weight:600;text-align:center;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
-        <p style="font-size:14px;font-weight:600;text-align:center;">Time: ${schedule.time} (${schedule.timezone})</p>
-        ${methodInstructions[schedule.method]}
+        <p style="font-size:14px;font-weight:600;text-align:center;">Date: ${format(interviewSchedule.date, 'MMM d, yyyy')}</p>
+        <p style="font-size:14px;font-weight:600;text-align:center;">Time: ${interviewSchedule.time} (${interviewSchedule.timezone})</p>
+        ${methodInstructions[interviewSchedule.method]}
         <p style="font-size:16px;text-align:center;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
         <div style="text-align:center;margin-top:20px;"><a href="${calendarLink}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Add to Calendar</button></a></div>
       </div>
       `,
     };
 
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
+    const executeTime = new Date(Date.now() + 1000);
+    schedule.scheduleJob(executeTime, async () => {
+      try {
+        await this.sendgridService.send(emailTemplate as MailDataRequired);
+      } catch (err) {
+        console.error(err.message);
+      }
+    });
   }
 
   async sendOnboardingEmail(
@@ -529,12 +527,23 @@ export class ClientHiringActionService {
     if (!candidate) throw new BadRequestException('Candidate is required');
 
     const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
     const job = candidate.job;
 
     if (!job) throw new BadRequestException('Job is required');
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { pipelineCandidateStatusRepository } =
+          this.transactionalRepositories(entityManager);
+
+        await pipelineCandidateStatusRepository.save({
+          candidate,
+          owner: session.user,
+          status: 'hired',
+          message: 'Onboarding notification sent',
+        });
+      },
+    );
 
     const clientCompany = job.client?.profile?.company_name;
 
@@ -559,25 +568,14 @@ export class ClientHiringActionService {
       `,
     };
 
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          owner: session.user,
-          status: 'hired',
-          message: 'Onboarding notification sent',
-        });
-      },
-    );
+    const executeTime = new Date(Date.now() + 1000);
+    schedule.scheduleJob(executeTime, async () => {
+      try {
+        await this.sendgridService.send(emailTemplate as MailDataRequired);
+      } catch (err) {
+        console.error(err.message);
+      }
+    });
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

@@ -54,7 +54,7 @@ import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.ent
 import { DeveloperHiringActionService } from './developer-hiring-action.service';
 import { DeveloperHiringService } from './developer-hiring.service';
 import { ClientJobEntity } from 'src/entities/client/client_job.entity';
-import { AgencyTestEntity } from 'src/entities/agency/agency_test.entity';
+import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 // import {
@@ -778,7 +778,7 @@ export class DeveloperController {
     session: SessionEntity & {
       user: UserEntity<DeveloperEntity>;
     },
-  ): Promise<Array<AgencyTestEntity & { deadline: Date | null }>> {
+  ): Promise<Array<OrganizationTestEntity & { deadline: Date | null }>> {
     return this.developerHiringService.fetchTests(session);
   }
 
@@ -786,7 +786,9 @@ export class DeveloperController {
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('hiring/tests/:testId')
-  async fetchTest(@Param('testId') testId: string): Promise<AgencyTestEntity> {
+  async fetchTest(
+    @Param('testId') testId: string,
+  ): Promise<OrganizationTestEntity> {
     return this.developerHiringService.fetchTest(Number(testId));
   }
 

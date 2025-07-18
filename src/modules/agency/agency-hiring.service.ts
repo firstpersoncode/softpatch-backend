@@ -50,6 +50,11 @@ export class AgencyHiringService {
     term: string,
   ): Promise<ClientJobEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      return [];
+    }
 
     let jobIds: number[] = [];
 
@@ -111,8 +116,9 @@ export class AgencyHiringService {
     // Get all developers in this agency with full relations
     const developers = await this.developerRepository.find({
       where: {
-        agency: { id: agency.id },
+        organizations: { id: organization.id },
         user: { active: true },
+        profile: Not(IsNull()),
       },
       relations: {
         profile: true,
@@ -171,15 +177,23 @@ export class AgencyHiringService {
     jobId: ClientJobEntity['id'],
   ): Promise<PipelineEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      return [];
+    }
 
     return this.pipelineRepository.find({
       where: {
-        agency: { id: agency.id },
+        organization: { id: organization.id },
         jobs: { id: jobId },
         finished: false,
       },
       relations: {
         candidates: true,
+        owner: {
+          profile: true,
+        },
       },
     });
   }
@@ -193,6 +207,11 @@ export class AgencyHiringService {
     candidateIds: DeveloperEntity['id'][],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const job = await this.clientJobRepository.findOne({
       where: { id: jobId },
@@ -203,9 +222,11 @@ export class AgencyHiringService {
     }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { agency: { id: agency.id }, id: pipelineId },
+      where: {
+        organization: { id: organization.id },
+        id: pipelineId,
+      },
       relations: {
-        agency: true,
         jobs: true,
         candidates: true,
       },
@@ -296,6 +317,12 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
+
     const job = await this.clientJobRepository.findOne({
       where: { id: jobId },
     });
@@ -304,9 +331,11 @@ export class AgencyHiringService {
     }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: {
+        id: pipelineId,
+        organization: { id: organization.id },
+      },
       relations: {
-        agency: true,
         jobs: true,
       },
     });
@@ -345,12 +374,25 @@ export class AgencyHiringService {
     },
   ): Promise<PipelineEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      return [];
+    }
 
     const pipelines = await this.pipelineRepository.find({
-      where: { agency: { id: agency.id }, finished: false },
+      where: {
+        organization: { id: organization.id },
+        finished: false,
+      },
       relations: {
-        candidates: true,
+        candidates: {
+          logs: true,
+        },
         jobs: true,
+        owner: {
+          profile: true,
+        },
       },
     });
 
@@ -363,9 +405,17 @@ export class AgencyHiringService {
     },
   ): Promise<PipelineEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      return [];
+    }
 
     return this.pipelineRepository.find({
-      where: { agency: { id: agency.id }, finished: true },
+      where: {
+        organization: { id: organization.id },
+        finished: true,
+      },
       relations: {
         candidates: true,
         jobs: true,
@@ -380,14 +430,29 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<PipelineEntity> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: {
+        id: pipelineId,
+        organization: { id: organization.id },
+      },
       relations: {
-        jobs: true,
+        jobs: {
+          client: {
+            profile: true,
+          },
+        },
         candidates: {
           job: true,
           // status: true,
+        },
+        owner: {
+          profile: true,
         },
       },
     });
@@ -411,10 +476,41 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
+
+    let pipeline: PipelineEntity;
+
+    const agencyRoles = agency.roles;
+
+    if (
+      agencyRoles.some(
+        (role) => role.role === 'leader' || role.role === 'manager',
+      )
+    ) {
+      pipeline = await this.pipelineRepository.findOne({
+        where: { id: pipelineId, organization: { id: organization.id } },
+      });
+    } else {
+      pipeline = await this.pipelineRepository.findOne({
+        where: {
+          id: pipelineId,
+          organization: { id: organization.id },
+          owner: { id: agency.id },
+        },
+      });
+    }
+
+    if (!pipeline) {
+      throw new NotFoundException('Agency is not owner of this pipeline');
+    }
 
     await this.pipelineRepository.update(
-      { id: pipelineId, agency: { id: agency.id } },
-      { finished: true, finished_at: new Date() },
+      { id: pipeline.id },
+      { finished: true, finished_at: pipeline.finished_at ?? new Date() },
     );
   }
 
@@ -425,11 +521,16 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     await this.pipelineRepository.update(
       {
         id: pipelineId,
-        agency: { id: agency.id },
+        organization: { id: organization.id },
         finished: true,
         finished_at: Not(IsNull()),
         end_date: And(Not(IsNull()), MoreThan(new Date())),
@@ -445,10 +546,16 @@ export class AgencyHiringService {
     body: any,
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     await this.pipelineRepository.save({
       ...body,
-      agency: { id: agency.id },
+      organization,
+      owner: agency,
     });
   }
 
@@ -459,10 +566,39 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
+
+    let pipeline: PipelineEntity;
+
+    const agencyRoles = agency.roles;
+    if (
+      agencyRoles.some(
+        (role) => role.role === 'leader' || role.role === 'manager',
+      )
+    ) {
+      pipeline = await this.pipelineRepository.findOne({
+        where: { id: pipelineId, organization: { id: organization.id } },
+      });
+    } else {
+      pipeline = await this.pipelineRepository.findOne({
+        where: {
+          id: pipelineId,
+          organization: { id: organization.id },
+          owner: { id: agency.id },
+        },
+      });
+    }
+
+    if (!pipeline) {
+      throw new NotFoundException('Agency is not owner of this pipeline');
+    }
 
     await this.pipelineRepository.delete({
-      id: pipelineId,
-      agency: { id: agency.id },
+      id: pipeline.id,
     });
   }
 
@@ -473,23 +609,30 @@ export class AgencyHiringService {
     term: string,
   ): Promise<DeveloperEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const developers = await this.developerRepository.find({
       where: term
         ? [
             {
-              agency: { id: agency.id },
+              organizations: { id: organization.id },
               user: { active: true },
               profile: { name: ILike(`%${term}%`) },
             },
             {
-              agency: { id: agency.id },
+              organizations: { id: organization.id },
               user: { active: true, username: ILike(`%${term}%`) },
+              profile: Not(IsNull()),
             },
           ]
         : {
-            agency: { id: agency.id },
+            organizations: { id: organization.id },
             user: { active: true },
+            profile: Not(IsNull()),
           },
       relations: {
         user: true,
@@ -522,9 +665,14 @@ export class AgencyHiringService {
     candidateId: DeveloperEntity['id'],
   ): Promise<ClientJobEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: { id: pipelineId, owner: { id: agency.id } },
       relations: {
         candidates: {
           developer: true,
@@ -539,7 +687,7 @@ export class AgencyHiringService {
     }
 
     const candidate = await this.developerRepository.findOne({
-      where: { id: candidateId, agency: { id: agency.id } },
+      where: { id: candidateId, organizations: { id: organization.id } },
     });
 
     if (!candidate) {
@@ -566,9 +714,14 @@ export class AgencyHiringService {
     candidateId: DeveloperEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: { id: pipelineId, organization: { id: organization.id } },
       relations: {
         candidates: {
           developer: true,
@@ -582,7 +735,7 @@ export class AgencyHiringService {
     }
 
     const candidate = await this.developerRepository.findOne({
-      where: { id: candidateId, agency: { id: agency.id } },
+      where: { id: candidateId, organizations: { id: organization.id } },
     });
 
     if (!candidate) {
@@ -637,10 +790,11 @@ export class AgencyHiringService {
     jobId: ClientJobEntity['id'],
   ): Promise<PipelineCandidateEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
 
     const candidates = await this.pipelineCandidateRepository.find({
       where: {
-        pipeline: { id: pipelineId, agency: { id: agency.id } },
+        pipeline: { id: pipelineId, organization: { id: organization.id } },
         job: {
           id: jobId,
         },
@@ -717,9 +871,14 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: { id: pipelineId, organization: { id: organization.id } },
       relations: {
         jobs: {
           frameworks: true,
@@ -755,12 +914,15 @@ export class AgencyHiringService {
               currentCandidates.length > 0
                 ? {
                     id: Not(In(currentCandidates.map((c) => c.developer.id))),
-                    agency: { id: agency.id },
+                    organizations: { id: organization.id },
+                    profile: Not(IsNull()),
                   }
                 : {
-                    agency: { id: agency.id },
+                    organizations: { id: organization.id },
+                    profile: Not(IsNull()),
                   },
             relations: {
+              profile: true,
               skills: {
                 framework: true,
               },

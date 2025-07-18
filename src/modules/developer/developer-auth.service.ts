@@ -52,7 +52,7 @@ export class DeveloperAuthService {
           signed_at: now,
         });
 
-        const newDeveloper = await developerRepository.save({ user: newUser });
+        await developerRepository.save({ user: newUser });
 
         // const zoho_ref = await this.zohoMiddlewareService.createContact({
         //   ...newDeveloper,

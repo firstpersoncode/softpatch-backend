@@ -39,7 +39,13 @@ export class ClientHiringService {
       },
       relations: {
         jobs: true,
-        candidates: true,
+        candidates: {
+          logs: true,
+        },
+        organization: true,
+        owner: {
+          profile: true,
+        },
       },
     });
 
@@ -85,9 +91,17 @@ export class ClientHiringService {
         },
       },
       relations: {
-        jobs: true,
+        jobs: {
+          client: {
+            profile: true,
+          },
+        },
         candidates: {
           job: true,
+        },
+        organization: true,
+        owner: {
+          profile: true,
         },
       },
     });
