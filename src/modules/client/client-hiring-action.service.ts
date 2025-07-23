@@ -31,6 +31,7 @@ import { MailDataRequired } from '@sendgrid/mail';
 import { addMinutes, format, setHours, setMinutes } from 'date-fns';
 import { ClientEntity } from 'src/entities/client/client.entity';
 import * as schedule from 'node-schedule';
+import { DeveloperEmploymentRepository } from 'src/entities/developer/developer_employment.entity';
 
 @Injectable()
 export class ClientHiringActionService {
@@ -44,6 +45,7 @@ export class ClientHiringActionService {
     private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
+    private readonly developerEmploymentRepository: DeveloperEmploymentRepository,
   ) {}
 
   async updateCandidateStatus(
@@ -81,6 +83,8 @@ export class ClientHiringActionService {
       relations: {
         // status: true,
         logs: true,
+        job: true,
+        developer: true,
       },
     });
 
@@ -94,6 +98,7 @@ export class ClientHiringActionService {
           pipelineCandidateStatusRepository,
           // pipelineCandidateRepository,
           pipelineCandidateNoteRepository,
+          developerEmploymentRepository,
         } = this.transactionalRepositories(entityManager);
 
         await pipelineCandidateStatusRepository.save({
@@ -103,9 +108,17 @@ export class ClientHiringActionService {
           message: STATUS_MESSAGES[status],
         });
 
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-        // await pipelineCandidateRepository.save(candidate);
+        if (status === 'hired') {
+          await developerEmploymentRepository.save({
+            work_setup: candidate.job.work_setup,
+            job_arrangement: candidate.job.job_arrangement,
+            location: candidate.job.location,
+            timezone: candidate.job.timezone,
+            start_work_date: new Date(),
+            developer: candidate.developer,
+            job: candidate.job,
+          });
+        }
 
         if (message) {
           const note = await pipelineCandidateNoteRepository.save({
@@ -591,6 +604,8 @@ export class ClientHiringActionService {
         this.pipelineCandidateNoteFileRepository.transactional(entityManager),
       clientJobRepository:
         this.clientJobRepository.transactional(entityManager),
+      developerEmploymentRepository:
+        this.developerEmploymentRepository.transactional(entityManager),
     };
   }
 }

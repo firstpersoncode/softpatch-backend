@@ -1281,9 +1281,14 @@ export class AgencyController {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
+    @Query('pipelineId') pipelineId: string,
     @Query('term') term: string,
   ): Promise<DeveloperEntity[]> {
-    return this.agencyHiringService.getCandidates(session, term);
+    return this.agencyHiringService.getCandidates(
+      session,
+      Number(pipelineId),
+      term,
+    );
   }
 
   @Roles(['agency'])

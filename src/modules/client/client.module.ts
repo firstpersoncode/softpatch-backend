@@ -26,6 +26,10 @@ import { ClientHiringActionService } from './client-hiring-action.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
 import { AgencyHiringService } from '../agency/agency-hiring.service';
 import { ClientHiringService } from './client-hiring.service';
+import {
+  organizationEntities,
+  organizationRepositories,
+} from 'src/entities/organization';
 
 const ENTITIES = [
   UserEntity,
@@ -36,6 +40,7 @@ const ENTITIES = [
   ...developerEntities,
   ...clientEntities,
   ...pipelineEntities,
+  ...organizationEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -49,6 +54,7 @@ const REPOSITORIES = [
   ...developerRepositories,
   ...clientRepositories,
   ...pipelineRepositories,
+  ...organizationRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];

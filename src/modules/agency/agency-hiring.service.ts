@@ -29,6 +29,7 @@ import { EntityTransactionService } from 'src/services/entity-transaction.servic
 import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { PipelineCandidateNoteRepository } from 'src/entities/pipeline/pipeline_candidate-note.entity';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
+import { isBefore } from 'date-fns';
 @Injectable()
 export class AgencyHiringService {
   constructor(
@@ -122,6 +123,13 @@ export class AgencyHiringService {
       },
       relations: {
         profile: true,
+        setting: true,
+        employments: {
+          job: {
+            client: { profile: true },
+            frameworks: true,
+          },
+        },
         user: true,
         skills: {
           framework: true,
@@ -446,6 +454,9 @@ export class AgencyHiringService {
           client: {
             profile: true,
           },
+          frameworks: true,
+          optional_frameworks: true,
+          files: true,
         },
         candidates: {
           job: true,
@@ -606,6 +617,7 @@ export class AgencyHiringService {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
+    pipelineId: PipelineEntity['id'],
     term: string,
   ): Promise<DeveloperEntity[]> {
     const agency = session.user.entity;
@@ -615,28 +627,59 @@ export class AgencyHiringService {
       throw new BadRequestException('Organization is required');
     }
 
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { id: pipelineId, organization: { id: organization.id } },
+      relations: {
+        jobs: {
+          frameworks: true,
+          optional_frameworks: true,
+        },
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    // const jobs = pipeline.jobs;
+
+    const where: any = {
+      organizations: { id: organization.id },
+      user: { active: true },
+      // employments: {
+      //   job: {
+      //     id: Not(In(jobs.map((job) => job.id))),
+      //   },
+      // },
+    };
+
     const developers = await this.developerRepository.find({
       where: term
         ? [
             {
-              organizations: { id: organization.id },
-              user: { active: true },
+              ...where,
               profile: { name: ILike(`%${term}%`) },
             },
             {
-              organizations: { id: organization.id },
-              user: { active: true, username: ILike(`%${term}%`) },
+              ...where,
+              user: { ...where.user, username: ILike(`%${term}%`) },
               profile: Not(IsNull()),
             },
           ]
         : {
-            organizations: { id: organization.id },
-            user: { active: true },
+            ...where,
             profile: Not(IsNull()),
           },
       relations: {
         user: true,
         profile: true,
+        setting: true,
+        employments: {
+          job: {
+            client: { profile: true },
+            frameworks: true,
+          },
+        },
         skills: {
           framework: true,
         },
@@ -655,6 +698,16 @@ export class AgencyHiringService {
     });
 
     return developers;
+
+    // const rankedDevelopers: DeveloperEntity[] = [];
+    // for (const job of jobs) {
+    //   const rankedCandidates = this.rankCandidates(job, developers, false);
+    //   if (rankedCandidates.length > 0) {
+    //     rankedDevelopers.push(...rankedCandidates);
+    //   }
+    // }
+
+    // return rankedDevelopers;
   }
 
   async listAvailableJobsForCandidate(
@@ -808,6 +861,13 @@ export class AgencyHiringService {
         logs: true,
         developer: {
           profile: true,
+          setting: true,
+          employments: {
+            job: {
+              client: { profile: true },
+              frameworks: true,
+            },
+          },
           user: true,
           skills: {
             framework: true,
@@ -923,6 +983,13 @@ export class AgencyHiringService {
                   },
             relations: {
               profile: true,
+              setting: true,
+              employments: {
+                job: {
+                  client: { profile: true },
+                  frameworks: true,
+                },
+              },
               skills: {
                 framework: true,
               },
@@ -991,6 +1058,13 @@ export class AgencyHiringService {
         },
         developer: {
           profile: true,
+          setting: true,
+          employments: {
+            job: {
+              client: { profile: true },
+              frameworks: true,
+            },
+          },
           user: true,
           educations: true,
           certifications: true,
@@ -1034,14 +1108,31 @@ export class AgencyHiringService {
 
     // Check each developer against this job
     for (const developer of developers) {
-      // Check experience requirement
-      if (
-        filterUnmatched &&
-        (!developer.profile?.years_of_experience ||
-          developer.profile.years_of_experience < job.years_of_experience)
-      ) {
-        continue;
+      if (developer.employments.length && filterUnmatched) {
+        const currentlyHired = developer.employments.find(
+          (employment) =>
+            employment.job.id === job.id &&
+            employment.start_work_date &&
+            (!employment.end_work_date ||
+              isBefore(new Date(), new Date(employment.end_work_date))),
+        );
+
+        if (currentlyHired) {
+          continue;
+        }
       }
+      // if (developer.setting?.status !== 'available') {
+      //   continue;
+      // }
+
+      // Check experience requirement
+      // if (
+      //   filterUnmatched &&
+      //   (!developer.profile?.years_of_experience ||
+      //     developer.profile.years_of_experience < job.years_of_experience)
+      // ) {
+      //   continue;
+      // }
 
       // Check if developer has matching frameworks
       const developerFrameworks = this.getAllDeveloperFrameworks([developer]);
@@ -1093,12 +1184,20 @@ export class AgencyHiringService {
           ?.map((project) => project.frameworks)
           .flat() || [];
 
+      // get frameworks from employments
+      const employmentSkills =
+        developer.employments
+          ?.filter((employment) => !!employment.job?.frameworks?.length)
+          ?.map((employment) => employment.job?.frameworks)
+          .flat() || [];
+
       allFrameworks.push(
         ...currentSkills,
         // ...historyTags,
         // ...historySkills,
         ...experienceSkills,
         ...projectSkills,
+        ...employmentSkills,
       );
     });
 
@@ -1109,25 +1208,26 @@ export class AgencyHiringService {
     developer: DeveloperEntity,
     job: ClientJobEntity,
   ): number {
-    let score = 0;
-
-    if (developer.profile?.setting_status === 'available') {
-      score += 25;
-    }
-
-    if (developer.profile?.years_of_experience > job.years_of_experience) {
-      score += 25;
-    }
+    let score =
+      (developer.profile?.years_of_experience ?? 0) - job.years_of_experience;
 
     if (developer.profile?.country === job.location) {
       score += 25;
     }
 
-    if (developer.profile?.setting_location === job.location) {
+    if (developer.profile?.nationality === job.location) {
       score += 25;
     }
 
-    if (developer.profile?.setting_work_setup === job.work_setup) {
+    if (developer.setting?.work_setups.includes(job.work_setup)) {
+      score += 25;
+    }
+
+    if (developer.setting?.job_arrangements.includes(job.job_arrangement)) {
+      score += 25;
+    }
+
+    if (developer.setting?.timezones.includes(job.timezone)) {
       score += 25;
     }
 
@@ -1168,6 +1268,18 @@ export class AgencyHiringService {
       });
     });
     score += projectFrameworkIds.size * 25;
+
+    // 4. Employments, 6.25 each
+    const employmentFrameworkIds = new Set<number>();
+    developer.employments?.forEach((emp) => {
+      emp.job?.frameworks?.forEach((f) => {
+        if (jobFrameworkIds.has(f.id)) employmentFrameworkIds.add(f.id);
+      });
+    });
+    score += employmentFrameworkIds.size * 6.25;
+
+    // 5. Employments, reduce 25 points for each job
+    score -= (developer.employments?.length ?? 0) * 25;
 
     return score;
   }

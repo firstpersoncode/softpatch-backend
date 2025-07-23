@@ -13,6 +13,11 @@ import {
 } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { ClientEntity } from 'src/entities/client/client.entity';
 import { AgencyHiringService } from '../agency/agency-hiring.service';
+import {
+  OrganizationTestEntity,
+  OrganizationTestRepository,
+} from 'src/entities/organization/organization_test.entity';
+import { In } from 'typeorm';
 
 @Injectable()
 export class ClientHiringService {
@@ -20,6 +25,7 @@ export class ClientHiringService {
     private readonly pipelineRepository: PipelineRepository,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
     private readonly agencyHiringService: AgencyHiringService,
+    private readonly organizationTestRepository: OrganizationTestRepository,
   ) {}
 
   async getPipelines(
@@ -95,6 +101,9 @@ export class ClientHiringService {
           client: {
             profile: true,
           },
+          frameworks: true,
+          optional_frameworks: true,
+          files: true,
         },
         candidates: {
           job: true,
@@ -138,6 +147,13 @@ export class ClientHiringService {
         logs: true,
         developer: {
           profile: true,
+          setting: true,
+          employments: {
+            job: {
+              client: { profile: true },
+              frameworks: true,
+            },
+          },
           user: true,
           skills: {
             framework: true,
@@ -224,6 +240,13 @@ export class ClientHiringService {
         },
         developer: {
           profile: true,
+          setting: true,
+          employments: {
+            job: {
+              client: { profile: true },
+              frameworks: true,
+            },
+          },
           user: true,
           educations: true,
           certifications: true,
@@ -256,5 +279,37 @@ export class ClientHiringService {
     }
 
     return candidate;
+  }
+
+  async getCandidateTests(
+    pipelineId: PipelineEntity['id'],
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<OrganizationTestEntity[]> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId, pipeline: { id: pipelineId } },
+      relations: {
+        developer: {
+          organizations: true,
+        },
+      },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    const organizations = candidate.developer.organizations;
+
+    if (!organizations.length) {
+      return [];
+    }
+
+    const where: any = {
+      organization: { id: In(organizations.map((o) => o.id)) },
+    };
+
+    return this.organizationTestRepository.find({
+      where,
+    });
   }
 }

@@ -45,6 +45,7 @@ import { ClientHiringActionService } from './client-hiring-action.service';
 import { PipelineEntity } from 'src/entities/pipeline/pipeline.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
 
 @Controller('api/client')
 export class ClientController {
@@ -574,6 +575,24 @@ export class ClientController {
       files,
     );
     return { message: 'Note files uploaded successfully', data: files };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('hiring/pipelines/:id/candidates/:candidateId/tests')
+  async getCandidateTests(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') pipelineId: string,
+    @Param('candidateId') candidateId: string,
+  ): Promise<OrganizationTestEntity[]> {
+    return this.clientHiringService.getCandidateTests(
+      Number(pipelineId),
+      Number(candidateId),
+    );
   }
 
   @Roles(['client'])

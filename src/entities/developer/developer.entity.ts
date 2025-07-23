@@ -20,6 +20,8 @@ import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { DeveloperSkillEntity } from './developer_skill.entity';
 import { OrganizationEntity } from '../organization/organization.entity';
+import { DeveloperSettingEntity } from './developer_setting.entity';
+import { DeveloperEmploymentEntity } from './developer_employment.entity';
 
 @Entity({ name: 'developers' })
 export class DeveloperEntity {
@@ -64,6 +66,16 @@ export class DeveloperEntity {
     (organization) => organization.developers,
   )
   organizations: OrganizationEntity[];
+
+  @OneToOne(() => DeveloperSettingEntity, (setting) => setting.developer)
+  @JoinColumn()
+  setting: DeveloperSettingEntity;
+
+  @OneToMany(
+    () => DeveloperEmploymentEntity,
+    (employment) => employment.developer,
+  )
+  employments: DeveloperEmploymentEntity[];
 
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',

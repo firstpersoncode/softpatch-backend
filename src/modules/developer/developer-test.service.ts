@@ -351,6 +351,11 @@ export class DeveloperTestService {
         ?.filter((project) => !!project.frameworks?.length)
         ?.map((project) => project.frameworks)
         .flat() || [];
+    const employmentSkills =
+      developer.employments
+        ?.filter((employment) => !!employment.job?.frameworks?.length)
+        ?.map((employment) => employment.job?.frameworks)
+        .flat() || [];
 
     const allSkills = [
       ...currentSkills,
@@ -358,6 +363,7 @@ export class DeveloperTestService {
       ...currentTags,
       ...experiencedSkills,
       ...projectSkills,
+      ...employmentSkills,
     ];
 
     // Count occurrences of each framework

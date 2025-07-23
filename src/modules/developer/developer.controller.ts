@@ -57,6 +57,7 @@ import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { DeveloperSettingEntity } from 'src/entities/developer/developer_setting.entity';
 // import {
 //   ContactRef,
 //   DeveloperZohoContactDto,
@@ -335,6 +336,39 @@ export class DeveloperController {
     },
   ): Promise<{ total: number; missing: { field: string; value: number }[] }> {
     return this.developerProfileService.getCompletion(session);
+  }
+
+  @Roles(['developer'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Get('settings')
+  async getSetting(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<DeveloperSettingEntity> {
+    return this.developerProfileService.getSetting(session);
+  }
+
+  @Roles(['developer'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard)
+  @Post('settings')
+  async saveSetting(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Body()
+    body: {
+      status: string;
+      locations: string[];
+      work_setups: string[];
+      job_arrangements: string[];
+      timezones: string[];
+    },
+  ): Promise<MessageDto> {
+    await this.developerProfileService.saveSetting(session, body);
+    return { message: 'Setting saved successfully' };
   }
 
   @Roles(['developer'])

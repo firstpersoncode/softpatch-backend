@@ -46,27 +46,6 @@ export class DeveloperProfileEntity {
   @Column({ nullable: true })
   about: string;
 
-  @Column({ nullable: true })
-  setting_status: string;
-
-  @Column({ nullable: true })
-  setting_location: string;
-
-  @Column({ nullable: true })
-  setting_work_setup: string;
-
-  @Column({ nullable: true })
-  setting_employment_status: string;
-
-  @Column({ nullable: true })
-  setting_start_work_hours: string;
-
-  @Column({ nullable: true })
-  setting_end_work_hours: string;
-
-  @Column({ type: 'timestamp with time zone', nullable: true })
-  setting_start_work_date: Date;
-
   @Column({ default: true })
   draft: boolean;
 

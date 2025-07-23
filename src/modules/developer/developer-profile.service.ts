@@ -21,6 +21,10 @@ import { DeveloperEducationRepository } from 'src/entities/developer/developer_e
 import { DeveloperCertificationRepository } from 'src/entities/developer/developer_certification.entity';
 import { DeveloperExperienceRepository } from 'src/entities/developer/developer_experience.entity';
 import { DeveloperProjectRepository } from 'src/entities/developer/developer_project.entity';
+import {
+  DeveloperSettingEntity,
+  DeveloperSettingRepository,
+} from 'src/entities/developer/developer_setting.entity';
 @Injectable()
 export class DeveloperProfileService {
   constructor(
@@ -33,6 +37,7 @@ export class DeveloperProfileService {
     private readonly developerExperienceRepository: DeveloperExperienceRepository,
     private readonly developerProjectRepository: DeveloperProjectRepository,
     private readonly agencyRepository: AgencyRepository,
+    private readonly developerSettingRepository: DeveloperSettingRepository,
     private readonly entityTransactionService: EntityTransactionService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
@@ -180,6 +185,46 @@ export class DeveloperProfileService {
         custom_frameworks: customFrameworks,
         developer: entity,
       });
+    }
+  }
+
+  async getSetting(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<DeveloperSettingEntity> {
+    const entity = session.user.entity;
+    const setting = entity.setting;
+
+    if (!setting) {
+      return null;
+    }
+
+    return setting;
+  }
+
+  async saveSetting(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    body: {
+      status: string;
+      locations: string[];
+      work_setups: string[];
+      job_arrangements: string[];
+      timezones: string[];
+    },
+  ): Promise<void> {
+    const entity = session.user.entity;
+    const setting = entity.setting;
+
+    if (!setting) {
+      await this.developerSettingRepository.save({
+        ...body,
+        developer: entity,
+      });
+    } else {
+      await this.developerSettingRepository.update({ id: setting.id }, body);
     }
   }
 
@@ -372,6 +417,8 @@ export class DeveloperProfileService {
         this.developerExperienceRepository.transactional(entityManager),
       developerProjectRepository:
         this.developerProjectRepository.transactional(entityManager),
+      developerSettingRepository:
+        this.developerSettingRepository.transactional(entityManager),
       agencyRepository: this.agencyRepository.transactional(entityManager),
     };
   }
