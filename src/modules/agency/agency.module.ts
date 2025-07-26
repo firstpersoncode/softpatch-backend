@@ -37,6 +37,7 @@ import {
   organizationRepositories,
 } from 'src/entities/organization';
 import { AgencyOrganizationService } from './agency-organization.service';
+import { AgencyEmployeesService } from './agency-employees.service';
 
 const ENTITIES = [
   UserEntity,
@@ -81,6 +82,7 @@ const SERVICES = [
   AgencyHiringService,
   AgencyHiringActionService,
   AgencyOrganizationService,
+  AgencyEmployeesService,
 ];
 
 const ADD_ONS = [

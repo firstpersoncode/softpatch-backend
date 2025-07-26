@@ -11,7 +11,6 @@ import {
   ClientJobEntity,
   ClientJobRepository,
 } from 'src/entities/client/client_job.entity';
-import { FrameworkEntity } from 'src/entities/framework.entity';
 
 @Injectable()
 export class ClientEmployeesService {
@@ -28,11 +27,11 @@ export class ClientEmployeesService {
       page?: number;
       limit?: number;
       term?: string;
-      work_setups?: string[];
-      job_arrangements?: string[];
-      locations?: string[];
-      timezones?: string[];
-      frameworks?: FrameworkEntity['id'][];
+      work_setups?: string;
+      job_arrangements?: string;
+      locations?: string;
+      timezones?: string;
+      frameworks?: string;
     },
   ): Promise<ClientJobEntity[]> {
     const client = session.user.entity;
@@ -41,80 +40,75 @@ export class ClientEmployeesService {
       client: { id: client.id },
     };
 
-    if (filters.term) {
-      where.title = ILike(`%${filters.term}%`);
-    }
-
     if (filters.work_setups) {
-      where.work_setup = In(filters.work_setups);
+      where.work_setup = In(filters.work_setups.split(','));
     }
 
     if (filters.job_arrangements) {
-      where.job_arrangement = In(filters.job_arrangements);
+      where.job_arrangement = In(filters.job_arrangements.split(','));
     }
 
     if (filters.locations) {
-      where.location = In(filters.locations);
+      where.location = In(filters.locations.split(','));
     }
 
     if (filters.timezones) {
-      where.timezone = In(filters.timezones);
+      where.timezone = In(filters.timezones.split(','));
+    }
+
+    if (filters.frameworks) {
+      where.frameworks = { id: In(filters.frameworks.split(',').map(Number)) };
     }
 
     const wheres: any[] = [];
-    if (filters.frameworks) {
-      wheres.push({ ...where, frameworks: { id: In(filters.frameworks) } });
+
+    if (filters.term) {
+      wheres.push({ ...where, title: ILike(`%${filters.term}%`) });
       wheres.push({
         ...where,
-        optional_frameworks: { id: In(filters.frameworks) },
+        employments: {
+          developer: {
+            profile: { name: ILike(`%${filters.term}%`) },
+          },
+        },
+      });
+      wheres.push({
+        ...where,
+        employments: {
+          developer: {
+            user: { username: ILike(`%${filters.term}%`) },
+          },
+        },
       });
     }
 
-    const skip = filters.page * filters.limit;
-    const take = filters.limit;
+    const take = Number(filters.limit ?? 10);
+    const skip = Number(filters.page ?? 0) * Number(filters.limit ?? 10);
 
     const jobs = await this.clientJobRepository.find({
       where: wheres.length > 0 ? wheres : where,
       relations: {
         frameworks: true,
         optional_frameworks: true,
+        files: true,
+        employments: {
+          developer: {
+            profile: true,
+            user: true,
+          },
+        },
       },
       skip,
       take,
     });
 
-    const employees = await this.developerEmploymentRepository.find({
-      where: {
-        job: { id: In(jobs.map((job) => job.id)) },
-      },
-      relations: {
-        job: true,
-        developer: {
-          user: true,
-          profile: true,
-          setting: true,
-        },
-      },
+    jobs.forEach((job) => {
+      job.employments.forEach((employment) => {
+        delete employment.developer.user.password;
+      });
     });
 
-    // delete passwords
-    employees.forEach((employee) => {
-      delete employee.developer.user.password;
-    });
-
-    // group by job
-    const groupByJob = jobs.map((job) => {
-      const developers = employees.filter(
-        (employee) => employee.job.id === job.id,
-      );
-
-      return {
-        ...job,
-        developers,
-      };
-    });
-
-    return groupByJob;
+    return jobs.filter((job) => job.employments.length > 0);
   }
 
   async countEmployees(
@@ -123,11 +117,11 @@ export class ClientEmployeesService {
     },
     filters: {
       term?: string;
-      work_setups?: string[];
-      job_arrangements?: string[];
-      locations?: string[];
-      timezones?: string[];
-      frameworks?: FrameworkEntity['id'][];
+      work_setups?: string;
+      job_arrangements?: string;
+      locations?: string;
+      timezones?: string;
+      frameworks?: string;
     },
   ): Promise<number> {
     const client = session.user.entity;
@@ -136,38 +130,56 @@ export class ClientEmployeesService {
       client: { id: client.id },
     };
 
-    if (filters.term) {
-      where.title = ILike(`%${filters.term}%`);
-    }
-
     if (filters.work_setups) {
-      where.work_setup = In(filters.work_setups);
+      where.work_setup = In(filters.work_setups.split(','));
     }
 
     if (filters.job_arrangements) {
-      where.job_arrangement = In(filters.job_arrangements);
+      where.job_arrangement = In(filters.job_arrangements.split(','));
     }
 
     if (filters.locations) {
-      where.location = In(filters.locations);
+      where.location = In(filters.locations.split(','));
     }
 
     if (filters.timezones) {
-      where.timezone = In(filters.timezones);
+      where.timezone = In(filters.timezones.split(','));
+    }
+
+    if (filters.frameworks) {
+      where.frameworks = { id: In(filters.frameworks.split(',').map(Number)) };
     }
 
     const wheres: any[] = [];
-    if (filters.frameworks) {
-      wheres.push({ ...where, frameworks: { id: In(filters.frameworks) } });
+
+    if (filters.term) {
+      wheres.push({ ...where, title: ILike(`%${filters.term}%`) });
       wheres.push({
         ...where,
-        optional_frameworks: { id: In(filters.frameworks) },
+        employments: {
+          developer: {
+            profile: { name: ILike(`%${filters.term}%`) },
+          },
+        },
+      });
+      wheres.push({
+        ...where,
+        employments: {
+          developer: {
+            user: { username: ILike(`%${filters.term}%`) },
+          },
+        },
       });
     }
 
-    return this.developerEmploymentRepository.count({
+    const jobs = await this.clientJobRepository.find({
       where: wheres.length > 0 ? wheres : where,
+      relations: {
+        employments: true,
+      },
     });
+
+    return jobs.filter((job) => job.employments.length > 0).length;
   }
 
   async getEmployeeDetails(

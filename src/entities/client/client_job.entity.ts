@@ -16,6 +16,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Injectable } from '@nestjs/common';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { FrameworkEntity } from '../framework.entity';
+import { DeveloperEmploymentEntity } from '../developer/developer_employment.entity';
+
 @Entity({ name: 'client_jobs' })
 export class ClientJobEntity {
   @PrimaryGeneratedColumn()
@@ -91,6 +93,9 @@ export class ClientJobEntity {
 
   @OneToMany(() => ClientJobFileEntity, (file) => file.job)
   files: ClientJobFileEntity[];
+
+  @OneToMany(() => DeveloperEmploymentEntity, (employment) => employment.job)
+  employments: DeveloperEmploymentEntity[];
 }
 
 @Injectable()

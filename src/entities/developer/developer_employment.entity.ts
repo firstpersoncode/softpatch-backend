@@ -2,10 +2,8 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
-  OneToOne,
   CreateDateColumn,
   ManyToOne,
-  JoinColumn,
 } from 'typeorm';
 import { DeveloperEntity } from './developer.entity';
 import { Injectable } from '@nestjs/common';
@@ -28,11 +26,11 @@ export class DeveloperEmploymentEntity {
   @Column({ nullable: true })
   job_arrangement: string;
 
-  @Column({ nullable: true })
-  location: string;
+  // @Column({ nullable: true })
+  // location: string;
 
-  @Column({ nullable: true })
-  timezone: string;
+  // @Column({ nullable: true })
+  // timezone: string;
 
   @Column({ type: 'timestamp with time zone', nullable: true })
   start_work_date: Date;
@@ -54,10 +52,9 @@ export class DeveloperEmploymentEntity {
   })
   developer: DeveloperEntity;
 
-  @OneToOne(() => ClientJobEntity, {
+  @ManyToOne(() => ClientJobEntity, (job) => job.employments, {
     onDelete: 'CASCADE',
   })
-  @JoinColumn()
   job: ClientJobEntity;
 }
 

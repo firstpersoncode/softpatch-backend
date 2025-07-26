@@ -46,6 +46,8 @@ import { PipelineEntity } from 'src/entities/pipeline/pipeline.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
+import { ClientEmployeesService } from './client-employees.service';
+import { DeveloperEmploymentEntity } from 'src/entities/developer/developer_employment.entity';
 
 @Controller('api/client')
 export class ClientController {
@@ -58,6 +60,7 @@ export class ClientController {
     private readonly clientLinkedInAuthService: ClientLinkedInAuthService,
     private readonly clientHiringService: ClientHiringService,
     private readonly clientHiringActionService: ClientHiringActionService,
+    private readonly clientEmployeesService: ClientEmployeesService,
   ) {}
 
   @Roles(['client'])
@@ -679,5 +682,65 @@ export class ClientController {
       body.message,
     );
     return { message: 'Onboarding email sent successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('employees')
+  async getEmployees(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Query()
+    filters: {
+      page?: number;
+      limit?: number;
+      term?: string;
+      work_setups?: string;
+      job_arrangements?: string;
+      locations?: string;
+      timezones?: string;
+      frameworks?: string;
+    },
+  ): Promise<ClientJobEntity[]> {
+    return this.clientEmployeesService.getEmployees(session, filters);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('employees/count')
+  async countEmployees(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Query()
+    filters: {
+      term?: string;
+      work_setups?: string;
+      job_arrangements?: string;
+      locations?: string;
+      timezones?: string;
+      frameworks?: string;
+    },
+  ): Promise<number> {
+    return this.clientEmployeesService.countEmployees(session, filters);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('employees/:id')
+  async getEmployeeDetails(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<DeveloperEmploymentEntity> {
+    return this.clientEmployeesService.getEmployeeDetails(session, Number(id));
   }
 }

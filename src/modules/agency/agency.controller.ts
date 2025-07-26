@@ -59,6 +59,7 @@ import { AgencyHiringActionService } from './agency-hiring-action.service';
 import { AgencyRoles, AgencyRolesGuard } from 'src/guards/agency_roles.guard';
 import { AgencyOrganizationService } from './agency-organization.service';
 import { OrganizationEntity } from 'src/entities/organization/organization.entity';
+import { AgencyEmployeesService } from './agency-employees.service';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -76,6 +77,7 @@ export class AgencyController {
     private readonly agencyHiringService: AgencyHiringService,
     private readonly agencyHiringActionService: AgencyHiringActionService,
     private readonly agencyOrganizationService: AgencyOrganizationService,
+    private readonly agencyEmployeesService: AgencyEmployeesService,
   ) {}
 
   @Roles(['agency'])
@@ -1549,5 +1551,65 @@ export class AgencyController {
       body.message,
     );
     return { message: 'Rejected email sent successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Get('employees')
+  async getEmployees(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query()
+    filters: {
+      page?: number;
+      limit?: number;
+      term?: string;
+      work_setups?: string;
+      job_arrangements?: string;
+      locations?: string;
+      timezones?: string;
+      frameworks?: string;
+    },
+  ): Promise<ClientJobEntity[]> {
+    return this.agencyEmployeesService.getEmployees(session, filters);
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Get('employees/count')
+  async countEmployees(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query()
+    filters: {
+      term?: string;
+      work_setups?: string;
+      job_arrangements?: string;
+      locations?: string;
+      timezones?: string;
+      frameworks?: string;
+    },
+  ): Promise<number> {
+    return this.agencyEmployeesService.countEmployees(session, filters);
   }
 }

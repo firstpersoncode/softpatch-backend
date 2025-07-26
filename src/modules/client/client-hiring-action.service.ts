@@ -84,7 +84,9 @@ export class ClientHiringActionService {
         // status: true,
         logs: true,
         job: true,
-        developer: true,
+        developer: {
+          profile: true,
+        },
       },
     });
 
@@ -112,8 +114,6 @@ export class ClientHiringActionService {
           await developerEmploymentRepository.save({
             work_setup: candidate.job.work_setup,
             job_arrangement: candidate.job.job_arrangement,
-            location: candidate.job.location,
-            timezone: candidate.job.timezone,
             start_work_date: new Date(),
             developer: candidate.developer,
             job: candidate.job,

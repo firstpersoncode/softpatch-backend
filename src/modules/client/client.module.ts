@@ -30,6 +30,7 @@ import {
   organizationEntities,
   organizationRepositories,
 } from 'src/entities/organization';
+import { ClientEmployeesService } from './client-employees.service';
 
 const ENTITIES = [
   UserEntity,
@@ -68,6 +69,7 @@ const SERVICES = [
   ClientJobService,
   ClientHiringService,
   ClientHiringActionService,
+  ClientEmployeesService,
 ];
 
 const ADD_ONS = [
