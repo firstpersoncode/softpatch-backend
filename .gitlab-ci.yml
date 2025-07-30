@@ -80,5 +80,5 @@ deploy_production:
   environment: production
   only:
     - main
-  when: manual
+  # when: manual
   
