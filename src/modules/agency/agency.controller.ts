@@ -60,6 +60,8 @@ import { AgencyRoles, AgencyRolesGuard } from 'src/guards/agency_roles.guard';
 import { AgencyOrganizationService } from './agency-organization.service';
 import { OrganizationEntity } from 'src/entities/organization/organization.entity';
 import { AgencyEmployeesService } from './agency-employees.service';
+import { ScheduleEntity } from 'src/entities/schedule/schedule.entity';
+import { AgencyScheduleService } from './agency-schedule.service';
 // import { AnyFilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/agency')
@@ -78,6 +80,7 @@ export class AgencyController {
     private readonly agencyHiringActionService: AgencyHiringActionService,
     private readonly agencyOrganizationService: AgencyOrganizationService,
     private readonly agencyEmployeesService: AgencyEmployeesService,
+    private readonly agencyScheduleService: AgencyScheduleService,
   ) {}
 
   @Roles(['agency'])
@@ -1380,112 +1383,112 @@ export class AgencyController {
     return { message: 'Reached out email sent successfully' };
   }
 
-  @Roles(['agency'])
-  @AgencyRoles(['leader', 'manager', 'recruiter'])
-  @AuthStates(['signin'])
-  @UseGuards(
-    HeaderGuard,
-    SessionGuard,
-    RolesGuard,
-    AuthStateGuard,
-    AgencyRolesGuard,
-  )
-  @Post('hiring/candidates/:candidateId/schedule-screening')
-  async scheduleScreening(
-    @Session('agency')
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Param('candidateId') candidateId: string,
-    @Body()
-    body: {
-      schedule: {
-        date: Date;
-        time: string;
-        timezone: string;
-        method: 'phone' | 'video';
-        link: string;
-      };
-    },
-  ): Promise<MessageDto> {
-    await this.agencyHiringActionService.scheduleScreening(
-      session,
-      Number(candidateId),
-      body.schedule,
-    );
-    return { message: 'Screening scheduled successfully' };
-  }
+  // @Roles(['agency'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  // @AuthStates(['signin'])
+  // @UseGuards(
+  //   HeaderGuard,
+  //   SessionGuard,
+  //   RolesGuard,
+  //   AuthStateGuard,
+  //   AgencyRolesGuard,
+  // )
+  // @Post('hiring/candidates/:candidateId/schedule-screening')
+  // async scheduleScreening(
+  //   @Session('agency')
+  //   session: SessionEntity & {
+  //     user: UserEntity<AgencyEntity>;
+  //   },
+  //   @Param('candidateId') candidateId: string,
+  //   @Body()
+  //   body: {
+  //     schedule: {
+  //       date: Date;
+  //       time: string;
+  //       timezone: string;
+  //       method: 'phone' | 'video';
+  //       link: string;
+  //     };
+  //   },
+  // ): Promise<MessageDto> {
+  //   await this.agencyHiringActionService.scheduleScreening(
+  //     session,
+  //     Number(candidateId),
+  //     body.schedule,
+  //   );
+  //   return { message: 'Screening scheduled successfully' };
+  // }
 
-  @Roles(['agency'])
-  @AgencyRoles(['leader', 'manager', 'recruiter'])
-  @AuthStates(['signin'])
-  @UseGuards(
-    HeaderGuard,
-    SessionGuard,
-    RolesGuard,
-    AuthStateGuard,
-    AgencyRolesGuard,
-  )
-  @Put('hiring/candidates/:candidateId/schedule-screening/:scheduleId')
-  async updateScreeningSchedule(
-    @Session('agency')
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Param('candidateId') candidateId: string,
-    @Param('scheduleId') scheduleId: string,
-    @Body()
-    body: {
-      schedule: {
-        date: Date;
-        time: string;
-        timezone: string;
-        method: 'phone' | 'video';
-        link: string;
-      };
-    },
-  ): Promise<MessageDto> {
-    await this.agencyHiringActionService.updateScreeningSchedule(
-      session,
-      Number(candidateId),
-      Number(scheduleId),
-      body.schedule,
-    );
-    return { message: 'Screening schedule updated successfully' };
-  }
+  // @Roles(['agency'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  // @AuthStates(['signin'])
+  // @UseGuards(
+  //   HeaderGuard,
+  //   SessionGuard,
+  //   RolesGuard,
+  //   AuthStateGuard,
+  //   AgencyRolesGuard,
+  // )
+  // @Put('hiring/candidates/:candidateId/schedule-screening/:scheduleId')
+  // async updateScreeningSchedule(
+  //   @Session('agency')
+  //   session: SessionEntity & {
+  //     user: UserEntity<AgencyEntity>;
+  //   },
+  //   @Param('candidateId') candidateId: string,
+  //   @Param('scheduleId') scheduleId: string,
+  //   @Body()
+  //   body: {
+  //     schedule: {
+  //       date: Date;
+  //       time: string;
+  //       timezone: string;
+  //       method: 'phone' | 'video';
+  //       link: string;
+  //     };
+  //   },
+  // ): Promise<MessageDto> {
+  //   await this.agencyHiringActionService.updateScreeningSchedule(
+  //     session,
+  //     Number(candidateId),
+  //     Number(scheduleId),
+  //     body.schedule,
+  //   );
+  //   return { message: 'Screening schedule updated successfully' };
+  // }
 
-  @Roles(['agency'])
-  @AgencyRoles(['leader', 'manager', 'recruiter'])
-  @AuthStates(['signin'])
-  @UseGuards(
-    HeaderGuard,
-    SessionGuard,
-    RolesGuard,
-    AuthStateGuard,
-    AgencyRolesGuard,
-  )
-  @Post('hiring/candidates/:candidateId/skill-test')
-  async scheduleSkillTest(
-    @Session('agency')
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Param('candidateId') candidateId: string,
-    @Body()
-    body: {
-      schedule: {
-        date: Date;
-        testId: number;
-      };
-    },
-  ): Promise<MessageDto> {
-    await this.agencyHiringActionService.scheduleSkillTest(
-      session,
-      Number(candidateId),
-      body.schedule,
-    );
-    return { message: 'Skill test scheduled successfully' };
-  }
+  // @Roles(['agency'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  // @AuthStates(['signin'])
+  // @UseGuards(
+  //   HeaderGuard,
+  //   SessionGuard,
+  //   RolesGuard,
+  //   AuthStateGuard,
+  //   AgencyRolesGuard,
+  // )
+  // @Post('hiring/candidates/:candidateId/skill-test')
+  // async scheduleSkillTest(
+  //   @Session('agency')
+  //   session: SessionEntity & {
+  //     user: UserEntity<AgencyEntity>;
+  //   },
+  //   @Param('candidateId') candidateId: string,
+  //   @Body()
+  //   body: {
+  //     schedule: {
+  //       date: Date;
+  //       testId: number;
+  //     };
+  //   },
+  // ): Promise<MessageDto> {
+  //   await this.agencyHiringActionService.scheduleSkillTest(
+  //     session,
+  //     Number(candidateId),
+  //     body.schedule,
+  //   );
+  //   return { message: 'Skill test scheduled successfully' };
+  // }
 
   @Roles(['agency'])
   @AgencyRoles(['leader', 'manager', 'recruiter'])
@@ -1551,6 +1554,306 @@ export class AgencyController {
       body.message,
     );
     return { message: 'Rejected email sent successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Get('schedules')
+  async getSchedules(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Query()
+    filters: {
+      types: string;
+      agency_ids?: string;
+      start_at: Date;
+      end_at: Date;
+      filter?: string;
+    },
+  ): Promise<{ [date: string]: ScheduleEntity[] }> {
+    return this.agencyScheduleService.getSchedules(session, filters);
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Get('schedules/:id')
+  async getSchedule(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<ScheduleEntity> {
+    return this.agencyScheduleService.getSchedule(session, Number(id));
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Post('schedules')
+  async createSchedule(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Body()
+    body: {
+      type: ScheduleEntity['type'];
+      title: string;
+      description: string;
+      start_at: Date;
+      end_at: Date;
+      available_slots: ScheduleEntity['available_slots'];
+    },
+  ): Promise<MessageDto> {
+    await this.agencyScheduleService.createSchedule(session, body);
+    return { message: 'Schedule created successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Put('schedules/:id')
+  async updateSchedule(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+    @Body()
+    body: {
+      title: string;
+      description: string;
+      start_at: Date;
+      end_at: Date;
+    },
+  ): Promise<MessageDto> {
+    await this.agencyScheduleService.updateSchedule(session, Number(id), body);
+    return { message: 'Schedule updated successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Put('schedules/:id/available-slots')
+  async updateScheduleAvailableSlots(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+    @Body()
+    body: {
+      available_slots: ScheduleEntity['available_slots'];
+    },
+  ): Promise<MessageDto> {
+    await this.agencyScheduleService.updateScheduleAvailableSlots(
+      session,
+      Number(id),
+      body.available_slots,
+    );
+    return { message: 'Schedule available slots updated successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Delete('schedules/:id')
+  async deleteSchedule(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.agencyScheduleService.deleteSchedule(session, Number(id));
+    return { message: 'Schedule deleted successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Post('schedules/:id/screening/:candidateId')
+  async scheduleScreening(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') scheduleId: string,
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      method: 'phone' | 'video';
+      link: string;
+      timezone: string;
+    },
+  ): Promise<MessageDto> {
+    await this.agencyScheduleService.scheduleScreening(
+      session,
+      Number(scheduleId),
+      Number(candidateId),
+      body,
+    );
+    return { message: 'Screening scheduled successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Put('schedules/:id/screening/:candidateId/:screeningId')
+  async updateScreening(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') scheduleId: string,
+    @Param('candidateId') candidateId: string,
+    @Param('screeningId') screeningId: string,
+    @Body()
+    body: {
+      method: 'phone' | 'video';
+      link: string;
+      timezone: string;
+    },
+  ): Promise<MessageDto> {
+    await this.agencyScheduleService.updateScreening(
+      session,
+      Number(scheduleId),
+      Number(candidateId),
+      Number(screeningId),
+      body,
+    );
+    return { message: 'Screening schedule updated successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Post('schedules/:id/test-delivery/:candidateId')
+  async scheduleTestDelivery(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') scheduleId: string,
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      method: 'upload' | 'deploy' | 'repository';
+      testId: number;
+      timezone: string;
+    },
+  ): Promise<MessageDto> {
+    await this.agencyScheduleService.scheduleTestDelivery(
+      session,
+      Number(scheduleId),
+      Number(candidateId),
+      body,
+    );
+    return { message: 'Test delivery scheduled successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Put('schedules/:id/test-delivery/:candidateId/:testId')
+  async updateTestDelivery(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') scheduleId: string,
+    @Param('candidateId') candidateId: string,
+    @Param('testId') testId: string,
+    @Body()
+    body: {
+      method: 'upload' | 'deploy' | 'repository';
+      testId: number;
+      timezone: string;
+    },
+  ): Promise<MessageDto> {
+    await this.agencyScheduleService.updateTestDelivery(
+      session,
+      Number(scheduleId),
+      Number(candidateId),
+      Number(testId),
+      body,
+    );
+    return { message: 'Test delivery schedule updated successfully' };
   }
 
   @Roles(['agency'])

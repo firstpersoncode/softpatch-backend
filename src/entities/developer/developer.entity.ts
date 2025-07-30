@@ -22,6 +22,7 @@ import { DeveloperSkillEntity } from './developer_skill.entity';
 import { OrganizationEntity } from '../organization/organization.entity';
 import { DeveloperSettingEntity } from './developer_setting.entity';
 import { DeveloperEmploymentEntity } from './developer_employment.entity';
+import { ScheduleSlotEntity } from '../schedule/schedule_slot.entity';
 
 @Entity({ name: 'developers' })
 export class DeveloperEntity {
@@ -76,6 +77,9 @@ export class DeveloperEntity {
     (employment) => employment.developer,
   )
   employments: DeveloperEmploymentEntity[];
+
+  @OneToMany(() => ScheduleSlotEntity, (slot) => slot.developer)
+  schedule_slots: ScheduleSlotEntity[];
 
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',

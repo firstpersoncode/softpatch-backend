@@ -337,12 +337,11 @@ export class AgencyDevelopersService {
       }
     }
 
+    let password: string;
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
         const { userRepository, developerRepository } =
           this.transactionalRepositories(entityManager);
-
-        let password: string;
 
         if (!user) {
           password = generatePassword();
@@ -384,33 +383,33 @@ export class AgencyDevelopersService {
         // });
 
         // await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
-
-        const emailTemplate = {
-          subject: `${entity.profile.company_name} invited you to be part of their team`,
-          to: user.username,
-          html: `
-          <div style="text-align: left;">
-            <span style="vertical-align: middle;">
-              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-            </span>
-            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-          </div>
-          <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${entity.profile.company_name}!</p>
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
-          <p style="text-align:center;">Use the following credentials to sign up.</p>
-          <p style="text-align:center;">Email: <strong style="font-size: 18px;">${user.username}</strong></p>
-          <p style="text-align:center;">Password: <strong style="font-size: 18px;">${isNewUser ? password : 'If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.'}</strong></p>
-          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
-          `,
-        };
-
-        try {
-          await this.sendgridService.send(emailTemplate as MailDataRequired);
-        } catch (err) {
-          throw new InternalServerErrorException(err.message);
-        }
       },
     );
+
+    const emailTemplate = {
+      subject: `${entity.profile.company_name} invited you to be part of their team`,
+      to: user.username,
+      html: `
+      <div style="text-align: left;">
+        <span style="vertical-align: middle;">
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+        </span>
+        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+      </div>
+      <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${entity.profile.company_name}!</p>
+      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+      <p style="text-align:center;">Use the following credentials to sign up.</p>
+      <p style="text-align:center;">Email: <strong style="font-size: 18px;">${user.username}</strong></p>
+      <p style="text-align:center;">Password: <strong style="font-size: 18px;">${isNewUser ? password : 'If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.'}</strong></p>
+      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
+      `,
+    };
+
+    try {
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
+    } catch (err) {
+      console.error(err.message);
+    }
   }
 
   async reinviteDevelopers(
@@ -467,7 +466,7 @@ export class AgencyDevelopersService {
       try {
         await this.sendgridService.send(emailTemplate as MailDataRequired);
       } catch (err) {
-        throw new InternalServerErrorException(err.message);
+        console.error(err.message);
       }
     }
   }

@@ -39,6 +39,10 @@ import {
   organizationEntities,
   organizationRepositories,
 } from 'src/entities/organization';
+import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
+import { DeveloperScheduleService } from './developer-schedule.service';
+import { DeveloperAgencyTestService } from './developer-agency-test.service';
+import { DeveloperJobService } from './developer-job.service';
 
 const ENTITIES = [
   UserEntity,
@@ -52,6 +56,7 @@ const ENTITIES = [
   ...skillTestEntities,
   ...pipelineEntities,
   ...organizationEntities,
+  ...scheduleEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -68,6 +73,7 @@ const REPOSITORIES = [
   ...skillTestRepositories,
   ...pipelineRepositories,
   ...organizationRepositories,
+  ...scheduleRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -83,6 +89,9 @@ const SERVICES = [
   DeveloperHiringService,
   DeveloperHiringActionService,
   AgencyHiringService,
+  DeveloperScheduleService,
+  DeveloperAgencyTestService,
+  DeveloperJobService,
 ];
 
 const ADD_ONS = [

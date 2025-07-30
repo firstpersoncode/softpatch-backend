@@ -18,6 +18,10 @@ import {
   OrganizationTestRepository,
 } from 'src/entities/organization/organization_test.entity';
 import { In } from 'typeorm';
+import {
+  ScheduleSlotEntity,
+  ScheduleSlotRepository,
+} from 'src/entities/schedule/schedule_slot.entity';
 
 @Injectable()
 export class ClientHiringService {
@@ -26,6 +30,7 @@ export class ClientHiringService {
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
     private readonly agencyHiringService: AgencyHiringService,
     private readonly organizationTestRepository: OrganizationTestRepository,
+    private readonly scheduleSlotRepository: ScheduleSlotRepository,
   ) {}
 
   async getPipelines(
@@ -173,10 +178,41 @@ export class ClientHiringService {
       },
     });
 
+    if (!candidates.length) {
+      return [];
+    }
+
     // delete developer password
     candidates.forEach((candidate) => {
       delete candidate.developer.user.password;
     });
+
+    const candidatesWithSchedules: Array<
+      PipelineCandidateEntity & {
+        schedules: ScheduleSlotEntity[];
+      }
+    > = [];
+
+    for (const candidate of candidates) {
+      const schedules = await this.scheduleSlotRepository.find({
+        where: {
+          developer: { id: candidate.developer.id },
+        },
+        relations: {
+          schedule: {
+            client: {
+              profile: true,
+            },
+            agency: {
+              organization: true,
+              profile: true,
+            },
+          },
+        },
+      });
+
+      candidatesWithSchedules.push({ ...candidate, schedules });
+    }
 
     const groupByJob = candidates.reduce((acc, candidate) => {
       const jobId = candidate.job.id;
@@ -217,7 +253,7 @@ export class ClientHiringService {
   async getCandidate(
     pipelineId: PipelineEntity['id'],
     candidateId: PipelineCandidateEntity['id'],
-  ): Promise<PipelineCandidateEntity> {
+  ): Promise<PipelineCandidateEntity & { schedules: ScheduleSlotEntity[] }> {
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, pipeline: { id: pipelineId } },
       relations: {
@@ -278,7 +314,26 @@ export class ClientHiringService {
       throw new NotFoundException('Candidate not found');
     }
 
-    return candidate;
+    const schedules = await this.scheduleSlotRepository.find({
+      where: {
+        developer: {
+          id: candidate.developer.id,
+        },
+      },
+      relations: {
+        schedule: {
+          client: {
+            profile: true,
+          },
+          agency: {
+            organization: true,
+            profile: true,
+          },
+        },
+      },
+    });
+
+    return { ...candidate, schedules };
   }
 
   async getCandidateTests(

@@ -38,6 +38,8 @@ import {
 } from 'src/entities/organization';
 import { AgencyOrganizationService } from './agency-organization.service';
 import { AgencyEmployeesService } from './agency-employees.service';
+import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
+import { AgencyScheduleService } from './agency-schedule.service';
 
 const ENTITIES = [
   UserEntity,
@@ -50,6 +52,7 @@ const ENTITIES = [
   ...clientEntities,
   ...pipelineEntities,
   ...organizationEntities,
+  ...scheduleEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -65,6 +68,7 @@ const REPOSITORIES = [
   ...clientRepositories,
   ...pipelineRepositories,
   ...organizationRepositories,
+  ...scheduleRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -83,6 +87,7 @@ const SERVICES = [
   AgencyHiringActionService,
   AgencyOrganizationService,
   AgencyEmployeesService,
+  AgencyScheduleService,
 ];
 
 const ADD_ONS = [

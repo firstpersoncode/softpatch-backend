@@ -31,6 +31,8 @@ import {
   organizationRepositories,
 } from 'src/entities/organization';
 import { ClientEmployeesService } from './client-employees.service';
+import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
+import { ClientScheduleService } from './client-schedule.service';
 
 const ENTITIES = [
   UserEntity,
@@ -42,6 +44,7 @@ const ENTITIES = [
   ...clientEntities,
   ...pipelineEntities,
   ...organizationEntities,
+  ...scheduleEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -56,6 +59,7 @@ const REPOSITORIES = [
   ...clientRepositories,
   ...pipelineRepositories,
   ...organizationRepositories,
+  ...scheduleRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -70,6 +74,7 @@ const SERVICES = [
   ClientHiringService,
   ClientHiringActionService,
   ClientEmployeesService,
+  ClientScheduleService,
 ];
 
 const ADD_ONS = [

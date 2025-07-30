@@ -12,6 +12,7 @@ import { EntityTransactionService } from 'src/services/entity-transaction.servic
 import { AuthRepository } from 'src/entities/auth.entity';
 import axios from 'axios';
 import { AgencyProfileRepository } from 'src/entities/agency/agency_profile.entity';
+import { AgencyRoleRepository } from 'src/entities/agency/agency_role.entity';
 
 interface LinkedInUserInfo {
   sub: string;
@@ -37,6 +38,7 @@ export class AgencyLinkedInAuthService {
     private readonly authRepository: AuthRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly agencyProfileRepository: AgencyProfileRepository,
+    private readonly agencyRoleRepository: AgencyRoleRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
   ) {}
@@ -217,6 +219,7 @@ export class AgencyLinkedInAuthService {
         authRepository,
         agencyRepository,
         agencyProfileRepository,
+        agencyRoleRepository,
       } = this.transactionalRepositories(entityManager);
 
       const existingUser = await userRepository.findOne({
@@ -261,6 +264,11 @@ export class AgencyLinkedInAuthService {
           contact_email: userInfo.email,
           company_email: userInfo.email,
           agency,
+        });
+
+        await agencyRoleRepository.save({
+          agency,
+          role: 'leader',
         });
       }
 
@@ -336,6 +344,8 @@ export class AgencyLinkedInAuthService {
       agencyRepository: this.agencyRepository.transactional(entityManager),
       agencyProfileRepository:
         this.agencyProfileRepository.transactional(entityManager),
+      agencyRoleRepository:
+        this.agencyRoleRepository.transactional(entityManager),
     };
   }
 }

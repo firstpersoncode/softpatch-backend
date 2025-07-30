@@ -53,10 +53,13 @@ export class PipelineCandidateStatusEntity {
     type:
       | 'job-read'
       | 'screening-schedule'
+      | 'screening-schedule-slot'
       | 'msisdn-candidate'
       | 'test-schedule'
+      | 'test-schedule-slot'
       | 'test-submitted'
-      | 'interview-schedule';
+      | 'interview-schedule'
+      | 'interview-schedule-slot';
     data: any;
   };
 

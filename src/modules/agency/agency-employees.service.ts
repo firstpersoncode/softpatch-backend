@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import {
@@ -37,7 +41,7 @@ export class AgencyEmployeesService {
     const agency = session.user.entity;
 
     if (!agency.organization) {
-      throw new NotFoundException('Organization not found');
+      return [];
     }
 
     const where: any = {
@@ -137,7 +141,7 @@ export class AgencyEmployeesService {
     const agency = session.user.entity;
 
     if (!agency.organization) {
-      throw new NotFoundException('Organization not found');
+      return 0;
     }
 
     const where: any = {
@@ -211,7 +215,7 @@ export class AgencyEmployeesService {
     const agency = session.user.entity;
 
     if (!agency.organization) {
-      throw new NotFoundException('Organization not found');
+      throw new UnauthorizedException('Organization not found');
     }
 
     const employee = await this.developerEmploymentRepository.findOne({

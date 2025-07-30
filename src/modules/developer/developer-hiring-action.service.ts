@@ -80,6 +80,18 @@ export class DeveloperHiringActionService {
         status: 'reached_out',
         // feedback: { type: 'job-read', data: { job: jobId } },
       },
+      relations: {
+        candidate: {
+          logs: true,
+        },
+      },
+      order: {
+        candidate: {
+          logs: {
+            created_at: 'ASC',
+          },
+        },
+      },
     });
 
     const lastRead =
@@ -126,6 +138,29 @@ export class DeveloperHiringActionService {
           },
           message: 'Candidate has read and applied to the job',
         });
+
+        if (candidate.logs.length > 1) {
+          const STATUS_MESSAGES = {
+            screening_scheduled: 'Change Candidate status to "Screening"',
+            test_scheduled: 'Change Candidate status to "Skill Test"',
+            shortlisted: 'Change Candidate status to "Shortlisted"',
+            interview_scheduled:
+              'Change Candidate status to "Client Interview"',
+          };
+
+          const lastLog = candidate.logs[candidate.logs.length - 1];
+          if (
+            !['candidate', 'reached_out', 'hired', 'rejected'].includes(
+              lastLog.status,
+            )
+          ) {
+            await pipelineCandidateStatusRepository.save({
+              candidate,
+              status: lastLog.status,
+              message: STATUS_MESSAGES[lastLog.status],
+            });
+          }
+        }
 
         // candidate.status = logStatus;
         // candidate.logs = [...candidate.logs, logStatus];
