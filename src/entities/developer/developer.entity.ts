@@ -5,8 +5,8 @@ import {
   OneToMany,
   JoinColumn,
   CreateDateColumn,
-  ManyToOne,
   Column,
+  ManyToMany,
 } from 'typeorm';
 import { DeveloperProfileEntity } from './developer_profile.entity';
 import { DeveloperEducationEntity } from './developer_education.entity';
@@ -14,12 +14,15 @@ import { DeveloperCertificationEntity } from './developer_certification.entity';
 import { DeveloperExperienceEntity } from './developer_experience.entity';
 import { DeveloperProjectEntity } from './developer_project.entity';
 import { UserEntity } from '../user.entity';
-import { AgencyEntity } from '../agency/agency.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { DeveloperSkillEntity } from './developer_skill.entity';
+import { OrganizationEntity } from '../organization/organization.entity';
+import { DeveloperSettingEntity } from './developer_setting.entity';
+import { DeveloperEmploymentEntity } from './developer_employment.entity';
+import { ScheduleSlotEntity } from '../schedule/schedule_slot.entity';
 
 @Entity({ name: 'developers' })
 export class DeveloperEntity {
@@ -59,17 +62,24 @@ export class DeveloperEntity {
   @OneToMany(() => DeveloperSkillEntity, (skill) => skill.developer)
   skills: DeveloperSkillEntity[];
 
-  @ManyToOne(() => AgencyEntity, (agency) => agency.developers, {
-    nullable: true,
-  })
-  @JoinColumn()
-  agency: AgencyEntity;
+  @ManyToMany(
+    () => OrganizationEntity,
+    (organization) => organization.developers,
+  )
+  organizations: OrganizationEntity[];
 
-  @ManyToOne(() => AgencyEntity, (agency) => agency.developers, {
-    nullable: true,
-  })
+  @OneToOne(() => DeveloperSettingEntity, (setting) => setting.developer)
   @JoinColumn()
-  invited_by: AgencyEntity;
+  setting: DeveloperSettingEntity;
+
+  @OneToMany(
+    () => DeveloperEmploymentEntity,
+    (employment) => employment.developer,
+  )
+  employments: DeveloperEmploymentEntity[];
+
+  @OneToMany(() => ScheduleSlotEntity, (slot) => slot.developer)
+  schedule_slots: ScheduleSlotEntity[];
 
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',

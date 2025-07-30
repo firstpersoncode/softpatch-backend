@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
@@ -30,8 +29,7 @@ import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
-import { addMinutes, format, setHours, setMinutes } from 'date-fns';
-import { AgencyTestRepository } from 'src/entities/agency/agency_test.entity';
+import * as schedule from 'node-schedule';
 
 @Injectable()
 export class AgencyHiringActionService {
@@ -45,7 +43,6 @@ export class AgencyHiringActionService {
     private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
-    private readonly agencyTestRepository: AgencyTestRepository,
   ) {}
 
   async updateCandidateStatus(
@@ -58,20 +55,24 @@ export class AgencyHiringActionService {
     message?: string,
   ): Promise<PipelineCandidateNoteEntity | null> {
     const STATUS_MESSAGES = {
-      candidate: 'Change Candidate status to "Candidate"',
-      reached_out: 'Change Candidate status to "Get in touch"',
-      screening_scheduled: 'Change Candidate status to "Screening"',
-      test_scheduled: 'Change Candidate status to "Skill Test"',
-      shortlisted: 'Change Candidate status to "Shortlisted"',
-      interview_scheduled: 'Change Candidate status to "Client Interview"',
-      hired: 'Change Candidate status to "Hired"',
-      rejected: 'Change Candidate status to "Rejected"',
+      candidate: 'Listed as candidate',
+      reached_out: 'Moved to reaching out stage',
+      screening_scheduled: 'Moved to screening stage',
+      test_scheduled: 'Moved to testing stage',
+      shortlisted: 'Shortlisted',
+      interview_scheduled: 'Moved to interview stage',
+      hired: 'Hired',
+      rejected: 'Rejected',
     };
 
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization)
+      throw new BadRequestException('Organization is required');
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: { id: pipelineId, organization: { id: organization.id } },
     });
 
     if (!pipeline) {
@@ -130,6 +131,11 @@ export class AgencyHiringActionService {
   ): Promise<PipelineCandidateNoteEntity> {
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, pipeline: { id: pipelineId } },
+      relations: {
+        developer: {
+          user: true,
+        },
+      },
     });
 
     if (!candidate) throw new BadRequestException('Candidate is required');
@@ -233,10 +239,28 @@ export class AgencyHiringActionService {
 
     if (!candidate) throw new BadRequestException('Candidate is required');
 
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const {
+          pipelineCandidateStatusRepository,
+          // pipelineCandidateRepository,
+        } = this.transactionalRepositories(entityManager);
+
+        await pipelineCandidateStatusRepository.save({
+          candidate,
+          status: 'reached_out',
+          owner: session.user,
+          message: 'Reached out email sent',
+        });
+
+        // candidate.status = logStatus;
+        // candidate.logs = [...candidate.logs, logStatus];
+
+        // await pipelineCandidateRepository.save(candidate);
+      },
+    );
+
     const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
     const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/jobs/${candidate.job.id}?candidate=${candidate.id}`;
     const body = message.body.replace('[jobLink]', jobLink);
 
@@ -259,424 +283,8 @@ export class AgencyHiringActionService {
     try {
       await this.sendgridService.send(emailTemplate as MailDataRequired);
     } catch (err) {
-      throw new InternalServerErrorException(err.message);
+      console.error(err.message);
     }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status: 'reached_out',
-          owner: session.user,
-          message: 'Reached out email sent',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
-      },
-    );
-  }
-
-  async scheduleScreening(
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    candidateId: PipelineCandidateEntity['id'],
-    schedule: {
-      date: Date;
-      time: string;
-      timezone: string;
-      method: 'phone' | 'video';
-      link: string;
-    },
-  ): Promise<void> {
-    const agency = session.user.entity;
-
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
-      relations: {
-        developer: {
-          user: true,
-          profile: true,
-        },
-        job: true,
-        logs: true,
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const [hours, minutes] = schedule.time.split(':').map(Number);
-    const startTime = setMinutes(
-      setHours(new Date(), Number(hours)),
-      Number(minutes),
-    );
-    const endTime = addMinutes(startTime, 30);
-
-    const formattedDate = format(schedule.date, 'yyyyMMdd');
-    const formattedTimeStart = `T${schedule.time.split(':').join('')}00`;
-    const formattedTimeEnd = `T${format(endTime, 'HHmm')}00`;
-
-    const qs = new URLSearchParams();
-    qs.set('status', 'screening_scheduled');
-    qs.set('candidate', candidate.id.toString());
-    qs.set('job', candidate.job.id.toString());
-    qs.set('schedule_time', schedule.time);
-    qs.set('schedule_date', format(schedule.date, 'MM/dd/yyyy'));
-    qs.set('event', `Initial Screening Call - ${agency.profile.company_name}`);
-    qs.set(
-      'dates',
-      `${formattedDate}${formattedTimeStart}/${formattedDate}${formattedTimeEnd}`,
-    );
-    qs.set('ctz', schedule.timezone);
-    if (schedule.method === 'video' && schedule.link) {
-      qs.set('details', `Join the meeting at ${schedule.link}`);
-    }
-
-    const calendarLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/calendar?${qs.toString()}`;
-
-    const methodInstructions = {
-      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via phone call.</p>
-      <p style="font-size:14px;text-align:center;">Please check and provide your active phone number in this link below.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/msisdn/${candidate.job.id}?type=screening&caller=${agency.profile.company_name}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
-      `,
-      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via video call.</p>
-      <p style="font-size:14px;text-align:center;">Please use this link to join the video call.</p>
-      <div style="margin-top:20px; font-size:14px;text-align:center;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
-      `,
-    };
-
-    const emailTemplate = {
-      subject: `Screening scheduled with ${agency.profile.company_name}`,
-      to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have an initial screening scheduled.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-        <p style="font-size:18px;text-align:center;">${agency.profile.company_name} has scheduled an initial screening for you.</p>
-        <p style="font-size:14px;font-weight:600;text-align:center;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
-        <p style="font-size:14px;font-weight:600;text-align:center;">Time: ${schedule.time} (${schedule.timezone})</p>
-        ${methodInstructions[schedule.method]}
-        <p style="font-size:16px;text-align:center;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${calendarLink}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Add to Calendar</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
-
-        const scheduleData: any = {
-          date: schedule.date,
-          time: schedule.time,
-          timezone: schedule.timezone,
-          method: schedule.method,
-          link: schedule.link,
-        };
-
-        const feedback: PipelineCandidateStatusEntity['feedback'] = {
-          type: 'screening-schedule',
-          data: scheduleData,
-        };
-
-        const lastLog = candidate.logs[candidate.logs.length - 1];
-        if (
-          lastLog.status === 'screening_scheduled' &&
-          lastLog.feedback?.type === 'screening-schedule'
-        ) {
-          await pipelineCandidateStatusRepository.update(
-            {
-              id: lastLog.id,
-            },
-            {
-              feedback,
-            },
-          );
-        } else {
-          await pipelineCandidateStatusRepository.save({
-            candidate,
-            owner: session.user,
-            status: 'screening_scheduled',
-            feedback,
-            message: 'Screening scheduled',
-          });
-        }
-      },
-    );
-  }
-
-  async updateScreeningSchedule(
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    candidateId: PipelineCandidateEntity['id'],
-    scheduleId: PipelineCandidateStatusEntity['id'],
-    schedule: {
-      date: Date;
-      time: string;
-      timezone: string;
-      method: 'phone' | 'video';
-      link: string;
-    },
-  ): Promise<void> {
-    const agency = session.user.entity;
-
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId, pipeline: { agency: { id: agency.id } } },
-      relations: {
-        developer: {
-          user: true,
-        },
-        job: true,
-        logs: true,
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const scheduleData: any = {
-      date: schedule.date,
-      time: schedule.time,
-      timezone: schedule.timezone,
-      method: schedule.method,
-      link: schedule.link,
-    };
-
-    const feedback: PipelineCandidateStatusEntity['feedback'] = {
-      type: 'screening-schedule',
-      data: scheduleData,
-    };
-
-    await this.pipelineCandidateStatusRepository.update(
-      {
-        id: scheduleId,
-        candidate: {
-          id: candidateId,
-        },
-        status: 'screening_scheduled',
-      },
-      {
-        feedback,
-      },
-    );
-
-    const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const [hours, minutes] = schedule.time.split(':').map(Number);
-    const startTime = setMinutes(
-      setHours(new Date(), Number(hours)),
-      Number(minutes),
-    );
-    const endTime = addMinutes(startTime, 30);
-
-    const formattedDate = format(schedule.date, 'yyyyMMdd');
-    const formattedTimeStart = `T${schedule.time.split(':').join('')}00`;
-    const formattedTimeEnd = `T${format(endTime, 'HHmm')}00`;
-
-    const qs = new URLSearchParams();
-    qs.set('status', 'screening_scheduled');
-    qs.set('candidate', candidate.id.toString());
-    qs.set('job', candidate.job.id.toString());
-    qs.set('schedule_time', schedule.time);
-    qs.set('schedule_date', format(schedule.date, 'MM/dd/yyyy'));
-    qs.set('event', `Initial Screening Call - ${agency.profile.company_name}`);
-    qs.set(
-      'dates',
-      `${formattedDate}${formattedTimeStart}/${formattedDate}${formattedTimeEnd}`,
-    );
-    qs.set('ctz', schedule.timezone);
-    if (schedule.method === 'video' && schedule.link) {
-      qs.set('details', `Join the meeting at ${schedule.link}`);
-    }
-
-    const calendarLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/calendar?${qs.toString()}`;
-
-    const methodInstructions = {
-      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via phone call.</p>
-      <p style="font-size:14px;text-align:center;">Please check and provide your active phone number in this link below.</p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/msisdn/${candidate.job.id}?type=screening&caller=${agency.profile.company_name}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Confirm Phone Number</button></a></div>
-      `,
-      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via video call.</p>
-      <p style="font-size:14px;text-align:center;">Please use this link to join the video call.</p>
-      <div style="margin-top:20px; font-size:14px;text-align:center;">Video call link: <a style="color: #6E8F59; text-decoration: underline;" href="${schedule.link}" target="_blank">${schedule.link}</a></div>
-      `,
-    };
-
-    const emailTemplate = {
-      subject: `Screening schedule updated by ${agency.profile.company_name}`,
-      to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have an initial screening scheduled.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-        <p style="font-size:18px;text-align:center;">${agency.profile.company_name} has updated the initial screening schedule for you.</p>
-        <p style="font-size:14px;font-weight:600;text-align:center;">Date: ${format(schedule.date, 'MMM d, yyyy')}</p>
-        <p style="font-size:14px;font-weight:600;text-align:center;">Time: ${schedule.time} (${schedule.timezone})</p>
-        ${methodInstructions[schedule.method]}
-        <p style="font-size:16px;text-align:center;">Add this event to your calendar and make sure you are available at the scheduled time.</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${calendarLink}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Add to Calendar</button></a></div>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-  }
-
-  async scheduleSkillTest(
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    candidateId: PipelineCandidateEntity['id'],
-    schedule: {
-      date: Date;
-      testId: number;
-    },
-  ): Promise<void> {
-    const agency = session.user.entity;
-
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
-      relations: {
-        developer: {
-          user: true,
-        },
-        job: true,
-        logs: true,
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
-    const test = await this.agencyTestRepository.findOne({
-      where: { id: schedule.testId, agency: { id: agency.id } },
-    });
-
-    if (!test) throw new BadRequestException('Test is required');
-
-    const emailTemplate = {
-      subject: `${agency.profile.company_name} assigned a skill test`,
-      to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have a new skill test scheduled.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-        <p style="font-size:18px;text-align:center;">${agency.profile.company_name} has assigned ${test.title} skill test for you.</p>
-        <p style="font-size:14px;font-weight:600;text-align:center;">Please complete the skill test by ${format(schedule.date, 'MMM d, yyyy')}</p>
-        <p style="font-size:16px;text-align:center;">You can access the skill test via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/tests/${test.id}/${candidate.job.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
-        <p style="font-size:16px;text-align:center;">When you have finished the skill test, please submit it via the "Submit Test" button in the skill test page.</p>
-        <p style="font-size:16px;text-align:center;">Test link will be available on your profile page until ${format(schedule.date, 'MMM d, yyyy')}</p>
-      </div>
-      `,
-    };
-
-    try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
-    } catch (err) {
-      throw new InternalServerErrorException(err.message);
-    }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
-
-        const scheduleData: any = {
-          date: schedule.date,
-          testId: schedule.testId,
-          job: candidate.job.id,
-        };
-
-        const feedback: PipelineCandidateStatusEntity['feedback'] = {
-          type: 'test-schedule',
-          data: scheduleData,
-        };
-
-        const lastLog = candidate.logs[candidate.logs.length - 1];
-        if (
-          lastLog.status === 'test_scheduled' &&
-          lastLog.feedback?.type === 'test-schedule'
-        ) {
-          await pipelineCandidateStatusRepository.update(
-            {
-              id: lastLog.id,
-            },
-            {
-              feedback,
-            },
-          );
-        } else {
-          await pipelineCandidateStatusRepository.save({
-            candidate,
-            owner: session.user,
-            status: 'test_scheduled',
-            feedback,
-            message: 'Skill test scheduled',
-          });
-        }
-      },
-    );
   }
 
   async sendShortlistedEmail(
@@ -708,12 +316,23 @@ export class AgencyHiringActionService {
     if (!candidate) throw new BadRequestException('Candidate is required');
 
     const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
     const job = candidate.job;
 
     if (!job) throw new BadRequestException('Job is required');
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { pipelineCandidateStatusRepository } =
+          this.transactionalRepositories(entityManager);
+
+        await pipelineCandidateStatusRepository.save({
+          candidate,
+          owner: session.user,
+          status: 'shortlisted',
+          message: 'Shortlisted notification sent',
+        });
+      },
+    );
 
     const clientCompany = job.client?.profile?.company_name;
 
@@ -741,22 +360,8 @@ export class AgencyHiringActionService {
     try {
       await this.sendgridService.send(emailTemplate as MailDataRequired);
     } catch (err) {
-      throw new InternalServerErrorException(err.message);
+      console.error(err.message);
     }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          owner: session.user,
-          status: 'shortlisted',
-          message: 'Shortlisted notification sent',
-        });
-      },
-    );
   }
 
   async sendRejectedEmail(
@@ -788,12 +393,23 @@ export class AgencyHiringActionService {
     if (!candidate) throw new BadRequestException('Candidate is required');
 
     const developer = candidate.developer;
-
-    if (!developer) throw new BadRequestException('Developer is required');
-
     const job = candidate.job;
 
     if (!job) throw new BadRequestException('Job is required');
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { pipelineCandidateStatusRepository } =
+          this.transactionalRepositories(entityManager);
+
+        await pipelineCandidateStatusRepository.save({
+          candidate,
+          owner: session.user,
+          status: 'rejected',
+          message: 'Rejected notification sent',
+        });
+      },
+    );
 
     const clientCompany = job.client?.profile?.company_name;
 
@@ -821,22 +437,8 @@ export class AgencyHiringActionService {
     try {
       await this.sendgridService.send(emailTemplate as MailDataRequired);
     } catch (err) {
-      throw new InternalServerErrorException(err.message);
+      console.error(err.message);
     }
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          owner: session.user,
-          status: 'rejected',
-          message: 'Rejected notification sent',
-        });
-      },
-    );
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

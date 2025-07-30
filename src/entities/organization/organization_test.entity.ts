@@ -6,15 +6,15 @@ import {
   CreateDateColumn,
   OneToMany,
 } from 'typeorm';
-import { AgencyEntity } from './agency.entity';
-import { AgencyTestFileEntity } from './agency_test-file.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
+import { OrganizationEntity } from '../organization/organization.entity';
+import { OrganizationTestFileEntity } from './organization_test-file.entity';
 
-@Entity({ name: 'agency_tests' })
-export class AgencyTestEntity {
+@Entity({ name: 'organization_tests' })
+export class OrganizationTestEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -44,31 +44,31 @@ export class AgencyTestEntity {
     url: string;
   }[];
 
-  @ManyToOne(() => AgencyEntity, (agency) => agency.tests, {
+  @ManyToOne(() => OrganizationEntity, (organization) => organization.tests, {
     onDelete: 'CASCADE',
   })
-  agency: AgencyEntity;
+  organization: OrganizationEntity;
 
-  @OneToMany(() => AgencyTestFileEntity, (file) => file.test)
-  files: AgencyTestFileEntity[];
+  @OneToMany(() => OrganizationTestFileEntity, (file) => file.test)
+  files: OrganizationTestFileEntity[];
 }
 
 @Injectable()
-export class AgencyTestRepository extends TransactionalRepository<
-  AgencyTestEntity,
-  AgencyTestRepository
+export class OrganizationTestRepository extends TransactionalRepository<
+  OrganizationTestEntity,
+  OrganizationTestRepository
 > {
   constructor(
-    @InjectRepository(AgencyTestEntity)
-    repository: Repository<AgencyTestEntity>,
+    @InjectRepository(OrganizationTestEntity)
+    repository: Repository<OrganizationTestEntity>,
   ) {
-    super(AgencyTestEntity, repository);
+    super(OrganizationTestEntity, repository);
   }
 
-  transactional(entityManager: EntityManager): AgencyTestRepository {
+  transactional(entityManager: EntityManager): OrganizationTestRepository {
     return this.fromEntityManager(
       entityManager,
-      (repository) => new AgencyTestRepository(repository),
+      (repository) => new OrganizationTestRepository(repository),
     );
   }
 }

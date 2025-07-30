@@ -45,6 +45,11 @@ import { ClientHiringActionService } from './client-hiring-action.service';
 import { PipelineEntity } from 'src/entities/pipeline/pipeline.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
+import { ClientEmployeesService } from './client-employees.service';
+import { DeveloperEmploymentEntity } from 'src/entities/developer/developer_employment.entity';
+import { ScheduleEntity } from 'src/entities/schedule/schedule.entity';
+import { ClientScheduleService } from './client-schedule.service';
 
 @Controller('api/client')
 export class ClientController {
@@ -57,6 +62,8 @@ export class ClientController {
     private readonly clientLinkedInAuthService: ClientLinkedInAuthService,
     private readonly clientHiringService: ClientHiringService,
     private readonly clientHiringActionService: ClientHiringActionService,
+    private readonly clientEmployeesService: ClientEmployeesService,
+    private readonly clientScheduleService: ClientScheduleService,
   ) {}
 
   @Roles(['client'])
@@ -579,62 +586,80 @@ export class ClientController {
   @Roles(['client'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('hiring/candidates/:candidateId/schedule-interview')
-  async scheduleInterview(
+  @Get('hiring/pipelines/:id/candidates/:candidateId/tests')
+  async getCandidateTests(
     @Session('client')
     session: SessionEntity & {
       user: UserEntity<ClientEntity>;
     },
+    @Param('id') pipelineId: string,
     @Param('candidateId') candidateId: string,
-    @Body()
-    body: {
-      schedule: {
-        date: Date;
-        time: string;
-        timezone: string;
-        method: 'phone' | 'video';
-        link: string;
-      };
-    },
-  ): Promise<MessageDto> {
-    await this.clientHiringActionService.scheduleInterview(
-      session,
+  ): Promise<OrganizationTestEntity[]> {
+    return this.clientHiringService.getCandidateTests(
+      Number(pipelineId),
       Number(candidateId),
-      body.schedule,
     );
-    return { message: 'Interview scheduled successfully' };
   }
 
-  @Roles(['client'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Put('hiring/candidates/:candidateId/schedule-interview/:scheduleId')
-  async updateInterviewSchedule(
-    @Session('client')
-    session: SessionEntity & {
-      user: UserEntity<ClientEntity>;
-    },
-    @Param('candidateId') candidateId: string,
-    @Param('scheduleId') scheduleId: string,
-    @Body()
-    body: {
-      schedule: {
-        date: Date;
-        time: string;
-        timezone: string;
-        method: 'phone' | 'video';
-        link: string;
-      };
-    },
-  ): Promise<MessageDto> {
-    await this.clientHiringActionService.updateInterviewSchedule(
-      session,
-      Number(candidateId),
-      Number(scheduleId),
-      body.schedule,
-    );
-    return { message: 'Interview schedule updated successfully' };
-  }
+  // @Roles(['client'])
+  // @AuthStates(['signin'])
+  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  // @Post('hiring/candidates/:candidateId/schedule-interview')
+  // async scheduleInterview(
+  //   @Session('client')
+  //   session: SessionEntity & {
+  //     user: UserEntity<ClientEntity>;
+  //   },
+  //   @Param('candidateId') candidateId: string,
+  //   @Body()
+  //   body: {
+  //     schedule: {
+  //       date: Date;
+  //       time: string;
+  //       timezone: string;
+  //       method: 'phone' | 'video';
+  //       link: string;
+  //     };
+  //   },
+  // ): Promise<MessageDto> {
+  //   await this.clientHiringActionService.scheduleInterview(
+  //     session,
+  //     Number(candidateId),
+  //     body.schedule,
+  //   );
+  //   return { message: 'Interview scheduled successfully' };
+  // }
+
+  // @Roles(['client'])
+  // @AuthStates(['signin'])
+  // @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  // @Put('hiring/candidates/:candidateId/schedule-interview/:scheduleId')
+  // async updateInterviewSchedule(
+  //   @Session('client')
+  //   session: SessionEntity & {
+  //     user: UserEntity<ClientEntity>;
+  //   },
+  //   @Param('candidateId') candidateId: string,
+  //   @Param('scheduleId') scheduleId: string,
+  //   @Body()
+  //   body: {
+  //     schedule: {
+  //       date: Date;
+  //       time: string;
+  //       timezone: string;
+  //       method: 'phone' | 'video';
+  //       link: string;
+  //     };
+  //   },
+  // ): Promise<MessageDto> {
+  //   await this.clientHiringActionService.updateInterviewSchedule(
+  //     session,
+  //     Number(candidateId),
+  //     Number(scheduleId),
+  //     body.schedule,
+  //   );
+  //   return { message: 'Interview schedule updated successfully' };
+  // }
 
   @Roles(['client'])
   @AuthStates(['signin'])
@@ -660,5 +685,238 @@ export class ClientController {
       body.message,
     );
     return { message: 'Onboarding email sent successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('schedules')
+  async getSchedules(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Query()
+    filters: {
+      types?: string;
+      agency_ids?: string;
+      start_at: Date;
+      end_at: Date;
+    },
+  ): Promise<{ [date: string]: ScheduleEntity[] }> {
+    return this.clientScheduleService.getSchedules(session, filters);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('schedules/:id')
+  async getSchedule(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<ScheduleEntity> {
+    return this.clientScheduleService.getSchedule(session, Number(id));
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('schedules')
+  async createSchedule(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Body()
+    body: {
+      type: ScheduleEntity['type'];
+      title: string;
+      description: string;
+      start_at: Date;
+      end_at: Date;
+      available_slots: ScheduleEntity['available_slots'];
+    },
+  ): Promise<MessageDto> {
+    await this.clientScheduleService.createSchedule(session, body);
+    return { message: 'Schedule created successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('schedules/:id')
+  async updateSchedule(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+    @Body()
+    body: {
+      title: string;
+      description: string;
+      start_at: Date;
+      end_at: Date;
+    },
+  ): Promise<MessageDto> {
+    await this.clientScheduleService.updateSchedule(session, Number(id), body);
+    return { message: 'Schedule updated successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('schedules/:id/available-slots')
+  async updateScheduleAvailableSlots(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+    @Body()
+    body: {
+      available_slots: ScheduleEntity['available_slots'];
+    },
+  ): Promise<MessageDto> {
+    await this.clientScheduleService.updateScheduleAvailableSlots(
+      session,
+      Number(id),
+      body.available_slots,
+    );
+    return { message: 'Schedule available slots updated successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Delete('schedules/:id')
+  async deleteSchedule(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.clientScheduleService.deleteSchedule(session, Number(id));
+    return { message: 'Schedule deleted successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('schedules/:id/interview/:candidateId')
+  async scheduleInterview(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') scheduleId: string,
+    @Param('candidateId') candidateId: string,
+    @Body()
+    body: {
+      method: 'phone' | 'video';
+      link: string;
+      timezone: string;
+    },
+  ): Promise<MessageDto> {
+    await this.clientScheduleService.scheduleInterview(
+      session,
+      Number(scheduleId),
+      Number(candidateId),
+      body,
+    );
+    return { message: 'Interview scheduled successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Put('schedules/:id/interview/:candidateId/:interviewId')
+  async updateInterviewSchedule(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') scheduleId: string,
+    @Param('candidateId') candidateId: string,
+    @Param('interviewId') interviewId: string,
+    @Body()
+    body: {
+      method: 'phone' | 'video';
+      link: string;
+      timezone: string;
+    },
+  ): Promise<MessageDto> {
+    await this.clientScheduleService.updateInterviewSchedule(
+      session,
+      Number(scheduleId),
+      Number(candidateId),
+      Number(interviewId),
+      body,
+    );
+    return { message: 'Interview schedule updated successfully' };
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('employees')
+  async getEmployees(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Query()
+    filters: {
+      page?: number;
+      limit?: number;
+      term?: string;
+      work_setups?: string;
+      job_arrangements?: string;
+      locations?: string;
+      timezones?: string;
+      frameworks?: string;
+    },
+  ): Promise<ClientJobEntity[]> {
+    return this.clientEmployeesService.getEmployees(session, filters);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('employees/count')
+  async countEmployees(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Query()
+    filters: {
+      term?: string;
+      work_setups?: string;
+      job_arrangements?: string;
+      locations?: string;
+      timezones?: string;
+      frameworks?: string;
+    },
+  ): Promise<number> {
+    return this.clientEmployeesService.countEmployees(session, filters);
+  }
+
+  @Roles(['client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('employees/:id')
+  async getEmployeeDetails(
+    @Session('client')
+    session: SessionEntity & {
+      user: UserEntity<ClientEntity>;
+    },
+    @Param('id') id: string,
+  ): Promise<DeveloperEmploymentEntity> {
+    return this.clientEmployeesService.getEmployeeDetails(session, Number(id));
   }
 }

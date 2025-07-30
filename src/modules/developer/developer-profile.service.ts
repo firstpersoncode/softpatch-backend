@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   CertificationDto,
   DeveloperDto,
@@ -14,16 +14,17 @@ import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityManager } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import {
-  AgencyEntity,
-  AgencyRepository,
-} from 'src/entities/agency/agency.entity';
+import { AgencyRepository } from 'src/entities/agency/agency.entity';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
 import { DeveloperEducationRepository } from 'src/entities/developer/developer_education.entity';
 import { DeveloperCertificationRepository } from 'src/entities/developer/developer_certification.entity';
 import { DeveloperExperienceRepository } from 'src/entities/developer/developer_experience.entity';
 import { DeveloperProjectRepository } from 'src/entities/developer/developer_project.entity';
+import {
+  DeveloperSettingEntity,
+  DeveloperSettingRepository,
+} from 'src/entities/developer/developer_setting.entity';
 @Injectable()
 export class DeveloperProfileService {
   constructor(
@@ -36,6 +37,7 @@ export class DeveloperProfileService {
     private readonly developerExperienceRepository: DeveloperExperienceRepository,
     private readonly developerProjectRepository: DeveloperProjectRepository,
     private readonly agencyRepository: AgencyRepository,
+    private readonly developerSettingRepository: DeveloperSettingRepository,
     private readonly entityTransactionService: EntityTransactionService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
@@ -51,13 +53,11 @@ export class DeveloperProfileService {
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
         const {
-          developerRepository,
           developerEducationRepository,
           developerCertificationRepository,
           developerExperienceRepository,
           developerProjectRepository,
           developerProfileRepository,
-          agencyRepository,
         } = this.transactionalRepositories(entityManager);
 
         if (body.educations?.length)
@@ -87,21 +87,6 @@ export class DeveloperProfileService {
             developerProjectRepository,
             body.projects,
           );
-
-        // if (body.agency?.id)
-        //   await this.saveAgency(
-        //     entity,
-        //     developerRepository,
-        //     agencyRepository,
-        //     body.agency.id,
-        //   );
-        // else if (entity.agency?.id)
-        //   await developerRepository.update(
-        //     { id: entity.id },
-        //     {
-        //       agency: null,
-        //     },
-        //   );
 
         const profile = {
           name: body.profile.name,
@@ -133,47 +118,6 @@ export class DeveloperProfileService {
             ...profile,
             developer: entity,
           });
-
-        // if (entity.zoho_ref)
-        //   await this.zohoMiddlewareService.updateContact({
-        //     ...entity,
-        //     ...body,
-        //     user: session.user,
-        //   } as DeveloperEntity);
-        // else {
-        //   const zoho_ref = await this.zohoMiddlewareService.createContact({
-        //     ...entity,
-        //     ...body,
-        //     user: session.user,
-        //   } as DeveloperEntity);
-
-        //   await developerRepository.update(
-        //     { id: entity.id },
-        //     {
-        //       zoho_ref,
-        //     },
-        //   );
-        // }
-      },
-    );
-  }
-
-  async saveAgency(
-    entity: DeveloperEntity,
-    developerRepository: DeveloperRepository,
-    agencyRepository: AgencyRepository,
-    agencyId: AgencyEntity['id'],
-  ): Promise<void> {
-    const selectedAgency = await agencyRepository.findOne({
-      where: { id: agencyId },
-    });
-
-    if (!selectedAgency) throw new UnauthorizedException('Agency not found');
-
-    await developerRepository.update(
-      { id: entity.id },
-      {
-        agency: selectedAgency,
       },
     );
   }
@@ -241,6 +185,46 @@ export class DeveloperProfileService {
         custom_frameworks: customFrameworks,
         developer: entity,
       });
+    }
+  }
+
+  async getSetting(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+  ): Promise<DeveloperSettingEntity> {
+    const entity = session.user.entity;
+    const setting = entity.setting;
+
+    if (!setting) {
+      return null;
+    }
+
+    return setting;
+  }
+
+  async saveSetting(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    body: {
+      status: string;
+      locations: string[];
+      work_setups: string[];
+      job_arrangements: string[];
+      timezones: string[];
+    },
+  ): Promise<void> {
+    const entity = session.user.entity;
+    const setting = entity.setting;
+
+    if (!setting) {
+      await this.developerSettingRepository.save({
+        ...body,
+        developer: entity,
+      });
+    } else {
+      await this.developerSettingRepository.update({ id: setting.id }, body);
     }
   }
 
@@ -433,6 +417,8 @@ export class DeveloperProfileService {
         this.developerExperienceRepository.transactional(entityManager),
       developerProjectRepository:
         this.developerProjectRepository.transactional(entityManager),
+      developerSettingRepository:
+        this.developerSettingRepository.transactional(entityManager),
       agencyRepository: this.agencyRepository.transactional(entityManager),
     };
   }

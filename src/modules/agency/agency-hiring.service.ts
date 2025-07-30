@@ -29,6 +29,11 @@ import { EntityTransactionService } from 'src/services/entity-transaction.servic
 import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { PipelineCandidateNoteRepository } from 'src/entities/pipeline/pipeline_candidate-note.entity';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
+import { isBefore } from 'date-fns';
+import {
+  ScheduleSlotEntity,
+  ScheduleSlotRepository,
+} from 'src/entities/schedule/schedule_slot.entity';
 @Injectable()
 export class AgencyHiringService {
   constructor(
@@ -40,6 +45,7 @@ export class AgencyHiringService {
     private readonly developerRepository: DeveloperRepository,
     private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
+    private readonly scheduleSlotRepository: ScheduleSlotRepository,
   ) {}
 
   async listMatchedJobs(
@@ -50,6 +56,11 @@ export class AgencyHiringService {
     term: string,
   ): Promise<ClientJobEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      return [];
+    }
 
     let jobIds: number[] = [];
 
@@ -111,11 +122,19 @@ export class AgencyHiringService {
     // Get all developers in this agency with full relations
     const developers = await this.developerRepository.find({
       where: {
-        agency: { id: agency.id },
+        organizations: { id: organization.id },
         user: { active: true },
+        profile: Not(IsNull()),
       },
       relations: {
         profile: true,
+        setting: true,
+        employments: {
+          job: {
+            client: { profile: true },
+            frameworks: true,
+          },
+        },
         user: true,
         skills: {
           framework: true,
@@ -171,15 +190,23 @@ export class AgencyHiringService {
     jobId: ClientJobEntity['id'],
   ): Promise<PipelineEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      return [];
+    }
 
     return this.pipelineRepository.find({
       where: {
-        agency: { id: agency.id },
+        organization: { id: organization.id },
         jobs: { id: jobId },
         finished: false,
       },
       relations: {
         candidates: true,
+        owner: {
+          profile: true,
+        },
       },
     });
   }
@@ -193,6 +220,11 @@ export class AgencyHiringService {
     candidateIds: DeveloperEntity['id'][],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const job = await this.clientJobRepository.findOne({
       where: { id: jobId },
@@ -203,9 +235,11 @@ export class AgencyHiringService {
     }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { agency: { id: agency.id }, id: pipelineId },
+      where: {
+        organization: { id: organization.id },
+        id: pipelineId,
+      },
       relations: {
-        agency: true,
         jobs: true,
         candidates: true,
       },
@@ -296,6 +330,12 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
+
     const job = await this.clientJobRepository.findOne({
       where: { id: jobId },
     });
@@ -304,9 +344,11 @@ export class AgencyHiringService {
     }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: {
+        id: pipelineId,
+        organization: { id: organization.id },
+      },
       relations: {
-        agency: true,
         jobs: true,
       },
     });
@@ -345,12 +387,25 @@ export class AgencyHiringService {
     },
   ): Promise<PipelineEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      return [];
+    }
 
     const pipelines = await this.pipelineRepository.find({
-      where: { agency: { id: agency.id }, finished: false },
+      where: {
+        organization: { id: organization.id },
+        finished: false,
+      },
       relations: {
-        candidates: true,
+        candidates: {
+          logs: true,
+        },
         jobs: true,
+        owner: {
+          profile: true,
+        },
       },
     });
 
@@ -363,9 +418,17 @@ export class AgencyHiringService {
     },
   ): Promise<PipelineEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      return [];
+    }
 
     return this.pipelineRepository.find({
-      where: { agency: { id: agency.id }, finished: true },
+      where: {
+        organization: { id: organization.id },
+        finished: true,
+      },
       relations: {
         candidates: true,
         jobs: true,
@@ -380,14 +443,32 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<PipelineEntity> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: {
+        id: pipelineId,
+        organization: { id: organization.id },
+      },
       relations: {
-        jobs: true,
+        jobs: {
+          client: {
+            profile: true,
+          },
+          frameworks: true,
+          optional_frameworks: true,
+          files: true,
+        },
         candidates: {
           job: true,
           // status: true,
+        },
+        owner: {
+          profile: true,
         },
       },
     });
@@ -411,10 +492,41 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
+
+    let pipeline: PipelineEntity;
+
+    const agencyRoles = agency.roles;
+
+    if (
+      agencyRoles.some(
+        (role) => role.role === 'leader' || role.role === 'manager',
+      )
+    ) {
+      pipeline = await this.pipelineRepository.findOne({
+        where: { id: pipelineId, organization: { id: organization.id } },
+      });
+    } else {
+      pipeline = await this.pipelineRepository.findOne({
+        where: {
+          id: pipelineId,
+          organization: { id: organization.id },
+          owner: { id: agency.id },
+        },
+      });
+    }
+
+    if (!pipeline) {
+      throw new NotFoundException('Agency is not owner of this pipeline');
+    }
 
     await this.pipelineRepository.update(
-      { id: pipelineId, agency: { id: agency.id } },
-      { finished: true, finished_at: new Date() },
+      { id: pipeline.id },
+      { finished: true, finished_at: pipeline.finished_at ?? new Date() },
     );
   }
 
@@ -425,11 +537,16 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     await this.pipelineRepository.update(
       {
         id: pipelineId,
-        agency: { id: agency.id },
+        organization: { id: organization.id },
         finished: true,
         finished_at: Not(IsNull()),
         end_date: And(Not(IsNull()), MoreThan(new Date())),
@@ -445,10 +562,16 @@ export class AgencyHiringService {
     body: any,
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     await this.pipelineRepository.save({
       ...body,
-      agency: { id: agency.id },
+      organization,
+      owner: agency,
     });
   }
 
@@ -459,10 +582,39 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
+
+    let pipeline: PipelineEntity;
+
+    const agencyRoles = agency.roles;
+    if (
+      agencyRoles.some(
+        (role) => role.role === 'leader' || role.role === 'manager',
+      )
+    ) {
+      pipeline = await this.pipelineRepository.findOne({
+        where: { id: pipelineId, organization: { id: organization.id } },
+      });
+    } else {
+      pipeline = await this.pipelineRepository.findOne({
+        where: {
+          id: pipelineId,
+          organization: { id: organization.id },
+          owner: { id: agency.id },
+        },
+      });
+    }
+
+    if (!pipeline) {
+      throw new NotFoundException('Agency is not owner of this pipeline');
+    }
 
     await this.pipelineRepository.delete({
-      id: pipelineId,
-      agency: { id: agency.id },
+      id: pipeline.id,
     });
   }
 
@@ -470,30 +622,69 @@ export class AgencyHiringService {
     session: SessionEntity & {
       user: UserEntity<AgencyEntity>;
     },
+    pipelineId: PipelineEntity['id'],
     term: string,
   ): Promise<DeveloperEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
+
+    const pipeline = await this.pipelineRepository.findOne({
+      where: { id: pipelineId, organization: { id: organization.id } },
+      relations: {
+        jobs: {
+          frameworks: true,
+          optional_frameworks: true,
+        },
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found');
+    }
+
+    // const jobs = pipeline.jobs;
+
+    const where: any = {
+      organizations: { id: organization.id },
+      user: { active: true },
+      // employments: {
+      //   job: {
+      //     id: Not(In(jobs.map((job) => job.id))),
+      //   },
+      // },
+    };
 
     const developers = await this.developerRepository.find({
       where: term
         ? [
             {
-              agency: { id: agency.id },
-              user: { active: true },
+              ...where,
               profile: { name: ILike(`%${term}%`) },
             },
             {
-              agency: { id: agency.id },
-              user: { active: true, username: ILike(`%${term}%`) },
+              ...where,
+              user: { ...where.user, username: ILike(`%${term}%`) },
+              profile: Not(IsNull()),
             },
           ]
         : {
-            agency: { id: agency.id },
-            user: { active: true },
+            ...where,
+            profile: Not(IsNull()),
           },
       relations: {
         user: true,
         profile: true,
+        setting: true,
+        employments: {
+          job: {
+            client: { profile: true },
+            frameworks: true,
+          },
+        },
         skills: {
           framework: true,
         },
@@ -512,6 +703,16 @@ export class AgencyHiringService {
     });
 
     return developers;
+
+    // const rankedDevelopers: DeveloperEntity[] = [];
+    // for (const job of jobs) {
+    //   const rankedCandidates = this.rankCandidates(job, developers, false);
+    //   if (rankedCandidates.length > 0) {
+    //     rankedDevelopers.push(...rankedCandidates);
+    //   }
+    // }
+
+    // return rankedDevelopers;
   }
 
   async listAvailableJobsForCandidate(
@@ -522,9 +723,14 @@ export class AgencyHiringService {
     candidateId: DeveloperEntity['id'],
   ): Promise<ClientJobEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: { id: pipelineId, owner: { id: agency.id } },
       relations: {
         candidates: {
           developer: true,
@@ -539,7 +745,7 @@ export class AgencyHiringService {
     }
 
     const candidate = await this.developerRepository.findOne({
-      where: { id: candidateId, agency: { id: agency.id } },
+      where: { id: candidateId, organizations: { id: organization.id } },
     });
 
     if (!candidate) {
@@ -566,9 +772,14 @@ export class AgencyHiringService {
     candidateId: DeveloperEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: { id: pipelineId, organization: { id: organization.id } },
       relations: {
         candidates: {
           developer: true,
@@ -582,7 +793,7 @@ export class AgencyHiringService {
     }
 
     const candidate = await this.developerRepository.findOne({
-      where: { id: candidateId, agency: { id: agency.id } },
+      where: { id: candidateId, organizations: { id: organization.id } },
     });
 
     if (!candidate) {
@@ -637,10 +848,11 @@ export class AgencyHiringService {
     jobId: ClientJobEntity['id'],
   ): Promise<PipelineCandidateEntity[]> {
     const agency = session.user.entity;
+    const organization = agency.organization;
 
     const candidates = await this.pipelineCandidateRepository.find({
       where: {
-        pipeline: { id: pipelineId, agency: { id: agency.id } },
+        pipeline: { id: pipelineId, organization: { id: organization.id } },
         job: {
           id: jobId,
         },
@@ -654,6 +866,13 @@ export class AgencyHiringService {
         logs: true,
         developer: {
           profile: true,
+          setting: true,
+          employments: {
+            job: {
+              client: { profile: true },
+              frameworks: true,
+            },
+          },
           user: true,
           skills: {
             framework: true,
@@ -673,10 +892,41 @@ export class AgencyHiringService {
       },
     });
 
+    if (!candidates.length) {
+      return [];
+    }
+
     // delete developer password
     candidates.forEach((candidate) => {
       delete candidate.developer.user.password;
     });
+
+    const candidatesWithSchedules: Array<
+      PipelineCandidateEntity & {
+        schedules: ScheduleSlotEntity[];
+      }
+    > = [];
+
+    for (const candidate of candidates) {
+      const schedules = await this.scheduleSlotRepository.find({
+        where: {
+          developer: { id: candidate.developer.id },
+        },
+        relations: {
+          schedule: {
+            client: {
+              profile: true,
+            },
+            agency: {
+              organization: true,
+              profile: true,
+            },
+          },
+        },
+      });
+
+      candidatesWithSchedules.push({ ...candidate, schedules });
+    }
 
     const groupByJob = candidates.reduce((acc, candidate) => {
       const jobId = candidate.job.id;
@@ -717,9 +967,14 @@ export class AgencyHiringService {
     pipelineId: PipelineEntity['id'],
   ): Promise<void> {
     const agency = session.user.entity;
+    const organization = agency.organization;
+
+    if (!organization) {
+      throw new BadRequestException('Organization is required');
+    }
 
     const pipeline = await this.pipelineRepository.findOne({
-      where: { id: pipelineId, agency: { id: agency.id } },
+      where: { id: pipelineId, organization: { id: organization.id } },
       relations: {
         jobs: {
           frameworks: true,
@@ -755,12 +1010,22 @@ export class AgencyHiringService {
               currentCandidates.length > 0
                 ? {
                     id: Not(In(currentCandidates.map((c) => c.developer.id))),
-                    agency: { id: agency.id },
+                    organizations: { id: organization.id },
+                    profile: Not(IsNull()),
                   }
                 : {
-                    agency: { id: agency.id },
+                    organizations: { id: organization.id },
+                    profile: Not(IsNull()),
                   },
             relations: {
+              profile: true,
+              setting: true,
+              employments: {
+                job: {
+                  client: { profile: true },
+                  frameworks: true,
+                },
+              },
               skills: {
                 framework: true,
               },
@@ -806,7 +1071,7 @@ export class AgencyHiringService {
   async getCandidate(
     pipelineId: PipelineEntity['id'],
     candidateId: PipelineCandidateEntity['id'],
-  ): Promise<PipelineCandidateEntity> {
+  ): Promise<PipelineCandidateEntity & { schedules: ScheduleSlotEntity[] }> {
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, pipeline: { id: pipelineId } },
       relations: {
@@ -829,6 +1094,13 @@ export class AgencyHiringService {
         },
         developer: {
           profile: true,
+          setting: true,
+          employments: {
+            job: {
+              client: { profile: true },
+              frameworks: true,
+            },
+          },
           user: true,
           educations: true,
           certifications: true,
@@ -860,7 +1132,26 @@ export class AgencyHiringService {
       throw new NotFoundException('Candidate not found');
     }
 
-    return candidate;
+    const schedules = await this.scheduleSlotRepository.find({
+      where: {
+        developer: {
+          id: candidate.developer.id,
+        },
+      },
+      relations: {
+        schedule: {
+          client: {
+            profile: true,
+          },
+          agency: {
+            organization: true,
+            profile: true,
+          },
+        },
+      },
+    });
+
+    return { ...candidate, schedules };
   }
 
   public rankCandidates(
@@ -872,14 +1163,31 @@ export class AgencyHiringService {
 
     // Check each developer against this job
     for (const developer of developers) {
-      // Check experience requirement
-      if (
-        filterUnmatched &&
-        (!developer.profile?.years_of_experience ||
-          developer.profile.years_of_experience < job.years_of_experience)
-      ) {
-        continue;
+      if (developer.employments.length && filterUnmatched) {
+        const currentlyHired = developer.employments.find(
+          (employment) =>
+            employment.job.id === job.id &&
+            employment.start_work_date &&
+            (!employment.end_work_date ||
+              isBefore(new Date(), new Date(employment.end_work_date))),
+        );
+
+        if (currentlyHired) {
+          continue;
+        }
       }
+      // if (developer.setting?.status !== 'available') {
+      //   continue;
+      // }
+
+      // Check experience requirement
+      // if (
+      //   filterUnmatched &&
+      //   (!developer.profile?.years_of_experience ||
+      //     developer.profile.years_of_experience < job.years_of_experience)
+      // ) {
+      //   continue;
+      // }
 
       // Check if developer has matching frameworks
       const developerFrameworks = this.getAllDeveloperFrameworks([developer]);
@@ -931,12 +1239,20 @@ export class AgencyHiringService {
           ?.map((project) => project.frameworks)
           .flat() || [];
 
+      // get frameworks from employments
+      const employmentSkills =
+        developer.employments
+          ?.filter((employment) => !!employment.job?.frameworks?.length)
+          ?.map((employment) => employment.job?.frameworks)
+          .flat() || [];
+
       allFrameworks.push(
         ...currentSkills,
         // ...historyTags,
         // ...historySkills,
         ...experienceSkills,
         ...projectSkills,
+        ...employmentSkills,
       );
     });
 
@@ -947,25 +1263,26 @@ export class AgencyHiringService {
     developer: DeveloperEntity,
     job: ClientJobEntity,
   ): number {
-    let score = 0;
-
-    if (developer.profile?.setting_status === 'available') {
-      score += 25;
-    }
-
-    if (developer.profile?.years_of_experience > job.years_of_experience) {
-      score += 25;
-    }
+    let score =
+      (developer.profile?.years_of_experience ?? 0) - job.years_of_experience;
 
     if (developer.profile?.country === job.location) {
       score += 25;
     }
 
-    if (developer.profile?.setting_location === job.location) {
+    if (developer.profile?.nationality === job.location) {
       score += 25;
     }
 
-    if (developer.profile?.setting_work_setup === job.work_setup) {
+    if (developer.setting?.work_setups.includes(job.work_setup)) {
+      score += 25;
+    }
+
+    if (developer.setting?.job_arrangements.includes(job.job_arrangement)) {
+      score += 25;
+    }
+
+    if (developer.setting?.timezones.includes(job.timezone)) {
       score += 25;
     }
 
@@ -1006,6 +1323,18 @@ export class AgencyHiringService {
       });
     });
     score += projectFrameworkIds.size * 25;
+
+    // 4. Employments, 6.25 each
+    const employmentFrameworkIds = new Set<number>();
+    developer.employments?.forEach((emp) => {
+      emp.job?.frameworks?.forEach((f) => {
+        if (jobFrameworkIds.has(f.id)) employmentFrameworkIds.add(f.id);
+      });
+    });
+    score += employmentFrameworkIds.size * 6.25;
+
+    // 5. Employments, reduce 25 points for each job
+    score -= (developer.employments?.length ?? 0) * 25;
 
     return score;
   }

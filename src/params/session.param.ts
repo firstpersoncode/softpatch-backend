@@ -98,15 +98,17 @@ class ParseSessionPipe implements PipeTransform {
         where: { user: { id: user.id } },
         relations: {
           profile: true,
-          developers: true,
-          tests: true,
+          organization: {
+            founder: true,
+            tests: true,
+          },
+          roles: true,
         },
         order: {
-          developers: {
-            id: 'ASC',
-          },
-          tests: {
-            id: 'ASC',
+          organization: {
+            tests: {
+              id: 'ASC',
+            },
           },
         },
       });
@@ -116,15 +118,23 @@ class ParseSessionPipe implements PipeTransform {
         where: { user: { id: user.id } },
         relations: {
           profile: true,
+          setting: true,
+          employments: {
+            job: {
+              client: true,
+            },
+          },
           educations: true,
           certifications: true,
           experiences: { frameworks: true },
           projects: { frameworks: true },
-          agency: { profile: true },
-          invited_by: { profile: true },
+          organizations: { founder: true },
           skills: {
             history: { tags: true, skillTest: { frameworks: true } },
             framework: true,
+          },
+          schedule_slots: {
+            schedule: true,
           },
         },
         order: {

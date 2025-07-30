@@ -35,6 +35,14 @@ import { DeveloperHiringActionService } from './developer-hiring-action.service'
 import { DeveloperHiringService } from './developer-hiring.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { AgencyHiringService } from '../agency/agency-hiring.service';
+import {
+  organizationEntities,
+  organizationRepositories,
+} from 'src/entities/organization';
+import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
+import { DeveloperScheduleService } from './developer-schedule.service';
+import { DeveloperAgencyTestService } from './developer-agency-test.service';
+import { DeveloperJobService } from './developer-job.service';
 
 const ENTITIES = [
   UserEntity,
@@ -47,6 +55,8 @@ const ENTITIES = [
   ...clientEntities,
   ...skillTestEntities,
   ...pipelineEntities,
+  ...organizationEntities,
+  ...scheduleEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -62,6 +72,8 @@ const REPOSITORIES = [
   ...clientRepositories,
   ...skillTestRepositories,
   ...pipelineRepositories,
+  ...organizationRepositories,
+  ...scheduleRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -77,6 +89,9 @@ const SERVICES = [
   DeveloperHiringService,
   DeveloperHiringActionService,
   AgencyHiringService,
+  DeveloperScheduleService,
+  DeveloperAgencyTestService,
+  DeveloperJobService,
 ];
 
 const ADD_ONS = [

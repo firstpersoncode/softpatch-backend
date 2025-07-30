@@ -26,6 +26,13 @@ import { ClientHiringActionService } from './client-hiring-action.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
 import { AgencyHiringService } from '../agency/agency-hiring.service';
 import { ClientHiringService } from './client-hiring.service';
+import {
+  organizationEntities,
+  organizationRepositories,
+} from 'src/entities/organization';
+import { ClientEmployeesService } from './client-employees.service';
+import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
+import { ClientScheduleService } from './client-schedule.service';
 
 const ENTITIES = [
   UserEntity,
@@ -36,6 +43,8 @@ const ENTITIES = [
   ...developerEntities,
   ...clientEntities,
   ...pipelineEntities,
+  ...organizationEntities,
+  ...scheduleEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -49,6 +58,8 @@ const REPOSITORIES = [
   ...developerRepositories,
   ...clientRepositories,
   ...pipelineRepositories,
+  ...organizationRepositories,
+  ...scheduleRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -62,6 +73,8 @@ const SERVICES = [
   ClientJobService,
   ClientHiringService,
   ClientHiringActionService,
+  ClientEmployeesService,
+  ClientScheduleService,
 ];
 
 const ADD_ONS = [

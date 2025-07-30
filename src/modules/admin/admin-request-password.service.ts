@@ -112,7 +112,7 @@ export class AdminRequestPasswordService {
         try {
           await this.sendgridService.send(emailTemplate as MailDataRequired);
         } catch (err) {
-          throw new InternalServerErrorException(err.message);
+          console.error(err.message);
         }
 
         const maxAge = 1 * 60 * 60;
