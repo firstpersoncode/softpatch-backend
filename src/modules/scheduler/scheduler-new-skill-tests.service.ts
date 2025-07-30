@@ -430,35 +430,31 @@ export class SchedulerNewSkillTestsService
     user: any,
     matchedSkillTests: MatchedSkillTest[],
   ) {
+    let notification: any;
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        try {
-          const { notificationRepository } =
-            this.transactionalRepositories(entityManager);
+        const { notificationRepository } =
+          this.transactionalRepositories(entityManager);
 
-          const notification = await this.createNotificationRecord(
-            notificationRepository,
-            user,
-            matchedSkillTests,
-          );
-
-          const emailTemplate = this.buildEmailTemplate(
-            user,
-            notification,
-            matchedSkillTests,
-          );
-          await this.sendgridService.send(emailTemplate as MailDataRequired);
-
-          console.log(
-            `Email sent to ${user.username} with subject: ${notification.payload.subject}`,
-          );
-        } catch (err) {
-          console.error(
-            `Failed to send email to ${user.username}: ${err.message}`,
-          );
-        }
+        notification = await this.createNotificationRecord(
+          notificationRepository,
+          user,
+          matchedSkillTests,
+        );
       },
     );
+
+    const emailTemplate = this.buildEmailTemplate(
+      user,
+      notification,
+      matchedSkillTests,
+    );
+
+    try {
+      await this.sendgridService.send(emailTemplate as MailDataRequired);
+    } catch (err) {
+      console.error(err.message);
+    }
   }
 
   private async createNotificationRecord(

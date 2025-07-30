@@ -16,6 +16,7 @@ import { TransactionalRepository } from 'src/services/transactional-repository.s
 import { OrganizationEntity } from '../organization/organization.entity';
 import { PipelineEntity } from '../pipeline/pipeline.entity';
 import { AgencyRoleEntity } from './agency_role.entity';
+import { ScheduleEntity } from '../schedule/schedule.entity';
 
 @Entity({ name: 'agencies' })
 export class AgencyEntity {
@@ -39,6 +40,9 @@ export class AgencyEntity {
 
   @OneToMany(() => AgencyRoleEntity, (role) => role.agency)
   roles: AgencyRoleEntity[];
+
+  @OneToMany(() => ScheduleEntity, (schedule) => schedule.agency)
+  schedules: ScheduleEntity[];
 
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',

@@ -13,6 +13,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { ClientProfileEntity } from './client_profile.entity';
 import { ClientJobEntity } from './client_job.entity';
+import { ScheduleEntity } from '../schedule/schedule.entity';
 
 @Entity({ name: 'clients' })
 export class ClientEntity {
@@ -30,6 +31,9 @@ export class ClientEntity {
 
   @OneToMany(() => ClientJobEntity, (job) => job.client)
   jobs: ClientJobEntity[];
+
+  @OneToMany(() => ScheduleEntity, (schedule) => schedule.client)
+  schedules: ScheduleEntity[];
 
   @OneToOne(() => UserEntity, {
     onDelete: 'CASCADE',

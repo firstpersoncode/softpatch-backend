@@ -27,6 +27,14 @@ import {
   DeveloperSkillEntity,
   DeveloperSkillRepository,
 } from './developer_skill.entity';
+import {
+  DeveloperSettingEntity,
+  DeveloperSettingRepository,
+} from './developer_setting.entity';
+import {
+  DeveloperEmploymentEntity,
+  DeveloperEmploymentRepository,
+} from './developer_employment.entity';
 
 export const developerEntities = [
   DeveloperEntity,
@@ -37,6 +45,8 @@ export const developerEntities = [
   DeveloperProjectEntity,
   DeveloperSkillEntity,
   DeveloperSkillHistoryEntity,
+  DeveloperSettingEntity,
+  DeveloperEmploymentEntity,
 ];
 
 export const developerRepositories = [
@@ -48,4 +58,6 @@ export const developerRepositories = [
   DeveloperProjectRepository,
   DeveloperSkillRepository,
   DeveloperSkillHistoryRepository,
+  DeveloperSettingRepository,
+  DeveloperEmploymentRepository,
 ];

@@ -11,6 +11,7 @@ import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { AuthRepository } from 'src/entities/auth.entity';
+import { AgencyRoleRepository } from 'src/entities/agency/agency_role.entity';
 
 @Injectable()
 export class AgencyAuthService {
@@ -19,6 +20,7 @@ export class AgencyAuthService {
     private readonly userRepository: UserRepository,
     private readonly authRepository: AuthRepository,
     private readonly agencyRepository: AgencyRepository,
+    private readonly agencyRoleRepository: AgencyRoleRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
   ) {}
@@ -36,14 +38,23 @@ export class AgencyAuthService {
 
     return this.entityTransactionService.transaction<TokenDto>(
       async (entityManager) => {
-        const { userRepository, sessionRepository, agencyRepository } =
-          this.transactionalRepositories(entityManager);
+        const {
+          userRepository,
+          sessionRepository,
+          agencyRepository,
+          agencyRoleRepository,
+        } = this.transactionalRepositories(entityManager);
 
         const newUser = await userRepository.save({
           username: body.username,
           password: encryptedPassword,
           entity_role: 'agency',
           registered_at: now,
+        });
+
+        await agencyRoleRepository.save({
+          agency: newUser,
+          role: 'leader',
         });
 
         const session = await sessionRepository.save({
@@ -176,6 +187,8 @@ export class AgencyAuthService {
       userRepository: this.userRepository.transactional(entityManager),
       authRepository: this.authRepository.transactional(entityManager),
       agencyRepository: this.agencyRepository.transactional(entityManager),
+      agencyRoleRepository:
+        this.agencyRoleRepository.transactional(entityManager),
     };
   }
 }

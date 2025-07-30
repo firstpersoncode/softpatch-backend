@@ -13,6 +13,7 @@ import {
   FindOptionsWhere,
   Not,
   FindOptionsOrder,
+  In,
 } from 'typeorm';
 import {
   OrganizationEntity,
@@ -121,7 +122,7 @@ export class AgencyOrganizationService {
     const agency = session.user.entity;
     const organization = agency.organization;
     if (!organization) {
-      throw new NotFoundException('Organization not found');
+      return [];
     }
 
     const where: FindOptionsWhere<AgencyEntity> = {
@@ -206,7 +207,7 @@ export class AgencyOrganizationService {
     const agency = session.user.entity;
     const organization = agency.organization;
     if (!organization) {
-      throw new NotFoundException('Organization not found');
+      return 0;
     }
 
     const where: FindOptionsWhere<AgencyEntity> = {
@@ -293,6 +294,13 @@ export class AgencyOrganizationService {
     await this.entityTransactionService.transaction(async (entityManager) => {
       const { agencyRepository, agencyRoleRepository } =
         this.transactionalRepositories(entityManager);
+
+      await agencyRoleRepository.delete({
+        agency: {
+          id: member.id,
+        },
+        role: In(['member', 'recruiter', 'manager', 'leader']),
+      });
 
       await agencyRoleRepository.save({
         role: body.role,
