@@ -58,7 +58,7 @@ export class SchedulerProfileCompletionService
   ) {}
 
   onModuleInit() {
-    this.initScheduledTasks();
+    // this.initScheduledTasks();
   }
 
   onModuleDestroy() {

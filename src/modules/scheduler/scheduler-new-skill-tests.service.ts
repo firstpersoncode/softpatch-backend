@@ -74,7 +74,7 @@ export class SchedulerNewSkillTestsService
   ) {}
 
   onModuleInit() {
-    this.initScheduledTasks();
+    // this.initScheduledTasks();
   }
 
   onModuleDestroy() {
