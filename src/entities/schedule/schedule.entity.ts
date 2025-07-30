@@ -19,10 +19,7 @@ export class ScheduleEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({
-    type: 'enum',
-    enum: ['agency-screening', 'client-interview', 'test-delivery'],
-  })
+  @Column()
   type: 'agency-screening' | 'client-interview' | 'test-delivery';
 
   @Column()
