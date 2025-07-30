@@ -1,15 +1,15 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class Initial1753910570965 implements MigrationInterface {
-    name = 'Initial1753910570965'
+export class Initial1753911440469 implements MigrationInterface {
+    name = 'Initial1753911440469'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`CREATE TABLE "frameworks" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "description" character varying, "icon" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP, CONSTRAINT "PK_23e178ce62668c9ce2036b7a3c2" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "categories" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_24dbc6126a28ff948da33e97d3b" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "auths" ("id" SERIAL NOT NULL, "code" character varying, "state" character varying NOT NULL, "provider" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "requested_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_22fc0631a651972ddc9c5a31090" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "sessions" ("id" SERIAL NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "signed_at" TIMESTAMP WITH TIME ZONE, "authId" integer, "userId" integer, CONSTRAINT "REL_9d9b039cb147f4917ea78bd748" UNIQUE ("authId"), CONSTRAINT "REL_57de40bc620f456c7311aa3a1e" UNIQUE ("userId"), CONSTRAINT "PK_3238ef96f18b355b671619111bc" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "notifications" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "payload" jsonb NOT NULL, "send_at" TIMESTAMP, "read_at" TIMESTAMP, "types" character varying DEFAULT 'APP', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "userId" integer, CONSTRAINT "PK_6a72c3c0f683f6462415e653c3a" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "users" ("id" SERIAL NOT NULL, "username" character varying NOT NULL, "password" character varying NOT NULL, "active" boolean NOT NULL DEFAULT true, "entity_role" character varying NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "registered_at" TIMESTAMP WITH TIME ZONE, "last_login_at" TIMESTAMP WITH TIME ZONE, CONSTRAINT "PK_a3ffb1c0c8416b9fc6f907b7433" PRIMARY KEY ("id"))`);
-        await queryRunner.query(`CREATE TABLE "frameworks" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "description" character varying, "icon" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP, CONSTRAINT "PK_23e178ce62668c9ce2036b7a3c2" PRIMARY KEY ("id"))`);
-        await queryRunner.query(`CREATE TABLE "categories" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_24dbc6126a28ff948da33e97d3b" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "skill_test_task_files" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "location" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "skillTestTaskId" integer, CONSTRAINT "PK_2b4e0c46abd56dbd022a76a354f" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "skill_tests" ("id" SERIAL NOT NULL, "published" boolean NOT NULL DEFAULT false, "title" character varying NOT NULL, "description" character varying NOT NULL, "level" character varying NOT NULL DEFAULT 'Intermediate', "min_score" integer, "duration_minutes" integer, "duration_hours" integer, "duration_days" integer, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP, CONSTRAINT "PK_889b24879870717af586e381c13" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "skill_test_task_questions" ("id" SERIAL NOT NULL, "index" integer NOT NULL DEFAULT '0', "type" character varying NOT NULL, "description" character varying NOT NULL, "options" jsonb NOT NULL DEFAULT '[]', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "skillTestTaskId" integer, CONSTRAINT "PK_eea5af44cd0268eb7065e40f7c1" PRIMARY KEY ("id"))`);
@@ -23,7 +23,7 @@ export class Initial1753910570965 implements MigrationInterface {
         await queryRunner.query(`CREATE TABLE "developer_skills" ("id" SERIAL NOT NULL, "name" character varying, "score" integer NOT NULL DEFAULT '0', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP, "frameworkId" integer, "developerId" integer, CONSTRAINT "PK_d494dc22bd1fc7f8102a7a60690" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "agency_profiles" ("id" SERIAL NOT NULL, "contact_name" character varying, "contact_email" character varying, "currency" character varying, "company_name" character varying, "company_email" character varying, "address_1" character varying, "address_2" character varying, "city" character varying, "province" character varying, "country" character varying, "zipcode" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_e3d8435f2fbb8f2133b4eb29e46" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "client_profiles" ("id" SERIAL NOT NULL, "name" character varying, "currency" character varying, "company_name" character varying, "company_email" character varying, "company_number" character varying, "company_position" character varying, "company_location" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), CONSTRAINT "PK_fc4acd4b04f4a0537e7213f8ddd" PRIMARY KEY ("id"))`);
-        await queryRunner.query(`CREATE TABLE "schedules" ("id" SERIAL NOT NULL, "type" "public"."schedules_type_enum" NOT NULL, "title" character varying NOT NULL, "description" character varying NOT NULL, "start_at" TIMESTAMP WITH TIME ZONE NOT NULL, "end_at" TIMESTAMP WITH TIME ZONE NOT NULL, "available_slots" jsonb NOT NULL DEFAULT '[]', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "agencyId" integer, "clientId" integer, CONSTRAINT "PK_7e33fc2ea755a5765e3564e66dd" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "schedules" ("id" SERIAL NOT NULL, "type" character varying NOT NULL, "title" character varying NOT NULL, "description" character varying NOT NULL, "start_at" TIMESTAMP WITH TIME ZONE NOT NULL, "end_at" TIMESTAMP WITH TIME ZONE NOT NULL, "available_slots" jsonb NOT NULL DEFAULT '[]', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "agencyId" integer, "clientId" integer, CONSTRAINT "PK_7e33fc2ea755a5765e3564e66dd" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "clients" ("id" SERIAL NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "profileId" integer, "userId" integer, CONSTRAINT "REL_4cc48db2edde4703f76fc15ec4" UNIQUE ("profileId"), CONSTRAINT "REL_59c1e5e51addd6ebebf76230b3" UNIQUE ("userId"), CONSTRAINT "PK_f1ab7cf3a5714dbc6bb4e1c28a4" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "client_job_files" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "location" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "jobId" integer, CONSTRAINT "PK_dd80d0a47c344a041546cb4f935" PRIMARY KEY ("id"))`);
         await queryRunner.query(`CREATE TABLE "developer_employments" ("id" SERIAL NOT NULL, "status" character varying, "work_setup" character varying, "job_arrangement" character varying, "start_work_date" TIMESTAMP WITH TIME ZONE, "end_work_date" TIMESTAMP WITH TIME ZONE, "start_work_hours" character varying, "end_work_hours" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "developerId" integer, "jobId" integer, CONSTRAINT "PK_d8eddfde2808569f9a9601cf8bb" PRIMARY KEY ("id"))`);
@@ -263,12 +263,12 @@ export class Initial1753910570965 implements MigrationInterface {
         await queryRunner.query(`DROP TABLE "skill_test_task_questions"`);
         await queryRunner.query(`DROP TABLE "skill_tests"`);
         await queryRunner.query(`DROP TABLE "skill_test_task_files"`);
-        await queryRunner.query(`DROP TABLE "categories"`);
-        await queryRunner.query(`DROP TABLE "frameworks"`);
         await queryRunner.query(`DROP TABLE "users"`);
         await queryRunner.query(`DROP TABLE "notifications"`);
         await queryRunner.query(`DROP TABLE "sessions"`);
         await queryRunner.query(`DROP TABLE "auths"`);
+        await queryRunner.query(`DROP TABLE "categories"`);
+        await queryRunner.query(`DROP TABLE "frameworks"`);
     }
 
 }
