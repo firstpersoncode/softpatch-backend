@@ -66,7 +66,7 @@ export class SchedulerObsoleteSkillsService
   ) {}
 
   onModuleInit() {
-    this.initScheduledTasks();
+    // this.initScheduledTasks();
   }
 
   onModuleDestroy() {
