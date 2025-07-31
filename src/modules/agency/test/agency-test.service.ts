@@ -9,12 +9,13 @@ import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
-import { AgencyTestDto } from './agency.dtos';
+import { AgencyTestDto } from '../agency.dtos';
 import {
   OrganizationTestEntity,
   OrganizationTestRepository,
 } from 'src/entities/organization/organization_test.entity';
 import { OrganizationTestFileRepository } from 'src/entities/organization/organization_test-file.entity';
+
 @Injectable()
 export class AgencyTestService {
   constructor(

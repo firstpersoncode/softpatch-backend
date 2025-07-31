@@ -131,37 +131,106 @@ const subnets = [defaultAz1.id, defaultAz2.id, defaultAz3.id];
 
 // Create a security group for the ECS tasks
 const ecsSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-sg`, {
+  name: `${namespace}-ecs-sg`,
   description: 'Security group for Softpatch ECS tasks',
   vpcId: vpc.id,
   ingress: [
     {
+      description: 'Allow ALB to access ECS tasks',
       protocol: 'tcp',
       fromPort: appPort,
       toPort: appPort,
-      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port appPort
+      securityGroups: [], // Will be populated with ALB security group
     },
-    {
-      protocol: 'tcp',
-      fromPort: 80,
-      toPort: 80,
-      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port 80
-    },
-    {
-      protocol: 'tcp',
-      fromPort: 443,
-      toPort: 443,
-      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port 80
-    },
-    // Add more ingress rules as needed
   ],
   egress: [
     {
-      protocol: '-1',
-      fromPort: 0,
-      toPort: 0,
-      cidrBlocks: ['0.0.0.0/0'], // Allow outgoing traffic to anywhere
+      description: 'Allow HTTPS outbound for API calls',
+      protocol: 'tcp',
+      fromPort: 443,
+      toPort: 443,
+      cidrBlocks: ['0.0.0.0/0'],
+    },
+    {
+      description: 'Allow HTTP outbound for health checks',
+      protocol: 'tcp',
+      fromPort: 80,
+      toPort: 80,
+      cidrBlocks: ['0.0.0.0/0'],
+    },
+    {
+      description: 'Allow PostgreSQL outbound to RDS',
+      protocol: 'tcp',
+      fromPort: 5432,
+      toPort: 5432,
+      cidrBlocks: ['10.0.0.0/8'], // Private network only
+    },
+    {
+      description: 'Allow DNS outbound',
+      protocol: 'tcp',
+      fromPort: 53,
+      toPort: 53,
+      cidrBlocks: ['0.0.0.0/0'],
+    },
+    {
+      description: 'Allow DNS outbound UDP',
+      protocol: 'udp',
+      fromPort: 53,
+      toPort: 53,
+      cidrBlocks: ['0.0.0.0/0'],
     },
   ],
+  tags: {
+    Name: `${namespace}-ecs-sg`,
+    Environment: stack,
+  },
+});
+
+// Create a security group for the ALB
+const albSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-alb-sg`, {
+  name: `${namespace}-alb-sg`,
+  description: 'Security group for Softpatch Application Load Balancer',
+  vpcId: vpc.id,
+  ingress: [
+    {
+      description: 'Allow HTTPS from internet',
+      protocol: 'tcp',
+      fromPort: 443,
+      toPort: 443,
+      cidrBlocks: ['0.0.0.0/0'],
+    },
+    {
+      description: 'Allow HTTP from internet (redirect to HTTPS)',
+      protocol: 'tcp',
+      fromPort: 80,
+      toPort: 80,
+      cidrBlocks: ['0.0.0.0/0'],
+    },
+  ],
+  egress: [
+    {
+      description: 'Allow outbound to ECS tasks',
+      protocol: 'tcp',
+      fromPort: appPort,
+      toPort: appPort,
+      securityGroups: [ecsSecurityGroup.id],
+    },
+  ],
+  tags: {
+    Name: `${namespace}-alb-sg`,
+    Environment: stack,
+  },
+});
+
+// Update ECS security group to allow ALB access
+new aws.ec2.SecurityGroupRule(`${namespace}-ecs-from-alb`, {
+  type: 'ingress',
+  fromPort: appPort,
+  toPort: appPort,
+  protocol: 'tcp',
+  sourceSecurityGroupId: albSecurityGroup.id,
+  securityGroupId: ecsSecurityGroup.id,
+  description: 'Allow ALB to access ECS tasks',
 });
 
 // Create an ECS cluster
@@ -201,6 +270,8 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
   family: `${namespace}-task`,
   cpu: '256',
   memory: '512',
+  // cpu: '1024', // Increased from 256 to 1024 (1 vCPU)
+  // memory: '2048', // Increased from 512 to 2048 (2GB)
   networkMode: 'awsvpc',
   requiresCompatibilities: ['FARGATE'],
   executionRoleArn: taskExecutionRole.arn,
@@ -211,6 +282,8 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
       image: image,
       cpu: 256,
       memory: 512,
+      // cpu: 1024, // Increased CPU allocation
+      // memory: 2048, // Increased memory allocation
       essential: true,
       portMappings: [
         {
@@ -222,6 +295,17 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
         },
       ],
       environment,
+      // Add health check for container
+      healthCheck: {
+        command: [
+          'CMD-SHELL',
+          `curl -f http://localhost:${appPort}/health || exit 1`,
+        ],
+        interval: 30,
+        timeout: 5,
+        retries: 3,
+        startPeriod: 60,
+      },
       logConfiguration: {
         logDriver: 'awslogs',
         options: {
@@ -241,16 +325,35 @@ const alb = new aws.lb.LoadBalancer(`${namespace}-alb`, {
   name: `${namespace}-alb`,
   internal: false,
   loadBalancerType: 'application',
-  securityGroups: [ecsSecurityGroup.id],
+  securityGroups: [albSecurityGroup.id],
   subnets,
+  enableDeletionProtection: stack === 'production',
+  tags: {
+    Name: `${namespace}-alb`,
+    Environment: stack,
+  },
 });
 
 // Create a target group for the ECS service
 const targetGroup = new aws.lb.TargetGroup(`${namespace}-tg`, {
-  port: 80,
+  port: appPort,
   protocol: 'HTTP',
   targetType: 'ip',
   vpcId: vpc.id,
+  // Health check configuration
+  healthCheck: {
+    enabled: true,
+    healthyThreshold: 2,
+    unhealthyThreshold: 3,
+    timeout: 5,
+    interval: 30,
+    path: '/health',
+    matcher: '200',
+    protocol: 'HTTP',
+    port: 'traffic-port',
+  },
+  // Deregistration delay
+  deregistrationDelay: 30,
 });
 
 // Create an SSL certificate for the ALB
@@ -298,15 +401,15 @@ const listener = new aws.lb.Listener(
 );
 
 // Create an ECS service
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const service = new aws.ecs.Service(
   `${namespace}-service`,
   {
-    // todo-add versioning and deployment env
+    name: `${namespace}-service`,
     cluster: cluster.arn,
     taskDefinition: taskDefinition.arn,
-    desiredCount: 1,
+    desiredCount: 3, // Increased from 1 to 3 for high availability
     launchType: 'FARGATE',
+    platformVersion: 'LATEST',
     networkConfiguration: {
       subnets,
       assignPublicIp: true,
@@ -316,12 +419,65 @@ const service = new aws.ecs.Service(
       {
         targetGroupArn: targetGroup.arn,
         containerName: `${namespace}-container`,
-        containerPort: appPort, // make dynamic
+        containerPort: appPort,
       },
     ],
+    // Health check grace period
+    healthCheckGracePeriodSeconds: 120,
+    // Deployment configuration
+    deploymentMaximumPercent: 200,
+    deploymentMinimumHealthyPercent: 50,
+    // Enable service discovery and monitoring
+    enableExecuteCommand: true,
   },
   { dependsOn: [listener, taskDefinition] },
 );
+
+// Add Auto Scaling for ECS service
+const autoScalingTarget = new aws.appautoscaling.Target(
+  `${namespace}-scaling-target`,
+  {
+    maxCapacity: 10, // Maximum number of tasks
+    minCapacity: 2, // Minimum number of tasks
+    resourceId: pulumi.interpolate`service/${cluster.name}/${service.name}`,
+    scalableDimension: 'ecs:service:DesiredCount',
+    serviceNamespace: 'ecs',
+  },
+);
+
+// CPU-based auto scaling policy
+new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
+  name: `${namespace}-cpu-scaling`,
+  policyType: 'TargetTrackingScaling',
+  resourceId: autoScalingTarget.resourceId,
+  scalableDimension: autoScalingTarget.scalableDimension,
+  serviceNamespace: autoScalingTarget.serviceNamespace,
+  targetTrackingScalingPolicyConfiguration: {
+    targetValue: 70.0, // Target 70% CPU utilization
+    predefinedMetricSpecification: {
+      predefinedMetricType: 'ECSServiceAverageCPUUtilization',
+    },
+    scaleOutCooldown: 300, // 5 minutes
+    scaleInCooldown: 300, // 5 minutes
+  },
+});
+
+// Memory-based auto scaling policy
+new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
+  name: `${namespace}-memory-scaling`,
+  policyType: 'TargetTrackingScaling',
+  resourceId: autoScalingTarget.resourceId,
+  scalableDimension: autoScalingTarget.scalableDimension,
+  serviceNamespace: autoScalingTarget.serviceNamespace,
+  targetTrackingScalingPolicyConfiguration: {
+    targetValue: 80.0, // Target 80% memory utilization
+    predefinedMetricSpecification: {
+      predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
+    },
+    scaleOutCooldown: 300, // 5 minutes
+    scaleInCooldown: 300, // 5 minutes
+  },
+});
 
 // Create Route 53 record for the subdomain
 new aws.route53.Record(

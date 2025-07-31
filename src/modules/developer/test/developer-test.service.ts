@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { SkillTestWithQuestionsCount, TestsFiltersDto } from './developer.dtos';
+import {
+  SkillTestWithQuestionsCount,
+  TestsFiltersDto,
+} from '../developer.dtos';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
   SkillTestEntity,

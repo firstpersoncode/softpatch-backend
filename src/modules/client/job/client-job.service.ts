@@ -9,7 +9,7 @@ import {
   ClientJobEntity,
   ClientJobRepository,
 } from 'src/entities/client/client_job.entity';
-import { ClientJobDto, JobsFiltersDto } from './client.dtos';
+import { ClientJobDto, JobsFiltersDto } from '../client.dtos';
 import { ClientJobFileRepository } from 'src/entities/client/client_job-file.entity';
 
 @Injectable()

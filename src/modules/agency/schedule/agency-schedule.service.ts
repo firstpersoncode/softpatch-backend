@@ -9,7 +9,6 @@ import {
   LessThanOrEqual,
   IsNull,
   In,
-  Not,
 } from 'typeorm';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
@@ -534,12 +533,6 @@ export class AgencyScheduleService {
           profile: true,
         },
         job: true,
-        logs: true,
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
       },
     });
 
@@ -656,12 +649,6 @@ export class AgencyScheduleService {
           user: true,
         },
         job: true,
-        logs: true,
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
       },
     });
 
@@ -675,6 +662,9 @@ export class AgencyScheduleService {
     });
 
     if (!log) throw new BadRequestException('Screening log is required');
+
+    if (log.status !== 'screening_scheduled')
+      throw new BadRequestException('Screening is not scheduled');
 
     const schedule = await this.scheduleRepository.findOne({
       where: {
@@ -690,30 +680,13 @@ export class AgencyScheduleService {
         const { pipelineCandidateStatusRepository, scheduleSlotRepository } =
           this.transactionalRepositories(entityManager);
 
-        const candidateScreeningLogs =
-          await pipelineCandidateStatusRepository.find({
-            where: {
-              candidate: { id: candidate.id },
-              owner: { id: candidate.developer?.user?.id },
-              status: 'screening_scheduled',
-            },
-            order: {
-              created_at: 'ASC',
-            },
-          });
-
-        const logForSlots = candidateScreeningLogs.filter(
-          (log) =>
-            log.feedback?.data &&
-            log.feedback.type === 'screening-schedule-slot',
-        );
-
-        const lastLogForSlots = logForSlots[logForSlots.length - 1];
-
-        if (lastLogForSlots) {
-          await scheduleSlotRepository.delete({
-            id: lastLogForSlots.feedback.data.schedule_slot_id,
-          });
+        if (log.feedback?.data && log.feedback.type.includes('slot')) {
+          const scheduledSlotId = log.feedback.data.schedule_slot_id;
+          if (scheduledSlotId) {
+            await scheduleSlotRepository.delete({
+              id: scheduledSlotId,
+            });
+          }
         }
 
         const scheduleData: any = {
@@ -806,12 +779,6 @@ export class AgencyScheduleService {
           profile: true,
         },
         job: true,
-        logs: true,
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
       },
     });
 
@@ -943,12 +910,6 @@ export class AgencyScheduleService {
           user: true,
         },
         job: true,
-        logs: true,
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
       },
     });
 
@@ -962,6 +923,9 @@ export class AgencyScheduleService {
     });
 
     if (!log) throw new BadRequestException('Test log is required');
+
+    if (log.status !== 'test_scheduled')
+      throw new BadRequestException('Test delivery is not scheduled');
 
     const schedule = await this.scheduleRepository.findOne({
       where: {
@@ -986,29 +950,13 @@ export class AgencyScheduleService {
         const { pipelineCandidateStatusRepository, scheduleSlotRepository } =
           this.transactionalRepositories(entityManager);
 
-        const candidateTestDeliveryLogs =
-          await pipelineCandidateStatusRepository.find({
-            where: {
-              candidate: { id: candidate.id },
-              owner: { id: candidate.developer?.user?.id },
-              status: 'test_scheduled',
-            },
-            order: {
-              created_at: 'ASC',
-            },
-          });
-
-        const logForSlots = candidateTestDeliveryLogs.filter(
-          (log) =>
-            log.feedback?.data && log.feedback.type === 'test-schedule-slot',
-        );
-
-        const lastLogForSlots = logForSlots[logForSlots.length - 1];
-
-        if (lastLogForSlots) {
-          await scheduleSlotRepository.delete({
-            id: lastLogForSlots.feedback.data.schedule_slot_id,
-          });
+        if (log.feedback?.data && log.feedback.type.includes('slot')) {
+          const scheduledSlotId = log.feedback.data.schedule_slot_id;
+          if (scheduledSlotId) {
+            await scheduleSlotRepository.delete({
+              id: scheduledSlotId,
+            });
+          }
         }
 
         const scheduleData: any = {

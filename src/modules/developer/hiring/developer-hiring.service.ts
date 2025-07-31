@@ -20,7 +20,7 @@ import {
 } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { isBefore } from 'date-fns';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
-import { AgencyHiringService } from '../agency/agency-hiring.service';
+import { AgencyHiringService } from 'src/modules/agency/hiring/agency-hiring.service';
 import {
   OrganizationTestEntity,
   OrganizationTestRepository,
@@ -89,10 +89,10 @@ export class DeveloperHiringService {
       delete candidate.developer.user.password;
     });
 
-    const reachedOutCandidates = candidates
+    const activeCandidates = candidates
       .filter((candidate) => {
         const lastLog = candidate.logs[candidate.logs.length - 1];
-        return lastLog.status !== 'candidate';
+        return !['candidate', 'hired', 'rejected'].includes(lastLog.status);
       })
       .map((candidate) => {
         candidate.logs
@@ -108,7 +108,7 @@ export class DeveloperHiringService {
         };
       });
 
-    return reachedOutCandidates;
+    return activeCandidates;
   }
 
   async fetchCandidate(
