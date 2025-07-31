@@ -16,7 +16,7 @@ import {
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { DevelopersFiltersDto, InvitedDeveloperDto } from './agency.dtos';
+import { DevelopersFiltersDto, InvitedDeveloperDto } from '../agency.dtos';
 import { OrganizationRepository } from 'src/entities/organization/organization.entity';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 

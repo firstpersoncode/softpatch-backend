@@ -11,8 +11,8 @@ import { AuthEntity, AuthRepository } from 'src/entities/auth.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { AgencyProfileService } from './agency-profile.service';
 import { AgencyService } from './agency.service';
-import { AgencyDevelopersService } from './agency-developers.service';
-import { AgencyDeveloperProfileService } from './agency-developer-profile.service';
+import { AgencyDevelopersService } from './developer/agency-developers.service';
+import { AgencyDeveloperProfileService } from './developer/agency-developer-profile.service';
 import {
   CategoryEntity,
   CategoryRepository,
@@ -28,18 +28,24 @@ import {
 import { clientEntities, clientRepositories } from 'src/entities/client';
 import { AgencyGoogleAuthService } from './agency-google-auth.service';
 import { AgencyLinkedInAuthService } from './agency-linkedin-auth.service';
-import { AgencyHiringService } from './agency-hiring.service';
+import { AgencyHiringService } from './hiring/agency-hiring.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
-import { AgencyTestService } from './agency-test.service';
-import { AgencyHiringActionService } from './agency-hiring-action.service';
+import { AgencyTestService } from './test/agency-test.service';
+import { AgencyHiringActionService } from './hiring/agency-hiring-action.service';
 import {
   organizationEntities,
   organizationRepositories,
 } from 'src/entities/organization';
-import { AgencyOrganizationService } from './agency-organization.service';
-import { AgencyEmployeesService } from './agency-employees.service';
+import { AgencyOrganizationService } from './organization/agency-organization.service';
+import { AgencyEmployeesService } from './employees/agency-employees.service';
 import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
-import { AgencyScheduleService } from './agency-schedule.service';
+import { AgencyScheduleService } from './schedule/agency-schedule.service';
+import { AgencyDeveloperController } from './developer/agency-developer.controller';
+import { AgencyEmployeesController } from './employees/agency-employees.controller';
+import { AgencyHiringController } from './hiring/agency-hiring.controller';
+import { AgencyOrganizationController } from './organization/agency-organization.controller';
+import { AgencyScheduleController } from './schedule/agency-schedule.controller';
+import { AgencyTestController } from './test/agency-test.controller';
 
 const ENTITIES = [
   UserEntity,
@@ -99,7 +105,15 @@ const ADD_ONS = [
 ];
 
 @Module({
-  controllers: [AgencyController],
+  controllers: [
+    AgencyController,
+    AgencyDeveloperController,
+    AgencyEmployeesController,
+    AgencyHiringController,
+    AgencyOrganizationController,
+    AgencyScheduleController,
+    AgencyTestController,
+  ],
   imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],
   providers: [
     ...REPOSITORIES,

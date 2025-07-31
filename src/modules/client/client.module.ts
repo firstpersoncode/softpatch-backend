@@ -18,21 +18,25 @@ import { ClientController } from './client.controller';
 import { ClientAuthService } from './client-auth.service';
 import { ClientRequestPasswordService } from './client-request-password.service';
 import { ClientProfileService } from './client-profile.service';
-import { ClientJobService } from './client-job.service';
+import { ClientJobService } from './job/client-job.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { ClientGoogleAuthService } from './client-google-auth.service';
 import { ClientLinkedInAuthService } from './client-linkedin-auth.service';
-import { ClientHiringActionService } from './client-hiring-action.service';
+import { ClientHiringActionService } from './hiring/client-hiring-action.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
-import { AgencyHiringService } from '../agency/agency-hiring.service';
-import { ClientHiringService } from './client-hiring.service';
+import { AgencyHiringService } from '../agency/hiring/agency-hiring.service';
+import { ClientHiringService } from './hiring/client-hiring.service';
 import {
   organizationEntities,
   organizationRepositories,
 } from 'src/entities/organization';
-import { ClientEmployeesService } from './client-employees.service';
+import { ClientEmployeesService } from './employees/client-employees.service';
 import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
-import { ClientScheduleService } from './client-schedule.service';
+import { ClientScheduleService } from './schedule/client-schedule.service';
+import { ClientJobController } from './job/client-job.controller';
+import { ClientHiringController } from './hiring/client-hiring.controller';
+import { ClientScheduleController } from './schedule/client-schedule.controller';
+import { ClientEmployeesController } from './employees/client-employees.controller';
 
 const ENTITIES = [
   UserEntity,
@@ -87,7 +91,13 @@ const ADD_ONS = [
 ];
 
 @Module({
-  controllers: [ClientController],
+  controllers: [
+    ClientController,
+    ClientJobController,
+    ClientHiringController,
+    ClientScheduleController,
+    ClientEmployeesController,
+  ],
   imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],
   providers: [
     ...REPOSITORIES,

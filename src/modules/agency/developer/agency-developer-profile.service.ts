@@ -5,7 +5,7 @@ import {
   EducationDto,
   ExperienceDto,
   ProjectDto,
-} from './agency.dtos';
+} from '../agency.dtos';
 import {
   DeveloperEntity,
   DeveloperRepository,

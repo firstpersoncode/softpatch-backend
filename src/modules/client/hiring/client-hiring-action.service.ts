@@ -29,7 +29,6 @@ import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipel
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { ClientEntity } from 'src/entities/client/client.entity';
-import * as schedule from 'node-schedule';
 import { DeveloperEmploymentRepository } from 'src/entities/developer/developer_employment.entity';
 
 @Injectable()

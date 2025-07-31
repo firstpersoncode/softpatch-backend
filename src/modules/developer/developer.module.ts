@@ -12,7 +12,7 @@ import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { AuthEntity, AuthRepository } from 'src/entities/auth.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { DeveloperTestService } from './developer-test.service';
+import { DeveloperTestService } from './test/developer-test.service';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { adminEntities, adminRepositories } from 'src/entities/admin';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
@@ -29,20 +29,25 @@ import {
   FrameworkEntity,
   FrameworkRepository,
 } from 'src/entities/framework.entity';
-import { DeveloperTestTakingService } from './developer-test-taking.service';
+import { DeveloperTestTakingService } from './test/developer-test-taking.service';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
-import { DeveloperHiringActionService } from './developer-hiring-action.service';
-import { DeveloperHiringService } from './developer-hiring.service';
+import { DeveloperHiringActionService } from './hiring/developer-hiring-action.service';
+import { DeveloperHiringService } from './hiring/developer-hiring.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
-import { AgencyHiringService } from '../agency/agency-hiring.service';
+import { AgencyHiringService } from '../agency/hiring/agency-hiring.service';
 import {
   organizationEntities,
   organizationRepositories,
 } from 'src/entities/organization';
 import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
-import { DeveloperScheduleService } from './developer-schedule.service';
-import { DeveloperAgencyTestService } from './developer-agency-test.service';
-import { DeveloperJobService } from './developer-job.service';
+import { DeveloperScheduleService } from './schedule/developer-schedule.service';
+import { DeveloperAgencyTestService } from './agency-test/developer-agency-test.service';
+import { DeveloperJobService } from './job/developer-job.service';
+import { DeveloperJobController } from './job/developer-job.controller';
+import { DeveloperAgencyTestController } from './agency-test/developer-agency-test.controller';
+import { DeveloperScheduleController } from './schedule/developer-schedule.controller';
+import { DeveloperTestController } from './test/developer-test.controller';
+import { DeveloperHiringController } from './hiring/developer-hiring.controller';
 
 const ENTITIES = [
   UserEntity,
@@ -103,7 +108,14 @@ const ADD_ONS = [
 ];
 
 @Module({
-  controllers: [DeveloperController],
+  controllers: [
+    DeveloperController,
+    DeveloperAgencyTestController,
+    DeveloperJobController,
+    DeveloperScheduleController,
+    DeveloperTestController,
+    DeveloperHiringController,
+  ],
   imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],
   providers: [
     ...REPOSITORIES,

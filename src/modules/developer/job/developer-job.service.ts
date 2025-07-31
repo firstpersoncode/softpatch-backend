@@ -8,7 +8,7 @@ import {
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { ILike, In } from 'typeorm';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
-import { AgencyHiringService } from '../agency/agency-hiring.service';
+import { AgencyHiringService } from 'src/modules/agency/hiring/agency-hiring.service';
 
 @Injectable()
 export class DeveloperJobService {
