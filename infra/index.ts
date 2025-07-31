@@ -131,106 +131,37 @@ const subnets = [defaultAz1.id, defaultAz2.id, defaultAz3.id];
 
 // Create a security group for the ECS tasks
 const ecsSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-sg`, {
-  // name: `${namespace}-ecs-sg`,
   description: 'Security group for Softpatch ECS tasks',
   vpcId: vpc.id,
   ingress: [
     {
-      description: 'Allow ALB to access ECS tasks',
       protocol: 'tcp',
       fromPort: appPort,
       toPort: appPort,
-      securityGroups: [], // Will be populated with ALB security group
-    },
-  ],
-  egress: [
-    {
-      description: 'Allow HTTPS outbound for API calls',
-      protocol: 'tcp',
-      fromPort: 443,
-      toPort: 443,
-      cidrBlocks: ['0.0.0.0/0'],
+      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port appPort
     },
     {
-      description: 'Allow HTTP outbound for health checks',
       protocol: 'tcp',
       fromPort: 80,
       toPort: 80,
-      cidrBlocks: ['0.0.0.0/0'],
+      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port 80
     },
     {
-      description: 'Allow PostgreSQL outbound to RDS',
-      protocol: 'tcp',
-      fromPort: 5432,
-      toPort: 5432,
-      cidrBlocks: ['10.0.0.0/8'], // Private network only
-    },
-    {
-      description: 'Allow DNS outbound',
-      protocol: 'tcp',
-      fromPort: 53,
-      toPort: 53,
-      cidrBlocks: ['0.0.0.0/0'],
-    },
-    {
-      description: 'Allow DNS outbound UDP',
-      protocol: 'udp',
-      fromPort: 53,
-      toPort: 53,
-      cidrBlocks: ['0.0.0.0/0'],
-    },
-  ],
-  tags: {
-    Name: `${namespace}-ecs-sg`,
-    Environment: stack,
-  },
-});
-
-// Create a security group for the ALB
-const albSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-alb-sg`, {
-  name: `${namespace}-alb-sg`,
-  description: 'Security group for Softpatch Application Load Balancer',
-  vpcId: vpc.id,
-  ingress: [
-    {
-      description: 'Allow HTTPS from internet',
       protocol: 'tcp',
       fromPort: 443,
       toPort: 443,
-      cidrBlocks: ['0.0.0.0/0'],
+      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port 443
     },
-    {
-      description: 'Allow HTTP from internet (redirect to HTTPS)',
-      protocol: 'tcp',
-      fromPort: 80,
-      toPort: 80,
-      cidrBlocks: ['0.0.0.0/0'],
-    },
+    // Add more ingress rules as needed
   ],
   egress: [
     {
-      description: 'Allow outbound to ECS tasks',
-      protocol: 'tcp',
-      fromPort: appPort,
-      toPort: appPort,
-      securityGroups: [ecsSecurityGroup.id],
+      protocol: '-1',
+      fromPort: 0,
+      toPort: 0,
+      cidrBlocks: ['0.0.0.0/0'], // Allow outgoing traffic to anywhere
     },
   ],
-  tags: {
-    Name: `${namespace}-alb-sg`,
-    Environment: stack,
-  },
-});
-
-// Update ECS security group to allow ALB access
-new aws.ec2.SecurityGroupRule(`${namespace}-ecs-from-alb`, {
-  type: 'ingress',
-  fromPort: appPort,
-  toPort: appPort,
-  protocol: 'tcp',
-  sourceSecurityGroupId: albSecurityGroup.id,
-  securityGroupId: ecsSecurityGroup.id,
-  description: 'Allow ALB to access ECS tasks',
 });
 
 // Create an ECS cluster
@@ -325,7 +256,7 @@ const alb = new aws.lb.LoadBalancer(`${namespace}-alb`, {
   name: `${namespace}-alb`,
   internal: false,
   loadBalancerType: 'application',
-  securityGroups: [albSecurityGroup.id],
+  securityGroups: [ecsSecurityGroup.id],
   subnets,
   enableDeletionProtection: stack === 'production',
   tags: {
