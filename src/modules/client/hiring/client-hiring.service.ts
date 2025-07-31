@@ -12,7 +12,7 @@ import {
   PipelineCandidateRepository,
 } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { ClientEntity } from 'src/entities/client/client.entity';
-import { AgencyHiringService } from '../agency/agency-hiring.service';
+import { AgencyHiringService } from 'src/modules/agency/hiring/agency-hiring.service';
 import {
   OrganizationTestEntity,
   OrganizationTestRepository,

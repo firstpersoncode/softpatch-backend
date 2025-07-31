@@ -16,7 +16,7 @@ import {
 } from 'src/entities/developer/developer_skill-history.entity';
 import { SkillTestTaskQuestionEntity } from 'src/entities/skill-test/skill-test_task-question.entity';
 import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.entity';
-import { SkillTestResultDto } from './developer.dtos';
+import { SkillTestResultDto } from '../developer.dtos';
 
 // Full-screen enforced tests.
 // WebCam + single-screen recording (with consent).

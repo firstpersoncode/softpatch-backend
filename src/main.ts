@@ -1,23 +1,53 @@
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 require('dotenv').config();
 
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { Request, Response, NextFunction } from 'express';
 import { NestFactory } from '@nestjs/core';
 import * as cookieParser from 'cookie-parser';
 import * as bodyParser from 'body-parser';
 import { AppModule } from './modules/app/app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger:
+      process.env.NODE_ENV === 'production'
+        ? ['error', 'warn']
+        : ['error', 'warn', 'log', 'debug'],
+  });
 
   app.use(cookieParser());
-  app.use(bodyParser.json({ limit: '50mb' }));
-  app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
+
+  // Reduced body size limits for security (was 50mb, now 10mb)
+  app.use(
+    bodyParser.json({
+      limit: '10mb',
+      verify: (req: Request, res: Response, buf: Buffer) => {
+        // Add request size monitoring
+        if (buf.length > 10 * 1024 * 1024) {
+          console.warn(
+            `Large request body: ${buf.length} bytes from ${req.ip}`,
+          );
+        }
+      },
+    }),
+  );
+  app.use(
+    bodyParser.urlencoded({
+      limit: '10mb',
+      extended: true,
+      parameterLimit: 1000, // Limit number of parameters
+    }),
+  );
+
+  // Enhanced CORS configuration
   app.enableCors({
     origin: (origin, callback) => {
       const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || [];
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, origin);
       } else {
+        console.warn(`CORS blocked request from origin: ${origin}`);
         callback(new Error('Not allowed by CORS'));
       }
     },
@@ -30,8 +60,72 @@ async function bootstrap() {
       'X-Token',
     ],
     credentials: true,
+    maxAge: 86400, // Cache preflight requests for 24 hours
   });
 
-  await app.listen(process.env.APP_PORT || 8000);
+  // Global request interceptor for basic monitoring
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const start = Date.now();
+
+    res.on('finish', () => {
+      const duration = Date.now() - start;
+      if (duration > 5000) {
+        // Log slow requests (>5s)
+        console.warn(
+          `Slow request: ${req.method} ${req.path} took ${duration}ms`,
+        );
+      }
+    });
+
+    next();
+  });
+
+  // Trust proxy for accurate IP addresses behind ALB
+  app.set('trust proxy', true);
+
+  // Graceful shutdown with timeout
+  const gracefulShutdown = (signal: string) => {
+    console.log(`${signal} received, shutting down gracefully`);
+
+    const shutdownTimeout = setTimeout(() => {
+      console.error('Forced shutdown due to timeout');
+      process.exit(1);
+    }, 10000); // 10 second timeout
+
+    app
+      .close()
+      .then(() => {
+        console.log('Application closed successfully');
+        clearTimeout(shutdownTimeout);
+        process.exit(0);
+      })
+      .catch((error) => {
+        console.error('Error during shutdown:', error);
+        clearTimeout(shutdownTimeout);
+        process.exit(1);
+      });
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+  // Handle uncaught exceptions
+  process.on('uncaughtException', (error) => {
+    console.error('Uncaught Exception:', error);
+    gracefulShutdown('UNCAUGHT_EXCEPTION');
+  });
+
+  process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+    gracefulShutdown('UNHANDLED_REJECTION');
+  });
+
+  const port = process.env.APP_PORT || 8000;
+  await app.listen(port);
+  console.log(`Application is running on port ${port}`);
 }
-bootstrap();
+
+bootstrap().catch((error) => {
+  console.error('Application failed to start:', error);
+  process.exit(1);
+});

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ORMConfig } from '../../../orm.config';
-import { AppController } from './app.controller';
+import { AppController, HealthController } from './app.controller';
 import { AdminModule } from '../admin/admin.module';
 import { AgencyModule } from '../agency/agency.module';
 import { DeveloperModule } from '../developer/developer.module';
@@ -19,6 +19,6 @@ import { SchedulerModule } from '../scheduler/scheduler.module';
     FrameworkModule,
     SchedulerModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, HealthController],
 })
 export class AppModule {}

@@ -456,12 +456,6 @@ export class ClientScheduleService {
           profile: true,
         },
         job: true,
-        logs: true,
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
       },
     });
 
@@ -576,7 +570,6 @@ export class ClientScheduleService {
           user: true,
         },
         job: true,
-        logs: true,
       },
     });
 
@@ -590,6 +583,9 @@ export class ClientScheduleService {
     });
 
     if (!log) throw new BadRequestException('Screening log is required');
+
+    if (log.status !== 'interview_scheduled')
+      throw new BadRequestException('Interview is not scheduled');
 
     const schedule = await this.scheduleRepository.findOne({
       where: {
@@ -605,21 +601,8 @@ export class ClientScheduleService {
         const { pipelineCandidateStatusRepository, scheduleSlotRepository } =
           this.transactionalRepositories(entityManager);
 
-        const candidateScreeningLog =
-          await pipelineCandidateStatusRepository.findOne({
-            where: {
-              candidate: { id: candidate.id },
-              owner: { id: candidate.id },
-              status: 'interview_scheduled',
-            },
-          });
-
-        if (
-          candidateScreeningLog &&
-          candidateScreeningLog.feedback?.data &&
-          candidateScreeningLog.feedback.type === 'interview-schedule-slot'
-        ) {
-          const scheduledSlotId = candidateScreeningLog.feedback.data.slot_id;
+        if (log.feedback?.data && log.feedback.type.includes('slot')) {
+          const scheduledSlotId = log.feedback.data.schedule_slot_id;
           if (scheduledSlotId) {
             await scheduleSlotRepository.delete({
               id: scheduledSlotId,

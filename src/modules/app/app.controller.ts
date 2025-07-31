@@ -19,3 +19,36 @@ export class AppController {
     };
   }
 }
+
+@Controller()
+export class HealthController {
+  @Get('health')
+  async getHealth(): Promise<{
+    status: string;
+    timestamp: string;
+    uptime: number;
+  }> {
+    return {
+      status: 'healthy',
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+    };
+  }
+
+  @Get('health/ready')
+  async getReadiness(): Promise<{ status: string; timestamp: string }> {
+    // Add database connectivity check here if needed
+    return {
+      status: 'ready',
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @Get('health/live')
+  async getLiveness(): Promise<{ status: string; timestamp: string }> {
+    return {
+      status: 'alive',
+      timestamp: new Date().toISOString(),
+    };
+  }
+}

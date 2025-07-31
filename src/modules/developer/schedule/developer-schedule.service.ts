@@ -228,6 +228,11 @@ export class DeveloperScheduleService {
         pipeline: {
           organization: true,
         },
+        job: {
+          client: {
+            user: true,
+          },
+        },
       },
       order: {
         logs: {
@@ -352,24 +357,28 @@ export class DeveloperScheduleService {
       },
     );
 
-    const organization = candidate.pipeline.organization;
+    if (
+      feedbackType === 'screening-schedule' ||
+      feedbackType === 'test-schedule'
+    ) {
+      const organization = candidate.pipeline.organization;
 
-    const agencies = await this.agencyRepository.find({
-      where: {
-        organization: { id: organization.id },
-        roles: { role: In(['leader', 'manager', 'recruiter']) },
-      },
-      relations: {
-        user: true,
-      },
-    });
+      const agencies = await this.agencyRepository.find({
+        where: {
+          organization: { id: organization.id },
+          roles: { role: In(['leader', 'manager', 'recruiter']) },
+        },
+        relations: {
+          user: true,
+        },
+      });
 
-    const templates = [];
-    for (const agency of agencies) {
-      const emailTemplate = {
-        subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
-        to: agency.user.username,
-        html: `
+      const templates = [];
+      for (const agency of agencies) {
+        const emailTemplate = {
+          subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
+          to: agency.user.username,
+          html: `
           <div style="text-align: left;">
             <span style="vertical-align: middle;">
               <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
@@ -383,33 +392,204 @@ export class DeveloperScheduleService {
           <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
           </div>
           `,
-      };
-      templates.push(emailTemplate);
-    }
-
-    const executeTime = new Date(Date.now() + 1000);
-    scheduleJob(executeTime, async () => {
-      for (const template of templates) {
-        try {
-          await this.sendgridService.send(template as MailDataRequired);
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        } catch (err) {
-          // throw new InternalServerErrorException(err.message);
-          console.log(err.message);
-          continue;
-        }
+        };
+        templates.push(emailTemplate);
       }
-    });
+
+      const executeTime = new Date(Date.now() + 1000);
+      scheduleJob(executeTime, async () => {
+        for (const template of templates) {
+          try {
+            await this.sendgridService.send(template as MailDataRequired);
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          } catch (err) {
+            // throw new InternalServerErrorException(err.message);
+            console.log(err.message);
+            continue;
+          }
+        }
+      });
+    } else if (feedbackType === 'interview-schedule') {
+      const client = candidate.job.client;
+
+      const emailTemplate = {
+        subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
+        to: client.user.username,
+        html: `
+        <div style="text-align: left;">
+          <span style="vertical-align: middle;">
+            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+          </span>
+          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+        </div>
+        <p style="text-align:center;font-size:24px;font-weight:600;">${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}</p>
+        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+        <div style="margin-top: 20px;">
+        <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+        </div>
+        `,
+      };
+
+      try {
+        await this.sendgridService.send(emailTemplate as MailDataRequired);
+      } catch (err) {
+        console.log(err.message);
+      }
+    }
   }
 
-  // async requestResetTimeSlot(
-  //   session: SessionEntity & { user: UserEntity<DeveloperEntity> },
-  //   scheduleId: ScheduleEntity['id'],
-  //   candidateId: PipelineCandidateEntity['id'],
-  //   slotId: ScheduleSlotEntity['id'],
-  // ): Promise<void> {
+  async requestResetTimeSlot(
+    session: SessionEntity & { user: UserEntity<DeveloperEntity> },
+    candidateId: PipelineCandidateEntity['id'],
+    message: string,
+  ): Promise<void> {
+    const developer = session.user.entity;
 
-  // }
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId, developer: { id: developer.id } },
+      relations: {
+        logs: true,
+        pipeline: {
+          organization: true,
+        },
+        job: {
+          client: {
+            user: true,
+          },
+        },
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
+      },
+    });
+
+    if (!candidate) throw new NotFoundException('Candidate not found');
+
+    const lastLog = candidate.logs[candidate.logs.length - 1];
+
+    if (!lastLog) throw new NotFoundException('Candidate not found');
+
+    const feedback = lastLog.feedback;
+    const feedbackType = feedback.type;
+
+    if (!feedbackType || !feedbackType.includes('slot')) {
+      throw new BadRequestException(
+        'Candidate is not ready for reset time slot',
+      );
+    }
+
+    const STATUS_MESSAGES = {
+      screening_scheduled: 'Screening reschedule requested',
+      test_scheduled: 'Test Delivery reschedule requested',
+      interview_scheduled: 'Interview reschedule requested',
+    };
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { pipelineCandidateStatusRepository } =
+          this.transactionalRepositories(entityManager);
+        if (!feedbackType.includes('reset')) {
+          await pipelineCandidateStatusRepository.update(lastLog.id, {
+            feedback: {
+              type: (feedbackType +
+                '-reset') as PipelineCandidateStatusEntity['feedback']['type'],
+              data: {
+                ...feedback.data,
+                message,
+              },
+            },
+            message: STATUS_MESSAGES[lastLog.status],
+          });
+        }
+      },
+    );
+
+    if (!feedbackType.includes('reset')) {
+      if (
+        feedbackType === 'screening-schedule-slot' ||
+        feedbackType === 'test-schedule-slot'
+      ) {
+        const organization = candidate.pipeline.organization;
+
+        const agencies = await this.agencyRepository.find({
+          where: {
+            organization: { id: organization.id },
+            roles: { role: In(['leader', 'manager', 'recruiter']) },
+          },
+          relations: {
+            user: true,
+          },
+        });
+
+        const templates = [];
+        for (const agency of agencies) {
+          const emailTemplate = {
+            subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
+            to: agency.user.username,
+            html: `
+            <div style="text-align: left;">
+              <span style="vertical-align: middle;">
+                <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+              </span>
+              <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+            </div>
+            <p style="text-align:center;font-size:24px;font-weight:600;">${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}</p>
+            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+            <div style="margin-top: 20px;">
+            <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
+            <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+            </div>
+            `,
+          };
+          templates.push(emailTemplate);
+        }
+
+        const executeTime = new Date(Date.now() + 1000);
+        scheduleJob(executeTime, async () => {
+          for (const template of templates) {
+            try {
+              await this.sendgridService.send(template as MailDataRequired);
+              await new Promise((resolve) => setTimeout(resolve, 1000));
+            } catch (err) {
+              // throw new InternalServerErrorException(err.message);
+              console.log(err.message);
+              continue;
+            }
+          }
+        });
+      } else if (feedbackType === 'interview-schedule-slot') {
+        const client = candidate.job.client;
+
+        const emailTemplate = {
+          subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
+          to: client.user.username,
+          html: `
+          <div style="text-align: left;">
+            <span style="vertical-align: middle;">
+              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
+            </span>
+            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
+          </div>
+          <p style="text-align:center;font-size:24px;font-weight:600;">${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}</p>
+          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
+          <div style="margin-top: 20px;">
+          <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+          </div>
+          `,
+        };
+
+        try {
+          await this.sendgridService.send(emailTemplate as MailDataRequired);
+        } catch (err) {
+          console.log(err.message);
+        }
+      }
+    }
+  }
 
   private transactionalRepositories(entityManager: EntityManager) {
     return {
