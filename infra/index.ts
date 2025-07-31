@@ -131,106 +131,37 @@ const subnets = [defaultAz1.id, defaultAz2.id, defaultAz3.id];
 
 // Create a security group for the ECS tasks
 const ecsSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-sg`, {
-  name: `${namespace}-ecs-sg`,
   description: 'Security group for Softpatch ECS tasks',
   vpcId: vpc.id,
   ingress: [
     {
-      description: 'Allow ALB to access ECS tasks',
       protocol: 'tcp',
       fromPort: appPort,
       toPort: appPort,
-      securityGroups: [], // Will be populated with ALB security group
-    },
-  ],
-  egress: [
-    {
-      description: 'Allow HTTPS outbound for API calls',
-      protocol: 'tcp',
-      fromPort: 443,
-      toPort: 443,
-      cidrBlocks: ['0.0.0.0/0'],
+      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port appPort
     },
     {
-      description: 'Allow HTTP outbound for health checks',
       protocol: 'tcp',
       fromPort: 80,
       toPort: 80,
-      cidrBlocks: ['0.0.0.0/0'],
+      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port 80
     },
     {
-      description: 'Allow PostgreSQL outbound to RDS',
-      protocol: 'tcp',
-      fromPort: 5432,
-      toPort: 5432,
-      cidrBlocks: ['10.0.0.0/8'], // Private network only
-    },
-    {
-      description: 'Allow DNS outbound',
-      protocol: 'tcp',
-      fromPort: 53,
-      toPort: 53,
-      cidrBlocks: ['0.0.0.0/0'],
-    },
-    {
-      description: 'Allow DNS outbound UDP',
-      protocol: 'udp',
-      fromPort: 53,
-      toPort: 53,
-      cidrBlocks: ['0.0.0.0/0'],
-    },
-  ],
-  tags: {
-    Name: `${namespace}-ecs-sg`,
-    Environment: stack,
-  },
-});
-
-// Create a security group for the ALB
-const albSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-alb-sg`, {
-  name: `${namespace}-alb-sg`,
-  description: 'Security group for Softpatch Application Load Balancer',
-  vpcId: vpc.id,
-  ingress: [
-    {
-      description: 'Allow HTTPS from internet',
       protocol: 'tcp',
       fromPort: 443,
       toPort: 443,
-      cidrBlocks: ['0.0.0.0/0'],
+      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port 443
     },
-    {
-      description: 'Allow HTTP from internet (redirect to HTTPS)',
-      protocol: 'tcp',
-      fromPort: 80,
-      toPort: 80,
-      cidrBlocks: ['0.0.0.0/0'],
-    },
+    // Add more ingress rules as needed
   ],
   egress: [
     {
-      description: 'Allow outbound to ECS tasks',
-      protocol: 'tcp',
-      fromPort: appPort,
-      toPort: appPort,
-      securityGroups: [ecsSecurityGroup.id],
+      protocol: '-1',
+      fromPort: 0,
+      toPort: 0,
+      cidrBlocks: ['0.0.0.0/0'], // Allow outgoing traffic to anywhere
     },
   ],
-  tags: {
-    Name: `${namespace}-alb-sg`,
-    Environment: stack,
-  },
-});
-
-// Update ECS security group to allow ALB access
-new aws.ec2.SecurityGroupRule(`${namespace}-ecs-from-alb`, {
-  type: 'ingress',
-  fromPort: appPort,
-  toPort: appPort,
-  protocol: 'tcp',
-  sourceSecurityGroupId: albSecurityGroup.id,
-  securityGroupId: ecsSecurityGroup.id,
-  description: 'Allow ALB to access ECS tasks',
 });
 
 // Create an ECS cluster
@@ -325,7 +256,7 @@ const alb = new aws.lb.LoadBalancer(`${namespace}-alb`, {
   name: `${namespace}-alb`,
   internal: false,
   loadBalancerType: 'application',
-  securityGroups: [albSecurityGroup.id],
+  securityGroups: [ecsSecurityGroup.id],
   subnets,
   enableDeletionProtection: stack === 'production',
   tags: {
@@ -407,7 +338,7 @@ const service = new aws.ecs.Service(
     name: `${namespace}-service`,
     cluster: cluster.arn,
     taskDefinition: taskDefinition.arn,
-    desiredCount: 3, // Increased from 1 to 3 for high availability
+    desiredCount: stack === 'production' ? 3 : 1, // 3 for production, 1 for staging
     launchType: 'FARGATE',
     platformVersion: 'LATEST',
     networkConfiguration: {
@@ -433,51 +364,57 @@ const service = new aws.ecs.Service(
   { dependsOn: [listener, taskDefinition] },
 );
 
-// Add Auto Scaling for ECS service
-const autoScalingTarget = new aws.appautoscaling.Target(
-  `${namespace}-scaling-target`,
-  {
-    maxCapacity: 10, // Maximum number of tasks
-    minCapacity: 2, // Minimum number of tasks
-    resourceId: pulumi.interpolate`service/${cluster.name}/${service.name}`,
-    scalableDimension: 'ecs:service:DesiredCount',
-    serviceNamespace: 'ecs',
-  },
-);
-
-// CPU-based auto scaling policy
-new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
-  name: `${namespace}-cpu-scaling`,
-  policyType: 'TargetTrackingScaling',
-  resourceId: autoScalingTarget.resourceId,
-  scalableDimension: autoScalingTarget.scalableDimension,
-  serviceNamespace: autoScalingTarget.serviceNamespace,
-  targetTrackingScalingPolicyConfiguration: {
-    targetValue: 70.0, // Target 70% CPU utilization
-    predefinedMetricSpecification: {
-      predefinedMetricType: 'ECSServiceAverageCPUUtilization',
+// Conditional Auto Scaling - Only enable for production
+if (stack === 'production') {
+  // Add Auto Scaling for ECS service (PRODUCTION ONLY)
+  const autoScalingTarget = new aws.appautoscaling.Target(
+    `${namespace}-scaling-target`,
+    {
+      maxCapacity: 10, // Maximum number of tasks
+      minCapacity: 2, // Minimum number of tasks
+      resourceId: pulumi.interpolate`service/${cluster.name}/${service.name}`,
+      scalableDimension: 'ecs:service:DesiredCount',
+      serviceNamespace: 'ecs',
     },
-    scaleOutCooldown: 300, // 5 minutes
-    scaleInCooldown: 300, // 5 minutes
-  },
-});
+  );
 
-// Memory-based auto scaling policy
-new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
-  name: `${namespace}-memory-scaling`,
-  policyType: 'TargetTrackingScaling',
-  resourceId: autoScalingTarget.resourceId,
-  scalableDimension: autoScalingTarget.scalableDimension,
-  serviceNamespace: autoScalingTarget.serviceNamespace,
-  targetTrackingScalingPolicyConfiguration: {
-    targetValue: 80.0, // Target 80% memory utilization
-    predefinedMetricSpecification: {
-      predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
+  // CPU-based auto scaling policy
+  new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
+    name: `${namespace}-cpu-scaling`,
+    policyType: 'TargetTrackingScaling',
+    resourceId: autoScalingTarget.resourceId,
+    scalableDimension: autoScalingTarget.scalableDimension,
+    serviceNamespace: autoScalingTarget.serviceNamespace,
+    targetTrackingScalingPolicyConfiguration: {
+      targetValue: 70.0, // Target 70% CPU utilization
+      predefinedMetricSpecification: {
+        predefinedMetricType: 'ECSServiceAverageCPUUtilization',
+      },
+      scaleOutCooldown: 300, // 5 minutes
+      scaleInCooldown: 300, // 5 minutes
     },
-    scaleOutCooldown: 300, // 5 minutes
-    scaleInCooldown: 300, // 5 minutes
-  },
-});
+  });
+
+  // Memory-based auto scaling policy
+  new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
+    name: `${namespace}-memory-scaling`,
+    policyType: 'TargetTrackingScaling',
+    resourceId: autoScalingTarget.resourceId,
+    scalableDimension: autoScalingTarget.scalableDimension,
+    serviceNamespace: autoScalingTarget.serviceNamespace,
+    targetTrackingScalingPolicyConfiguration: {
+      targetValue: 80.0, // Target 80% memory utilization
+      predefinedMetricSpecification: {
+        predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
+      },
+      scaleOutCooldown: 300, // 5 minutes
+      scaleInCooldown: 300, // 5 minutes
+    },
+  });
+} else {
+  // Staging environment - No auto-scaling, fixed task count
+  console.log(`Auto-scaling disabled for ${stack} environment`);
+}
 
 // Create Route 53 record for the subdomain
 new aws.route53.Record(
