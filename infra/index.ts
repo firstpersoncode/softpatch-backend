@@ -364,51 +364,57 @@ const service = new aws.ecs.Service(
   { dependsOn: [listener, taskDefinition] },
 );
 
-// Add Auto Scaling for ECS service
-const autoScalingTarget = new aws.appautoscaling.Target(
-  `${namespace}-scaling-target`,
-  {
-    maxCapacity: 10, // Maximum number of tasks
-    minCapacity: 2, // Minimum number of tasks
-    resourceId: pulumi.interpolate`service/${cluster.name}/${service.name}`,
-    scalableDimension: 'ecs:service:DesiredCount',
-    serviceNamespace: 'ecs',
-  },
-);
-
-// CPU-based auto scaling policy
-new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
-  name: `${namespace}-cpu-scaling`,
-  policyType: 'TargetTrackingScaling',
-  resourceId: autoScalingTarget.resourceId,
-  scalableDimension: autoScalingTarget.scalableDimension,
-  serviceNamespace: autoScalingTarget.serviceNamespace,
-  targetTrackingScalingPolicyConfiguration: {
-    targetValue: 70.0, // Target 70% CPU utilization
-    predefinedMetricSpecification: {
-      predefinedMetricType: 'ECSServiceAverageCPUUtilization',
+// Conditional Auto Scaling - Only enable for production
+if (stack === 'production') {
+  // Add Auto Scaling for ECS service (PRODUCTION ONLY)
+  const autoScalingTarget = new aws.appautoscaling.Target(
+    `${namespace}-scaling-target`,
+    {
+      maxCapacity: 10, // Maximum number of tasks
+      minCapacity: 2, // Minimum number of tasks
+      resourceId: pulumi.interpolate`service/${cluster.name}/${service.name}`,
+      scalableDimension: 'ecs:service:DesiredCount',
+      serviceNamespace: 'ecs',
     },
-    scaleOutCooldown: 300, // 5 minutes
-    scaleInCooldown: 300, // 5 minutes
-  },
-});
+  );
 
-// Memory-based auto scaling policy
-new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
-  name: `${namespace}-memory-scaling`,
-  policyType: 'TargetTrackingScaling',
-  resourceId: autoScalingTarget.resourceId,
-  scalableDimension: autoScalingTarget.scalableDimension,
-  serviceNamespace: autoScalingTarget.serviceNamespace,
-  targetTrackingScalingPolicyConfiguration: {
-    targetValue: 80.0, // Target 80% memory utilization
-    predefinedMetricSpecification: {
-      predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
+  // CPU-based auto scaling policy
+  new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
+    name: `${namespace}-cpu-scaling`,
+    policyType: 'TargetTrackingScaling',
+    resourceId: autoScalingTarget.resourceId,
+    scalableDimension: autoScalingTarget.scalableDimension,
+    serviceNamespace: autoScalingTarget.serviceNamespace,
+    targetTrackingScalingPolicyConfiguration: {
+      targetValue: 70.0, // Target 70% CPU utilization
+      predefinedMetricSpecification: {
+        predefinedMetricType: 'ECSServiceAverageCPUUtilization',
+      },
+      scaleOutCooldown: 300, // 5 minutes
+      scaleInCooldown: 300, // 5 minutes
     },
-    scaleOutCooldown: 300, // 5 minutes
-    scaleInCooldown: 300, // 5 minutes
-  },
-});
+  });
+
+  // Memory-based auto scaling policy
+  new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
+    name: `${namespace}-memory-scaling`,
+    policyType: 'TargetTrackingScaling',
+    resourceId: autoScalingTarget.resourceId,
+    scalableDimension: autoScalingTarget.scalableDimension,
+    serviceNamespace: autoScalingTarget.serviceNamespace,
+    targetTrackingScalingPolicyConfiguration: {
+      targetValue: 80.0, // Target 80% memory utilization
+      predefinedMetricSpecification: {
+        predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
+      },
+      scaleOutCooldown: 300, // 5 minutes
+      scaleInCooldown: 300, // 5 minutes
+    },
+  });
+} else {
+  // Staging environment - No auto-scaling, fixed task count
+  console.log(`Auto-scaling disabled for ${stack} environment`);
+}
 
 // Create Route 53 record for the subdomain
 new aws.route53.Record(
