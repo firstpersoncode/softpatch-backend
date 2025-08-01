@@ -272,7 +272,7 @@ const targetGroup = new aws.lb.TargetGroup(`${namespace}-tg`, {
   targetType: 'ip',
   vpcId: vpc.id,
   // Load balancer algorithm
-  loadBalancingAlgorithmType: 'leastOutstandingRequests',
+  loadBalancingAlgorithmType: 'least_outstanding_requests',
   // Health check configuration
   healthCheck: {
     enabled: true,
@@ -289,7 +289,7 @@ const targetGroup = new aws.lb.TargetGroup(`${namespace}-tg`, {
   deregistrationDelay: 30,
   // Connection draining
   stickiness: {
-    type: 'lbCookie',
+    type: 'lb_cookie',
     cookieDuration: 86400, // 24 hours
     enabled: true,
   },
