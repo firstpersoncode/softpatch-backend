@@ -230,7 +230,7 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
       healthCheck: {
         command: [
           'CMD-SHELL',
-          `curl -f http://localhost:${appPort}/health || exit 1`,
+          `wget --no-verbose --tries=1 --spider http://localhost:${appPort}/health || exit 1`,
         ],
         interval: 30,
         timeout: 5,
@@ -275,9 +275,9 @@ const targetGroup = new aws.lb.TargetGroup(`${namespace}-tg`, {
   healthCheck: {
     enabled: true,
     healthyThreshold: 2,
-    unhealthyThreshold: 3,
-    timeout: 5,
-    interval: 30,
+    unhealthyThreshold: 5,
+    timeout: 10,
+    interval: 60,
     path: '/health',
     matcher: '200',
     protocol: 'HTTP',
