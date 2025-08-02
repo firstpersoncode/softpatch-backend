@@ -13,6 +13,8 @@ import { TransactionalRepository } from 'src/services/transactional-repository.s
 import { PipelineCandidateEntity } from './pipeline_candidate.entity';
 import { UserEntity } from '../user.entity';
 import { AgencyEntity } from '../agency/agency.entity';
+import { ClientEntity } from '../client/client.entity';
+import { DeveloperEntity } from '../developer/developer.entity';
 
 @Entity({ name: 'pipeline_candidate_statuses' })
 export class PipelineCandidateStatusEntity {
@@ -23,6 +25,24 @@ export class PipelineCandidateStatusEntity {
     onDelete: 'CASCADE',
   })
   owner: UserEntity<AgencyEntity>;
+
+  @ManyToOne(() => ClientEntity, {
+    onDelete: 'CASCADE',
+    nullable: true,
+  })
+  client: ClientEntity;
+
+  @ManyToOne(() => AgencyEntity, {
+    onDelete: 'CASCADE',
+    nullable: true,
+  })
+  agency: AgencyEntity;
+
+  @ManyToOne(() => DeveloperEntity, {
+    onDelete: 'CASCADE',
+    nullable: true,
+  })
+  developer: DeveloperEntity;
 
   @Column({ default: 'candidate' })
   status:

@@ -42,18 +42,17 @@ export class ClientScheduleService {
     session: SessionEntity & { user: UserEntity<ClientEntity> },
     filters: {
       types?: string;
-      agency_ids?: string;
       start_at: Date;
-      end_at: Date;
+      end_at?: Date;
     },
   ): Promise<{ [date: string]: ScheduleEntity[] }> {
-    if (!filters.start_at || !filters.end_at)
-      throw new BadRequestException('Start and end dates are required');
+    if (!filters.start_at)
+      throw new BadRequestException('Start date is required');
 
     filters.start_at = new Date(filters.start_at);
-    filters.end_at = new Date(filters.end_at);
+    filters.end_at = filters.end_at ? new Date(filters.end_at) : null;
 
-    if (filters.start_at > filters.end_at)
+    if (!!filters.end_at && filters.start_at > filters.end_at)
       throw new BadRequestException('Start date must be before end date');
 
     if (!filters.types || !filters.types.length) {
@@ -94,8 +93,14 @@ export class ClientScheduleService {
               agency: {
                 organization: { id: In(organizationIds) },
               },
-              start_at: LessThanOrEqual(endOfDay(filters.end_at)), // Schedule starts before/on filter end
-              end_at: MoreThanOrEqual(startOfDay(filters.start_at)), // Schedule ends after/on filter start
+              ...(!!filters.end_at
+                ? {
+                    start_at: LessThanOrEqual(endOfDay(filters.end_at)), // Schedule starts before/on filter end
+                    end_at: MoreThanOrEqual(startOfDay(filters.start_at)), // Schedule ends after/on filter start
+                  }
+                : {
+                    end_at: MoreThanOrEqual(filters.start_at), // Schedule ends after/on filter start
+                  }),
             },
           ]
         : []),
@@ -106,8 +111,14 @@ export class ClientScheduleService {
             .map((type) => type as ScheduleEntity['type']),
         ),
         client: { id: client.id },
-        start_at: LessThanOrEqual(endOfDay(filters.end_at)), // Schedule starts before/on filter end
-        end_at: MoreThanOrEqual(startOfDay(filters.start_at)), // Schedule ends after/on filter start
+        ...(!!filters.end_at
+          ? {
+              start_at: LessThanOrEqual(endOfDay(filters.end_at)), // Schedule starts before/on filter end
+              end_at: MoreThanOrEqual(startOfDay(filters.start_at)), // Schedule ends after/on filter start
+            }
+          : {
+              end_at: MoreThanOrEqual(filters.start_at), // Schedule ends after/on filter start
+            }),
       },
     ];
 
@@ -120,6 +131,7 @@ export class ClientScheduleService {
         agency: {
           profile: true,
         },
+        selected_slots: true,
       },
     });
 
@@ -207,6 +219,7 @@ export class ClientScheduleService {
         },
         relations: {
           developer: {
+            user: true,
             profile: true,
           },
           pipeline: {
@@ -217,8 +230,16 @@ export class ClientScheduleService {
             client: {
               profile: true,
             },
+            frameworks: true,
+            optional_frameworks: true,
+            files: true,
           },
+          logs: true,
         },
+      });
+
+      candidates.forEach((candidate) => {
+        delete candidate.developer.user.password;
       });
 
       schedule.selected_slots = schedule.selected_slots.map((slot) => {

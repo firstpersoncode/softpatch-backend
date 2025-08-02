@@ -15,6 +15,7 @@ import { PipelineCandidateEntity } from './pipeline_candidate.entity';
 import { PipelineCandidateNoteFileEntity } from './pipeline_candidate-note-files.entity';
 import { UserEntity } from '../user.entity';
 import { AgencyEntity } from '../agency/agency.entity';
+import { ClientEntity } from '../client/client.entity';
 
 @Entity({ name: 'pipeline_candidate_notes' })
 export class PipelineCandidateNoteEntity {
@@ -36,6 +37,18 @@ export class PipelineCandidateNoteEntity {
     onDelete: 'CASCADE',
   })
   owner: UserEntity<AgencyEntity>;
+
+  @ManyToOne(() => AgencyEntity, {
+    onDelete: 'CASCADE',
+    nullable: true,
+  })
+  agency: AgencyEntity;
+
+  @ManyToOne(() => ClientEntity, {
+    onDelete: 'CASCADE',
+    nullable: true,
+  })
+  client: ClientEntity;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

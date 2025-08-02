@@ -37,9 +37,8 @@ export class ClientScheduleController {
     @Query()
     filters: {
       types?: string;
-      agency_ids?: string;
       start_at: Date;
-      end_at: Date;
+      end_at?: Date;
     },
   ): Promise<{ [date: string]: ScheduleEntity[] }> {
     return this.clientScheduleService.getSchedules(session, filters);

@@ -50,19 +50,18 @@ export class AgencyScheduleService {
     session: SessionEntity & { user: UserEntity<AgencyEntity> },
     filters: {
       types: string;
-      agency_ids?: string;
       start_at: Date;
-      end_at: Date;
+      end_at?: Date;
       filter?: string;
     },
   ): Promise<{ [date: string]: ScheduleEntity[] }> {
-    if (!filters.start_at || !filters.end_at)
-      throw new BadRequestException('Start and end dates are required');
+    if (!filters.start_at)
+      throw new BadRequestException('Start date is required');
 
     filters.start_at = new Date(filters.start_at);
-    filters.end_at = new Date(filters.end_at);
+    filters.end_at = filters.end_at ? new Date(filters.end_at) : null;
 
-    if (filters.start_at > filters.end_at)
+    if (!!filters.end_at && filters.start_at > filters.end_at)
       throw new BadRequestException('Start date must be before end date');
 
     const agency = session.user.entity;
@@ -70,12 +69,6 @@ export class AgencyScheduleService {
     const organization = agency.organization;
 
     if (!organization) return {};
-
-    const agencyRoles = agency.roles;
-
-    const isLeaderOrManager = agencyRoles.some(
-      (role) => role.role === 'leader' || role.role === 'manager',
-    );
 
     if (!filters.types || !filters.types.length) {
       return {};
@@ -111,8 +104,14 @@ export class AgencyScheduleService {
                   .map((type) => type as ScheduleEntity['type']),
               ),
               client: In(clientIds),
-              start_at: LessThanOrEqual(endOfDay(filters.end_at)), // Schedule starts before/on filter end
-              end_at: MoreThanOrEqual(startOfDay(filters.start_at)), // Schedule ends after/on filter start
+              ...(!!filters.end_at
+                ? {
+                    start_at: LessThanOrEqual(endOfDay(filters.end_at)), // Schedule starts before/on filter end
+                    end_at: MoreThanOrEqual(startOfDay(filters.start_at)), // Schedule ends after/on filter start
+                  }
+                : {
+                    end_at: MoreThanOrEqual(filters.start_at), // Schedule ends after/on filter start
+                  }),
             },
           ]
         : []),
@@ -122,22 +121,17 @@ export class AgencyScheduleService {
             .split(',')
             .map((type) => type as ScheduleEntity['type']),
         ),
-        agency: isLeaderOrManager
+        agency: {
+          organization: { id: organization.id },
+        },
+        ...(!!filters.end_at
           ? {
-              organization: { id: organization.id },
-              ...(filters.agency_ids
-                ? { id: In(filters.agency_ids.split(',').map(Number)) }
-                : {}),
+              start_at: LessThanOrEqual(endOfDay(filters.end_at)), // Schedule starts before/on filter end
+              end_at: MoreThanOrEqual(startOfDay(filters.start_at)), // Schedule ends after/on filter start
             }
-          : filters.filter && filters.filter === 'feedback'
-            ? {
-                organization: { id: organization.id },
-              }
-            : {
-                id: agency.id,
-              },
-        start_at: LessThanOrEqual(endOfDay(filters.end_at)), // Schedule starts before/on filter end
-        end_at: MoreThanOrEqual(startOfDay(filters.start_at)), // Schedule ends after/on filter start
+          : {
+              end_at: MoreThanOrEqual(filters.start_at), // Schedule ends after/on filter start
+            }),
       },
     ];
 
@@ -150,6 +144,7 @@ export class AgencyScheduleService {
         client: {
           profile: true,
         },
+        selected_slots: true,
       },
     });
 
@@ -170,12 +165,6 @@ export class AgencyScheduleService {
     id: ScheduleEntity['id'],
   ): Promise<ScheduleEntity> {
     const agency = session.user.entity;
-
-    const agencyRoles = agency.roles;
-
-    const isLeaderOrManager = agencyRoles.some(
-      (role) => role.role === 'leader' || role.role === 'manager',
-    );
 
     const organization = agency.organization;
 
@@ -205,9 +194,7 @@ export class AgencyScheduleService {
       {
         id,
         client: IsNull(),
-        agency: isLeaderOrManager
-          ? { organization: { id: organization.id } }
-          : { id: agency.id },
+        agency: { organization: { id: organization.id } },
       },
       {
         id,
@@ -245,6 +232,7 @@ export class AgencyScheduleService {
         },
         relations: {
           developer: {
+            user: true,
             profile: true,
           },
           pipeline: {
@@ -255,8 +243,21 @@ export class AgencyScheduleService {
             client: {
               profile: true,
             },
+            frameworks: true,
+            optional_frameworks: true,
+            files: true,
+          },
+          logs: true,
+        },
+        order: {
+          logs: {
+            created_at: 'ASC',
           },
         },
+      });
+
+      candidates.forEach((candidate) => {
+        delete candidate.developer.user.password;
       });
 
       schedule.selected_slots = schedule.selected_slots.map((slot) => {

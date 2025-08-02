@@ -46,9 +46,8 @@ export class AgencyScheduleController {
     @Query()
     filters: {
       types: string;
-      agency_ids?: string;
       start_at: Date;
-      end_at: Date;
+      end_at?: Date;
       filter?: string;
     },
   ): Promise<{ [date: string]: ScheduleEntity[] }> {
