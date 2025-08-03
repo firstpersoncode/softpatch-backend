@@ -30,6 +30,7 @@ import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { ClientEntity } from 'src/entities/client/client.entity';
 import { DeveloperEmploymentRepository } from 'src/entities/developer/developer_employment.entity';
+import { ScheduleSlotRepository } from 'src/entities/schedule/schedule_slot.entity';
 
 @Injectable()
 export class ClientHiringActionService {
@@ -44,6 +45,7 @@ export class ClientHiringActionService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
     private readonly developerEmploymentRepository: DeveloperEmploymentRepository,
+    private readonly scheduleSlotRepository: ScheduleSlotRepository,
   ) {}
 
   async updateCandidateStatus(
@@ -99,6 +101,7 @@ export class ClientHiringActionService {
           // pipelineCandidateRepository,
           pipelineCandidateNoteRepository,
           developerEmploymentRepository,
+          scheduleSlotRepository,
         } = this.transactionalRepositories(entityManager);
 
         await pipelineCandidateStatusRepository.save({
@@ -107,6 +110,21 @@ export class ClientHiringActionService {
           owner: session.user,
           message: STATUS_MESSAGES[status],
         });
+
+        const slotLogs = candidate.logs.filter(
+          (log) => log.feedback?.type && log.feedback.type.includes('slot'),
+        );
+
+        if (slotLogs.length) {
+          for (const log of slotLogs) {
+            const scheduledSlotId = log.feedback.data.schedule_slot_id;
+            if (scheduledSlotId) {
+              await scheduleSlotRepository.delete({
+                id: scheduledSlotId,
+              });
+            }
+          }
+        }
 
         if (status === 'hired') {
           await developerEmploymentRepository.save({
@@ -601,6 +619,8 @@ export class ClientHiringActionService {
         this.clientJobRepository.transactional(entityManager),
       developerEmploymentRepository:
         this.developerEmploymentRepository.transactional(entityManager),
+      scheduleSlotRepository:
+        this.scheduleSlotRepository.transactional(entityManager),
     };
   }
 }

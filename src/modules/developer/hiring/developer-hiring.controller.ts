@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UploadedFiles,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import { MessageDto } from 'src/dtos/response.dtos';
@@ -13,6 +23,7 @@ import { DeveloperHiringService } from './developer-hiring.service';
 import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { FilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/developer/hiring')
 export class DeveloperHiringController {
@@ -89,58 +100,6 @@ export class DeveloperHiringController {
 
   @Roles(['developer'])
   @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, RolesGuard)
-  @Get('candidates/:candidateId/calendar')
-  async saveScheduleToCalendar(
-    @Param('candidateId') candidateId: string,
-  ): Promise<MessageDto> {
-    await this.developerHiringActionService.saveScheduleToCalendar(
-      Number(candidateId),
-    );
-
-    return { message: 'Schedule saved to calendar successfully' };
-  }
-
-  @Roles(['developer'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('candidates/:candidateId/msisdn')
-  async fetchMsisdn(
-    @Session('developer')
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    @Param('candidateId') candidateId: string,
-  ): Promise<string> {
-    return this.developerHiringService.fetchMsisdn(
-      session,
-      Number(candidateId),
-    );
-  }
-
-  @Roles(['developer'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('candidates/:candidateId/msisdn')
-  async confirmPhoneNumber(
-    @Session('developer')
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    @Param('candidateId') candidateId: string,
-    @Body() body: { msisdn: string },
-  ): Promise<MessageDto> {
-    await this.developerHiringActionService.confirmPhoneNumber(
-      session,
-      Number(candidateId),
-      body.msisdn,
-    );
-
-    return { message: 'Phone number confirmed successfully' };
-  }
-
-  @Roles(['developer'])
-  @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('candidates/:candidateId/jobs/:jobId')
   async readReachedOutEmail(
@@ -162,38 +121,13 @@ export class DeveloperHiringController {
   @Roles(['developer'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('tests')
-  async fetchTests(
-    @Session('developer')
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-  ): Promise<Array<OrganizationTestEntity & { deadline: Date | null }>> {
-    return this.developerHiringService.fetchTests(session);
-  }
-
-  @Roles(['developer'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get('tests/:testId')
   async fetchTest(
     @Param('testId') testId: string,
+    @Query('candidate') candidateId: string,
   ): Promise<OrganizationTestEntity> {
-    return this.developerHiringService.fetchTest(Number(testId));
-  }
-
-  @Roles(['developer'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('tests/:testId/:jobId/:candidateId/submissions')
-  async fetchTestSubmissions(
-    @Param('testId') testId: string,
-    @Param('jobId') jobId: string,
-    @Param('candidateId') candidateId: string,
-  ): Promise<PipelineCandidateStatusEntity[]> {
-    return this.developerHiringService.fetchTestSubmissions(
+    return this.developerHiringService.fetchTest(
       Number(testId),
-      Number(jobId),
       Number(candidateId),
     );
   }
@@ -201,25 +135,46 @@ export class DeveloperHiringController {
   @Roles(['developer'])
   @AuthStates(['signin'])
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Post('candidates/:candidateId/submit-test')
+  @Post('tests/:testId/submit')
   async submitTestHiring(
-    @Param('candidateId') candidateId: string,
+    @Param('testId') testId: string,
+    @Query('candidate') candidateId: string,
     @Body()
     body: {
       submission: {
-        test_id: number;
-        job_id: number;
         repo_link?: string;
         app_link?: string;
+        file_link?: string;
         note?: string;
       };
     },
   ): Promise<MessageDto> {
     await this.developerHiringActionService.submitTest(
+      Number(testId),
       Number(candidateId),
       body.submission,
     );
 
     return { message: 'Test submitted successfully' };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Post('tests/:testId/files')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  async submitTestFiles(
+    @Param('testId') testId: string,
+    @Query('candidate') candidateId: string,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    const fileLocation =
+      await this.developerHiringActionService.submitTestFiles(
+        Number(testId),
+        Number(candidateId),
+        files,
+      );
+
+    return { message: 'Test submitted successfully', data: fileLocation };
   }
 }

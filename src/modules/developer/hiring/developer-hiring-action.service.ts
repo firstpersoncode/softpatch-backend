@@ -12,25 +12,25 @@ import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipelin
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
 import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
-import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
-import {
-  ClientJobEntity,
-  ClientJobRepository,
-} from 'src/entities/client/client_job.entity';
-import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
+import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { AgencyRepository } from 'src/entities/agency/agency.entity';
 import * as schedule from 'node-schedule';
+import {
+  OrganizationTestEntity,
+  OrganizationTestRepository,
+} from 'src/entities/organization/organization_test.entity';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
 @Injectable()
 export class DeveloperHiringActionService {
   constructor(
-    private readonly clientJobRepository: ClientJobRepository,
-    private readonly pipelineRepository: PipelineRepository,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
     private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
     private readonly developerProfileRepository: DeveloperProfileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly agencyRepository: AgencyRepository,
     private readonly sendgridService: SendgridService,
+    private readonly organizationTestRepository: OrganizationTestRepository,
+    private readonly s3UploaderService: S3UploaderService,
   ) {}
 
   // actions
@@ -217,268 +217,14 @@ export class DeveloperHiringActionService {
     });
   }
 
-  async saveScheduleToCalendar(
-    candidateId: PipelineCandidateEntity['id'],
-  ): Promise<void> {
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
-      relations: {
-        developer: {
-          user: true,
-        },
-        logs: true,
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const developer = candidate.developer;
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
-
-        const status = candidate.logs[candidate.logs.length - 1]?.status;
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status,
-          owner: developer.user,
-          message: 'Schedule saved to calendar',
-        });
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
-      },
-    );
-  }
-
-  async confirmPhoneNumber(
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    candidateId: PipelineCandidateEntity['id'],
-    msisdn: string,
-  ): Promise<void> {
-    const developer = session.user.entity;
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
-      relations: {
-        pipeline: {
-          organization: true,
-        },
-        logs: true,
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const currentPhonenumber =
-      developer.profile.phonenumber ?? candidate.phonenumber;
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const {
-          pipelineCandidateRepository,
-          developerProfileRepository,
-          pipelineCandidateStatusRepository,
-        } = this.transactionalRepositories(entityManager);
-
-        if (!currentPhonenumber || currentPhonenumber !== msisdn) {
-          await developerProfileRepository.update(developer.profile.id, {
-            phonenumber: msisdn,
-          });
-
-          await pipelineCandidateRepository.update(candidate.id, {
-            phonenumber: msisdn,
-          });
-        }
-
-        const status = candidate.logs[candidate.logs.length - 1]?.status;
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status,
-          owner: developer.user,
-          feedback: {
-            type: 'msisdn-candidate',
-            data: {
-              phonenumber: msisdn,
-              date: new Date(),
-            },
-          },
-          message: 'Candidate has confirmed their phone number',
-        });
-      },
-    );
-
-    const pipeline = candidate.pipeline;
-    const agencies = await this.agencyRepository.find({
-      where: {
-        organization: { id: pipeline.organization.id },
-        roles: { role: In(['admin', 'owner', 'pipeline']) },
-      },
-      relations: {
-        user: true,
-      },
-    });
-
-    const templates = [];
-    for (const agency of agencies) {
-      const emailTemplate = {
-        subject: `Candidate ${session.user.username} has confirmed their phone number`,
-        to: agency.user.username,
-        html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${session.user.username}'s latest phone number is ${msisdn}</p>
-        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-        </div>
-        `,
-      };
-
-      templates.push(emailTemplate);
-    }
-
-    const executeTime = new Date(Date.now() + 1000);
-    schedule.scheduleJob(executeTime, async () => {
-      for (const template of templates) {
-        try {
-          await this.sendgridService.send(template as MailDataRequired);
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        } catch (err) {
-          // throw new InternalServerErrorException(err.message);
-          console.log(err.message);
-          continue;
-        }
-      }
-    });
-  }
-
-  // read test scheduled
-  async readTestScheduledEmail(
-    candidateId: PipelineCandidateEntity['id'],
-    jobId: ClientJobEntity['id'],
-  ): Promise<void> {
-    const lastRead = await this.pipelineCandidateStatusRepository.findOne({
-      where: {
-        candidate: { id: candidateId },
-        feedback: { type: 'test-schedule', data: { job: jobId } },
-      },
-    });
-
-    if (lastRead) {
-      throw new BadRequestException(
-        'Candidate has already read the skill test',
-      );
-    }
-
-    const candidate = await this.pipelineCandidateRepository.findOne({
-      where: { id: candidateId },
-      relations: {
-        developer: {
-          user: true,
-        },
-        pipeline: {
-          organization: true,
-        },
-      },
-    });
-
-    if (!candidate) throw new BadRequestException('Candidate is required');
-
-    const developer = candidate.developer;
-
-    await this.entityTransactionService.transaction<void>(
-      async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
-
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status: 'test_scheduled',
-          owner: developer.user,
-          feedback: {
-            type: 'test-schedule',
-            data: { job: jobId, date: new Date() },
-          },
-          message: 'Candidate has checked the assigned skill test',
-        });
-      },
-    );
-
-    const pipeline = candidate.pipeline;
-
-    const agencies = await this.agencyRepository.find({
-      where: {
-        organization: { id: pipeline.organization.id },
-        roles: { role: In(['admin', 'owner', 'pipeline']) },
-      },
-      relations: {
-        user: true,
-      },
-    });
-
-    const templates = [];
-    for (const agency of agencies) {
-      const emailTemplate = {
-        subject: `Candidate ${developer.user.username} has check the assigned skill test`,
-        to: agency.user.username,
-        html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has check the assigned skill test</p>
-        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-        <div style="margin-top: 20px;">
-        <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-        </div>
-        `,
-      };
-
-      templates.push(emailTemplate);
-    }
-
-    const executeTime = new Date(Date.now() + 1000);
-    schedule.scheduleJob(executeTime, async () => {
-      for (const template of templates) {
-        try {
-          await this.sendgridService.send(template as MailDataRequired);
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        } catch (err) {
-          // throw new InternalServerErrorException(err.message);
-          console.log(err.message);
-          continue;
-        }
-      }
-    });
-  }
-
   // submit test
   async submitTest(
+    testId: OrganizationTestEntity['id'],
     candidateId: PipelineCandidateEntity['id'],
     submission: {
-      test_id: OrganizationTestEntity['id'];
-      job_id: ClientJobEntity['id'];
       repo_link?: string;
       app_link?: string;
+      file_link?: string;
       note?: string;
     },
   ): Promise<void> {
@@ -491,10 +237,34 @@ export class DeveloperHiringActionService {
         pipeline: {
           organization: true,
         },
+        logs: true,
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
       },
     });
 
     if (!candidate) throw new BadRequestException('Candidate is required');
+
+    const test = await this.organizationTestRepository.findOne({
+      where: { id: testId },
+    });
+
+    if (!test) throw new BadRequestException('Test is required');
+
+    const lastLog = candidate.logs[candidate.logs.length - 1];
+
+    if (
+      lastLog.status !== 'test_scheduled' ||
+      !(lastLog.feedback?.type.includes('slot') && lastLog.feedback?.data) ||
+      lastLog.feedback?.data?.testId !== Number(test.id)
+    ) {
+      throw new BadRequestException(
+        'Candidate is not in test scheduled status',
+      );
+    }
 
     const developer = candidate.developer;
 
@@ -503,22 +273,31 @@ export class DeveloperHiringActionService {
         const { pipelineCandidateStatusRepository } =
           this.transactionalRepositories(entityManager);
 
-        await pipelineCandidateStatusRepository.save({
-          candidate,
-          status: 'test_scheduled',
-          owner: developer.user,
-          feedback: {
-            type: 'test-submitted',
-            data: {
-              test_id: Number(submission.test_id),
-              job_id: Number(submission.job_id),
-              repo_link: submission.repo_link,
-              app_link: submission.app_link,
-              note: submission.note,
+        if (lastLog.feedback.type.includes('submitted')) {
+          await pipelineCandidateStatusRepository.update(lastLog.id, {
+            feedback: {
+              ...lastLog.feedback,
+              data: {
+                ...lastLog.feedback.data,
+                submission,
+              },
             },
-          },
-          message: 'Candidate has submitted the skill test',
-        });
+          });
+        } else {
+          await pipelineCandidateStatusRepository.save({
+            candidate,
+            status: 'test_scheduled',
+            owner: developer.user,
+            feedback: {
+              type: 'test-schedule-slot-submitted',
+              data: {
+                ...lastLog.feedback.data,
+                submission,
+              },
+            },
+            message: 'Test Submitted',
+          });
+        }
       },
     );
 
@@ -571,6 +350,55 @@ export class DeveloperHiringActionService {
         }
       }
     });
+  }
+
+  async submitTestFiles(
+    testId: OrganizationTestEntity['id'],
+    candidateId: PipelineCandidateEntity['id'],
+    files: Array<any>,
+  ): Promise<string> {
+    if (!files.length) throw new BadRequestException('Files are required');
+
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: {
+        logs: true,
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
+      },
+    });
+
+    if (!candidate) throw new BadRequestException('Candidate is required');
+
+    const test = await this.organizationTestRepository.findOne({
+      where: { id: testId },
+    });
+
+    if (!test) throw new BadRequestException('Test is required');
+
+    const lastLog = candidate.logs[candidate.logs.length - 1];
+
+    if (
+      lastLog.status !== 'test_scheduled' ||
+      !(lastLog.feedback?.type.includes('slot') && lastLog.feedback?.data) ||
+      lastLog.feedback?.data?.testId !== Number(test.id)
+    ) {
+      throw new BadRequestException(
+        'Candidate is not in test scheduled status',
+      );
+    }
+
+    const file = files[0];
+    try {
+      const fileLocation = await this.s3UploaderService.uploadFile(file);
+
+      return fileLocation;
+    } catch (err) {
+      throw new BadRequestException('Failed to upload file');
+    }
   }
 
   private transactionalRepositories(entityManager: EntityManager) {

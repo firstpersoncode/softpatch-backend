@@ -509,6 +509,11 @@ export class AgencyHiringService {
     ) {
       pipeline = await this.pipelineRepository.findOne({
         where: { id: pipelineId, organization: { id: organization.id } },
+        relations: {
+          candidates: {
+            developer: true,
+          },
+        },
       });
     } else {
       pipeline = await this.pipelineRepository.findOne({
@@ -517,6 +522,11 @@ export class AgencyHiringService {
           organization: { id: organization.id },
           owner: { id: agency.id },
         },
+        relations: {
+          candidates: {
+            developer: true,
+          },
+        },
       });
     }
 
@@ -524,9 +534,24 @@ export class AgencyHiringService {
       throw new NotFoundException('Agency is not owner of this pipeline');
     }
 
-    await this.pipelineRepository.update(
-      { id: pipeline.id },
-      { finished: true, finished_at: pipeline.finished_at ?? new Date() },
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const { pipelineRepository, scheduleSlotRepository } =
+          this.transactionalRepositories(entityManager);
+
+        await pipelineRepository.update(
+          { id: pipeline.id },
+          { finished: true, finished_at: pipeline.finished_at ?? new Date() },
+        );
+
+        const candidates = pipeline.candidates;
+
+        for (const candidate of candidates) {
+          await scheduleSlotRepository.delete({
+            developer: { id: candidate.developer.id },
+          });
+        }
+      },
     );
   }
 
@@ -1352,6 +1377,8 @@ export class AgencyHiringService {
         this.pipelineCandidateNoteFileRepository.transactional(entityManager),
       clientJobRepository:
         this.clientJobRepository.transactional(entityManager),
+      scheduleSlotRepository:
+        this.scheduleSlotRepository.transactional(entityManager),
     };
   }
 }

@@ -29,7 +29,7 @@ import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
 import { SendgridService } from 'src/services/sendgrid.service';
 import { MailDataRequired } from '@sendgrid/mail';
-import * as schedule from 'node-schedule';
+import { ScheduleSlotRepository } from 'src/entities/schedule/schedule_slot.entity';
 
 @Injectable()
 export class AgencyHiringActionService {
@@ -43,6 +43,7 @@ export class AgencyHiringActionService {
     private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly sendgridService: SendgridService,
+    private readonly scheduleSlotRepository: ScheduleSlotRepository,
   ) {}
 
   async updateCandidateStatus(
@@ -81,6 +82,9 @@ export class AgencyHiringActionService {
 
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, pipeline: { id: pipelineId } },
+      relations: {
+        logs: true,
+      },
     });
 
     if (!candidate) {
@@ -93,6 +97,7 @@ export class AgencyHiringActionService {
           pipelineCandidateStatusRepository,
           // pipelineCandidateRepository,
           pipelineCandidateNoteRepository,
+          scheduleSlotRepository,
         } = this.transactionalRepositories(entityManager);
 
         await pipelineCandidateStatusRepository.save({
@@ -101,6 +106,21 @@ export class AgencyHiringActionService {
           owner: session.user,
           message: STATUS_MESSAGES[status],
         });
+
+        const slotLogs = candidate.logs.filter(
+          (log) => log.feedback?.type && log.feedback.type.includes('slot'),
+        );
+
+        if (slotLogs.length) {
+          for (const log of slotLogs) {
+            const scheduledSlotId = log.feedback.data.schedule_slot_id;
+            if (scheduledSlotId) {
+              await scheduleSlotRepository.delete({
+                id: scheduledSlotId,
+              });
+            }
+          }
+        }
 
         // candidate.status = logStatus;
         // candidate.logs = [...candidate.logs, logStatus];
@@ -454,6 +474,8 @@ export class AgencyHiringActionService {
         this.pipelineCandidateNoteFileRepository.transactional(entityManager),
       clientJobRepository:
         this.clientJobRepository.transactional(entityManager),
+      scheduleSlotRepository:
+        this.scheduleSlotRepository.transactional(entityManager),
     };
   }
 }

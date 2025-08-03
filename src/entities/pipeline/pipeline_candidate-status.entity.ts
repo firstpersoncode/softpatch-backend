@@ -74,10 +74,9 @@ export class PipelineCandidateStatusEntity {
       | 'job-read'
       | 'screening-schedule'
       | 'screening-schedule-slot'
-      | 'msisdn-candidate'
       | 'test-schedule'
       | 'test-schedule-slot'
-      | 'test-submitted'
+      | 'test-schedule-slot-submitted'
       | 'interview-schedule'
       | 'interview-schedule-slot';
     data: any;
