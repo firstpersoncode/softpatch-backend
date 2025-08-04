@@ -52,17 +52,17 @@ export class AgencyAuthService {
           registered_at: now,
         });
 
-        await agencyRoleRepository.save({
-          agency: newUser,
-          role: 'leader',
-        });
-
         const session = await sessionRepository.save({
           user: newUser,
           signed_at: now,
         });
 
-        await agencyRepository.save({ user: newUser });
+        const agency = await agencyRepository.save({ user: newUser });
+
+        await agencyRoleRepository.save({
+          agency,
+          role: 'leader',
+        });
 
         const maxAge = 60 * 60 * 24 * 30;
 
