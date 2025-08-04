@@ -37,8 +37,12 @@ export class DeveloperAuthService {
 
     return this.entityTransactionService.transaction<TokenDto>(
       async (entityManager) => {
-        const { userRepository, sessionRepository, developerRepository } =
-          this.transactionalRepositories(entityManager);
+        const {
+          userRepository,
+          sessionRepository,
+          developerRepository,
+          authRepository,
+        } = this.transactionalRepositories(entityManager);
 
         const newUser = await userRepository.save({
           username: body.username,
@@ -50,6 +54,12 @@ export class DeveloperAuthService {
         const session = await sessionRepository.save({
           user: newUser,
           signed_at: now,
+        });
+
+        await authRepository.save({
+          session,
+          state: 'signin',
+          requested_at: now,
         });
 
         await developerRepository.save({ user: newUser });

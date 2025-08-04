@@ -43,6 +43,7 @@ export class AgencyAuthService {
           sessionRepository,
           agencyRepository,
           agencyRoleRepository,
+          authRepository,
         } = this.transactionalRepositories(entityManager);
 
         const newUser = await userRepository.save({
@@ -55,6 +56,12 @@ export class AgencyAuthService {
         const session = await sessionRepository.save({
           user: newUser,
           signed_at: now,
+        });
+
+        await authRepository.save({
+          session,
+          state: 'signin',
+          requested_at: now,
         });
 
         const agency = await agencyRepository.save({ user: newUser });
