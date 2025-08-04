@@ -26,11 +26,11 @@ import {
 } from 'src/entities/pipeline/pipeline_candidate-note.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
+
 import { ClientEntity } from 'src/entities/client/client.entity';
 import { DeveloperEmploymentRepository } from 'src/entities/developer/developer_employment.entity';
 import { ScheduleSlotRepository } from 'src/entities/schedule/schedule_slot.entity';
+import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class ClientHiringActionService {
@@ -43,7 +43,7 @@ export class ClientHiringActionService {
     private readonly s3UploaderService: S3UploaderService,
     private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly developerEmploymentRepository: DeveloperEmploymentRepository,
     private readonly scheduleSlotRepository: ScheduleSlotRepository,
   ) {}
@@ -109,6 +109,7 @@ export class ClientHiringActionService {
           status,
           owner: session.user,
           message: STATUS_MESSAGES[status],
+          feedback: {},
         });
 
         const slotLogs = candidate.logs.filter(
@@ -570,6 +571,7 @@ export class ClientHiringActionService {
           owner: session.user,
           status: 'hired',
           message: 'Onboarding notification sent',
+          feedback: {},
         });
       },
     );
@@ -598,7 +600,7 @@ export class ClientHiringActionService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }

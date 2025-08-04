@@ -22,9 +22,8 @@ import {
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
 import { AgencyRoleRepository } from 'src/entities/agency/agency_role.entity';
+import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class AgencyOrganizationService {
@@ -33,7 +32,7 @@ export class AgencyOrganizationService {
     private readonly agencyRoleRepository: AgencyRoleRepository,
     private readonly organizationRepository: OrganizationRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
   ) {}
 
   async getOrganization(
@@ -328,7 +327,7 @@ export class AgencyOrganizationService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }

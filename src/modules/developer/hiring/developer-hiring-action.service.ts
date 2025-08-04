@@ -9,10 +9,11 @@ import {
 } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
 import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
-import { ClientJobEntity } from 'src/entities/client/client_job.entity';
+import {
+  ClientJobEntity,
+  ClientJobRepository,
+} from 'src/entities/client/client_job.entity';
 import { AgencyRepository } from 'src/entities/agency/agency.entity';
 import * as schedule from 'node-schedule';
 import {
@@ -20,6 +21,7 @@ import {
   OrganizationTestRepository,
 } from 'src/entities/organization/organization_test.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
+import { ResendService } from 'src/services/resend.service';
 @Injectable()
 export class DeveloperHiringActionService {
   constructor(
@@ -28,9 +30,10 @@ export class DeveloperHiringActionService {
     private readonly developerProfileRepository: DeveloperProfileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly agencyRepository: AgencyRepository,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly organizationTestRepository: OrganizationTestRepository,
     private readonly s3UploaderService: S3UploaderService,
+    private readonly clientJobRepository: ClientJobRepository,
   ) {}
 
   // actions
@@ -74,46 +77,40 @@ export class DeveloperHiringActionService {
     //   }
     // }
 
-    const reachedOut = await this.pipelineCandidateStatusRepository.findOne({
-      where: {
-        candidate: { id: candidateId },
-        status: 'reached_out',
-        // feedback: { type: 'job-read', data: { job: jobId } },
-      },
-      relations: {
-        candidate: {
-          logs: true,
-        },
-      },
-      order: {
-        candidate: {
-          logs: {
-            created_at: 'ASC',
-          },
-        },
-      },
-    });
-
-    const lastRead =
-      reachedOut?.feedback?.type === 'job-read' &&
-      reachedOut.feedback.data?.job === jobId;
-
-    if (lastRead) {
-      throw new BadRequestException(
-        'Candidate has already read the job description',
-      );
-    }
-
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, job: { id: jobId } },
       relations: {
         pipeline: {
           organization: true,
         },
+        logs: true,
+      },
+      order: {
+        logs: {
+          created_at: 'ASC',
+        },
       },
     });
 
     if (!candidate) throw new BadRequestException('Candidate is required');
+
+    const job = await this.clientJobRepository.findOne({
+      where: { id: jobId },
+    });
+
+    if (!job) throw new BadRequestException('Job is required');
+
+    const lastLog = candidate.logs[candidate.logs.length - 1];
+    const hasRead =
+      lastLog.status === 'reached_out' &&
+      lastLog.feedback?.type === 'job-read' &&
+      lastLog.feedback?.data?.job === jobId;
+
+    if (hasRead) {
+      throw new BadRequestException(
+        'Candidate has already read the job description',
+      );
+    }
 
     const pipeline = candidate.pipeline;
     const organization = pipeline.organization;
@@ -139,28 +136,27 @@ export class DeveloperHiringActionService {
           message: 'Candidate has read and applied to the job',
         });
 
-        if (candidate.logs.length > 1) {
-          const STATUS_MESSAGES = {
-            screening_scheduled: 'Change Candidate status to "Screening"',
-            test_scheduled: 'Change Candidate status to "Skill Test"',
-            shortlisted: 'Change Candidate status to "Shortlisted"',
-            interview_scheduled:
-              'Change Candidate status to "Client Interview"',
-          };
+        // if (candidate.logs.length > 1) {
+        //   const STATUS_MESSAGES = {
+        //     screening_scheduled: 'Change Candidate status to "Screening"',
+        //     test_scheduled: 'Change Candidate status to "Skill Test"',
+        //     shortlisted: 'Change Candidate status to "Shortlisted"',
+        //     interview_scheduled:
+        //       'Change Candidate status to "Client Interview"',
+        //   };
 
-          const lastLog = candidate.logs[candidate.logs.length - 1];
-          if (
-            !['candidate', 'reached_out', 'hired', 'rejected'].includes(
-              lastLog.status,
-            )
-          ) {
-            await pipelineCandidateStatusRepository.save({
-              candidate,
-              status: lastLog.status,
-              message: STATUS_MESSAGES[lastLog.status],
-            });
-          }
-        }
+        //   if (
+        //     !['candidate', 'reached_out', 'hired', 'rejected'].includes(
+        //       lastLog.status,
+        //     )
+        //   ) {
+        //     await pipelineCandidateStatusRepository.save({
+        //       candidate,
+        //       status: lastLog.status,
+        //       message: STATUS_MESSAGES[lastLog.status],
+        //     });
+        //   }
+        // }
 
         // candidate.status = logStatus;
         // candidate.logs = [...candidate.logs, logStatus];
@@ -206,7 +202,7 @@ export class DeveloperHiringActionService {
     schedule.scheduleJob(executeTime, async () => {
       for (const template of templates) {
         try {
-          await this.sendgridService.send(template as MailDataRequired);
+          await this.resendService.send(template);
           await new Promise((resolve) => setTimeout(resolve, 1000));
         } catch (err) {
           // throw new InternalServerErrorException(err.message);
@@ -341,7 +337,7 @@ export class DeveloperHiringActionService {
     schedule.scheduleJob(executeTime, async () => {
       for (const template of templates) {
         try {
-          await this.sendgridService.send(template as MailDataRequired);
+          await this.resendService.send(template);
           await new Promise((resolve) => setTimeout(resolve, 1000));
         } catch (err) {
           // throw new InternalServerErrorException(err.message);

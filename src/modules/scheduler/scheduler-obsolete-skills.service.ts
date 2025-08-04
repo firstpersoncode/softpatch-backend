@@ -2,12 +2,11 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import * as schedule from 'node-schedule';
 import { NotificationRepository } from 'src/entities/notification.entity';
 import { UserRepository } from 'src/entities/user.entity';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
 import { EntityManager } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { DeveloperSkillRepository } from 'src/entities/developer/developer_skill.entity';
 import { subDays } from 'date-fns';
+import { ResendService } from 'src/services/resend.service';
 
 // Constants
 const SCHEDULER_CONFIG = {
@@ -61,7 +60,7 @@ export class SchedulerObsoleteSkillsService
     private readonly userRepository: UserRepository,
     private readonly developerSkillRepository: DeveloperSkillRepository,
     private readonly notificationRepository: NotificationRepository,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly entityTransactionService: EntityTransactionService,
   ) {}
 
@@ -269,7 +268,7 @@ export class SchedulerObsoleteSkillsService
     );
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }

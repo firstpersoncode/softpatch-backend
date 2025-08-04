@@ -31,7 +31,6 @@
     "@nestjs/platform-express": "^10.0.0",
     "@nestjs/swagger": "^7.3.0",
     "@nestjs/typeorm": "^10.0.1",
-    "@sendgrid/mail": "^8.1.1",
     "aws-sdk": "^2.1678.0",
     "axios": "^1.7.4",
     "bcryptjs": "^2.4.3",
@@ -46,6 +45,7 @@
     "pdf-parse": "^1.1.1",
     "pg": "^8.11.3",
     "reflect-metadata": "^0.1.13",
+    "resend": "^3.5.0",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.0",
     "typeorm": "^0.3.20"

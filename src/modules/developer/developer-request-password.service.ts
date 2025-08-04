@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
@@ -13,14 +9,13 @@ import {
 } from 'src/dtos/auth.dtos';
 import { generateOTP } from 'src/utils/helper';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
 import { JWTService } from 'src/services/jwt.service';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { add, isAfter } from 'date-fns';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { AuthRepository } from 'src/entities/auth.entity';
+import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class DeveloperRequestPasswordService {
@@ -29,7 +24,7 @@ export class DeveloperRequestPasswordService {
     private readonly userRepository: UserRepository,
     private readonly authRepository: AuthRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly jwtService: JWTService,
   ) {}
 
@@ -110,7 +105,7 @@ export class DeveloperRequestPasswordService {
         };
 
         try {
-          await this.sendgridService.send(emailTemplate as MailDataRequired);
+          await this.resendService.send(emailTemplate);
         } catch (err) {
           console.error(err.message);
         }

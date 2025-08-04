@@ -27,9 +27,8 @@ import {
 } from 'src/entities/pipeline/pipeline_candidate-note.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
 import { ScheduleSlotRepository } from 'src/entities/schedule/schedule_slot.entity';
+import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class AgencyHiringActionService {
@@ -42,7 +41,7 @@ export class AgencyHiringActionService {
     private readonly s3UploaderService: S3UploaderService,
     private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly scheduleSlotRepository: ScheduleSlotRepository,
   ) {}
 
@@ -105,6 +104,7 @@ export class AgencyHiringActionService {
           status,
           owner: session.user,
           message: STATUS_MESSAGES[status],
+          feedback: {},
         });
 
         const slotLogs = candidate.logs.filter(
@@ -271,6 +271,13 @@ export class AgencyHiringActionService {
           status: 'reached_out',
           owner: session.user,
           message: 'Reached out email sent',
+          feedback: {
+            type: 'job-unread',
+            data: {
+              job: candidate.job.id,
+              date: new Date(),
+            },
+          },
         });
 
         // candidate.status = logStatus;
@@ -281,7 +288,7 @@ export class AgencyHiringActionService {
     );
 
     const developer = candidate.developer;
-    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/jobs/${candidate.job.id}?candidate=${candidate.id}`;
+    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/jobs/${candidate.job.id}?candidate=${candidate.id}`;
     const body = message.body.replace('[jobLink]', jobLink);
 
     const emailTemplate = {
@@ -301,7 +308,7 @@ export class AgencyHiringActionService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -350,6 +357,7 @@ export class AgencyHiringActionService {
           owner: session.user,
           status: 'shortlisted',
           message: 'Shortlisted notification sent',
+          feedback: {},
         });
       },
     );
@@ -378,7 +386,7 @@ export class AgencyHiringActionService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -427,13 +435,14 @@ export class AgencyHiringActionService {
           owner: session.user,
           status: 'rejected',
           message: 'Rejected notification sent',
+          feedback: {},
         });
       },
     );
 
     const clientCompany = job.client?.profile?.company_name;
 
-    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/jobs`;
+    const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/jobs`;
     const body = message.body.replace('[jobLink]', jobLink);
 
     const emailTemplate = {
@@ -455,7 +464,7 @@ export class AgencyHiringActionService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }

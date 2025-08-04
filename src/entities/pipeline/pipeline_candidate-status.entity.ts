@@ -15,7 +15,6 @@ import { UserEntity } from '../user.entity';
 import { AgencyEntity } from '../agency/agency.entity';
 import { ClientEntity } from '../client/client.entity';
 import { DeveloperEntity } from '../developer/developer.entity';
-
 @Entity({ name: 'pipeline_candidate_statuses' })
 export class PipelineCandidateStatusEntity {
   @PrimaryGeneratedColumn()
@@ -71,6 +70,7 @@ export class PipelineCandidateStatusEntity {
   })
   feedback: {
     type:
+      | 'job-unread'
       | 'job-read'
       | 'screening-schedule'
       | 'screening-schedule-slot'

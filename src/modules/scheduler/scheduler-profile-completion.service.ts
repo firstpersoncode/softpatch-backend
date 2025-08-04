@@ -3,12 +3,11 @@ import * as schedule from 'node-schedule';
 import { DeveloperRepository } from 'src/entities/developer/developer.entity';
 import { NotificationRepository } from 'src/entities/notification.entity';
 import { UserRepository } from 'src/entities/user.entity';
-import { SendgridService } from 'src/services/sendgrid.service';
 import { DeveloperProfileService } from 'src/modules/developer/developer-profile.service';
-import { MailDataRequired } from '@sendgrid/mail';
 import { And, EntityManager, ILike, IsNull, LessThan, Not } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { subDays } from 'date-fns';
+import { ResendService } from 'src/services/resend.service';
 
 // Constants
 const SCHEDULER_CONFIG = {
@@ -52,7 +51,7 @@ export class SchedulerProfileCompletionService
     private readonly userRepository: UserRepository,
     private readonly developerRepository: DeveloperRepository,
     private readonly notificationRepository: NotificationRepository,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly developerProfileService: DeveloperProfileService,
     private readonly entityTransactionService: EntityTransactionService,
   ) {}
@@ -204,7 +203,7 @@ export class SchedulerProfileCompletionService
 
     const emailTemplate = this.buildEmailTemplate(user, notification);
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }

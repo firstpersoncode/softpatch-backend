@@ -6,7 +6,6 @@ import { DeveloperGoogleAuthService } from './developer-google-auth.service';
 import { DeveloperLinkedInAuthService } from './developer-linkedin-auth.service';
 import { DeveloperRequestPasswordService } from './developer-request-password.service';
 import { JWTService } from 'src/services/jwt.service';
-import { SendgridService } from 'src/services/sendgrid.service';
 import { DeveloperProfileService } from './developer-profile.service';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
@@ -48,6 +47,7 @@ import { DeveloperAgencyTestController } from './agency-test/developer-agency-te
 import { DeveloperScheduleController } from './schedule/developer-schedule.controller';
 import { DeveloperTestController } from './test/developer-test.controller';
 import { DeveloperHiringController } from './hiring/developer-hiring.controller';
+import { ResendService } from 'src/services/resend.service';
 
 const ENTITIES = [
   UserEntity,
@@ -101,7 +101,7 @@ const SERVICES = [
 
 const ADD_ONS = [
   EntityTransactionService,
-  SendgridService,
+  ResendService,
   JWTService,
   S3UploaderService,
   // ZohoMiddlewareService,

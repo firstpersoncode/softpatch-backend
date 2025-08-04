@@ -4,6 +4,8 @@ import {
   CreateDateColumn,
   Column,
   ManyToOne,
+  OneToOne,
+  JoinColumn,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,6 +13,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { DeveloperEntity } from '../developer/developer.entity';
 import { ScheduleEntity } from './schedule.entity';
+import { PipelineCandidateStatusEntity } from '../pipeline/pipeline_candidate-status.entity';
 
 @Entity({ name: 'schedule_slots' })
 export class ScheduleSlotEntity {
@@ -28,10 +31,16 @@ export class ScheduleSlotEntity {
   })
   schedule: ScheduleEntity;
 
-  @ManyToOne(() => DeveloperEntity, (developer) => developer.schedule_slots, {
+  @ManyToOne(() => DeveloperEntity, {
     onDelete: 'CASCADE',
   })
   developer: DeveloperEntity;
+
+  @OneToOne(() => PipelineCandidateStatusEntity, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn()
+  log: PipelineCandidateStatusEntity;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

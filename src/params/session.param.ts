@@ -133,9 +133,6 @@ class ParseSessionPipe implements PipeTransform {
             history: { tags: true, skillTest: { frameworks: true } },
             framework: true,
           },
-          schedule_slots: {
-            schedule: true,
-          },
         },
         order: {
           educations: {

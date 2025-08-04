@@ -1,7 +1,6 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { EntityManager, ILike } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { S3UploaderService } from 'src/services/s3-uploader.service';
 import {
   FrameworkEntity,
   FrameworkRepository,
@@ -16,7 +15,6 @@ export class AdminCustomFrameworkService {
   constructor(
     private readonly frameworkRepository: FrameworkRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly s3UploaderService: S3UploaderService,
     private readonly developerExperienceRepository: DeveloperExperienceRepository,
     private readonly developerProjectRepository: DeveloperProjectRepository,
     private readonly clientJobRepository: ClientJobRepository,

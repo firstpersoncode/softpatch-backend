@@ -67,6 +67,7 @@ export class AgencyController {
     }
   > {
     delete session.user.password;
+    if (session.auth?.code) delete session.auth.code;
     return session;
   }
 

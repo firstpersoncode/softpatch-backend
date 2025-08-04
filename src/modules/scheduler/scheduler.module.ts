@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { SendgridService } from 'src/services/sendgrid.service';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { AuthEntity, AuthRepository } from 'src/entities/auth.entity';
@@ -25,6 +24,7 @@ import { DeveloperProfileService } from '../developer/developer-profile.service'
 import { SchedulerProfileCompletionService } from './scheduler-profile-completion.service';
 import { SchedulerObsoleteSkillsService } from './scheduler-obsolete-skills.service';
 import { SchedulerNewSkillTestsService } from './scheduler-new-skill-tests.service';
+import { ResendService } from 'src/services/resend.service';
 
 const ENTITIES = [
   UserEntity,
@@ -61,7 +61,7 @@ const SERVICES = [
   DeveloperProfileService,
 ];
 
-const ADD_ONS = [EntityTransactionService, SendgridService];
+const ADD_ONS = [EntityTransactionService, ResendService];
 
 @Module({
   imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],

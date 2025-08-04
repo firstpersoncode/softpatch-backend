@@ -3,7 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyController } from './agency.controller';
 import { AgencyAuthService } from './agency-auth.service';
 import { JWTService } from 'src/services/jwt.service';
-import { SendgridService } from 'src/services/sendgrid.service';
 import { AgencyRequestPasswordService } from './agency-request-password.service';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
@@ -46,6 +45,7 @@ import { AgencyHiringController } from './hiring/agency-hiring.controller';
 import { AgencyOrganizationController } from './organization/agency-organization.controller';
 import { AgencyScheduleController } from './schedule/agency-schedule.controller';
 import { AgencyTestController } from './test/agency-test.controller';
+import { ResendService } from 'src/services/resend.service';
 
 const ENTITIES = [
   UserEntity,
@@ -98,7 +98,7 @@ const SERVICES = [
 
 const ADD_ONS = [
   EntityTransactionService,
-  SendgridService,
+  ResendService,
   JWTService,
   S3UploaderService,
   // ZohoMiddlewareService,

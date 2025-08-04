@@ -7,8 +7,6 @@ import { EntityManager, In } from 'typeorm';
 import { AdminEntity, AdminRepository } from 'src/entities/admin/admin.entity';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
 import {
   AgencyEntity,
   AgencyRepository,
@@ -29,6 +27,7 @@ import {
   ClientEntity,
   ClientRepository,
 } from 'src/entities/client/client.entity';
+import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class AdminUsersService {
@@ -41,7 +40,7 @@ export class AdminUsersService {
     private readonly agencyRepository: AgencyRepository,
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -330,7 +329,7 @@ export class AdminUsersService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -413,7 +412,7 @@ export class AdminUsersService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -503,7 +502,7 @@ export class AdminUsersService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -588,7 +587,7 @@ export class AdminUsersService {
       `,
     };
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       throw new InternalServerErrorException(err.message);
     }

@@ -48,6 +48,14 @@ const environment = [
     name: 'SENDGRID_VALID_SENDER',
     value: process.env.SENDGRID_VALID_SENDER,
   },
+  {
+    name: 'RESEND_API_KEY',
+    value: process.env.RESEND_API_KEY,
+  },
+  {
+    name: 'RESEND_VALID_SENDER',
+    value: process.env.RESEND_VALID_SENDER,
+  },
   { name: 'ALLOWED_ORIGINS', value: process.env.ALLOWED_ORIGINS },
   { name: 'BUILD_NUMBER', value: ciImageTag },
   { name: 'APP_ENVIRONMENT', value: process.env.APP_ENVIRONMENT },

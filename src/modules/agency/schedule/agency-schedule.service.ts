@@ -28,17 +28,16 @@ import {
   PipelineCandidateStatusEntity,
   PipelineCandidateStatusRepository,
 } from 'src/entities/pipeline/pipeline_candidate-status.entity';
-import { MailDataRequired } from '@sendgrid/mail';
-import { SendgridService } from 'src/services/sendgrid.service';
 import { OrganizationTestRepository } from 'src/entities/organization/organization_test.entity';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
+import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class AgencyScheduleService {
   constructor(
     private readonly entityTransactionService: EntityTransactionService,
     private readonly scheduleRepository: ScheduleRepository,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
     private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
     private readonly scheduleSlotRepository: ScheduleSlotRepository,
@@ -261,9 +260,19 @@ export class AgencyScheduleService {
       });
 
       schedule.selected_slots = schedule.selected_slots.map((slot) => {
-        const candidate = candidates.find(
-          (candidate) => candidate.developer.id === slot.developer.id,
-        );
+        const candidate = candidates.find((candidate) => {
+          const matchedDeveloper = candidate.developer.id === slot.developer.id;
+
+          const logs = candidate.logs.filter((log) => {
+            return !!log.feedback?.type && log.feedback.type.includes('slot');
+          });
+
+          const matchedLogs = logs.some((log) => {
+            return log.feedback?.data?.schedule_slot_id === slot.id;
+          });
+
+          return matchedDeveloper && matchedLogs;
+        });
         return { ...slot, candidate };
       });
     }
@@ -615,7 +624,7 @@ export class AgencyScheduleService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -752,7 +761,7 @@ export class AgencyScheduleService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -876,7 +885,7 @@ export class AgencyScheduleService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -1028,7 +1037,7 @@ export class AgencyScheduleService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }

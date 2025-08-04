@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { SendgridService } from 'src/services/sendgrid.service';
 import { JWTService } from 'src/services/jwt.service';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
@@ -37,6 +36,7 @@ import { ClientJobController } from './job/client-job.controller';
 import { ClientHiringController } from './hiring/client-hiring.controller';
 import { ClientScheduleController } from './schedule/client-schedule.controller';
 import { ClientEmployeesController } from './employees/client-employees.controller';
+import { ResendService } from 'src/services/resend.service';
 
 const ENTITIES = [
   UserEntity,
@@ -83,7 +83,7 @@ const SERVICES = [
 
 const ADD_ONS = [
   EntityTransactionService,
-  SendgridService,
+  ResendService,
   JWTService,
   // ZohoMiddlewareService,
   S3UploaderService,

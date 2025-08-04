@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AdminController } from './admin.controller';
-import { SendgridService } from 'src/services/sendgrid.service';
 import { AdminAuthService } from './admin-auth.service';
 import { AdminRequestPasswordService } from './admin-request-password.service';
 import { AdminUsersService } from './admin-users.service';
@@ -30,6 +29,7 @@ import {
 } from 'src/entities/framework.entity';
 import { AdminFrameworkService } from './admin-framework.service';
 import { AdminCustomFrameworkService } from './admin-custom-framework.service';
+import { ResendService } from 'src/services/resend.service';
 
 const ENTITIES = [
   UserEntity,
@@ -71,7 +71,7 @@ const SERVICES = [
 const ADD_ONS = [
   S3UploaderService,
   EntityTransactionService,
-  SendgridService,
+  ResendService,
   JWTService,
   // ZohoMiddlewareService,
 ];

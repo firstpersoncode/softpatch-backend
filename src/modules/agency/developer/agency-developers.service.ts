@@ -1,13 +1,7 @@
-import {
-  UnauthorizedException,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
-import { SendgridService } from 'src/services/sendgrid.service';
-import { MailDataRequired } from '@sendgrid/mail';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import {
   DeveloperEntity,
@@ -19,6 +13,7 @@ import { EntityTransactionService } from 'src/services/entity-transaction.servic
 import { DevelopersFiltersDto, InvitedDeveloperDto } from '../agency.dtos';
 import { OrganizationRepository } from 'src/entities/organization/organization.entity';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
+import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class AgencyDevelopersService {
@@ -27,7 +22,7 @@ export class AgencyDevelopersService {
     private readonly userRepository: UserRepository,
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly organizationRepository: OrganizationRepository,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
@@ -406,7 +401,7 @@ export class AgencyDevelopersService {
     };
 
     try {
-      await this.sendgridService.send(emailTemplate as MailDataRequired);
+      await this.resendService.send(emailTemplate);
     } catch (err) {
       console.error(err.message);
     }
@@ -464,7 +459,7 @@ export class AgencyDevelopersService {
         `,
       };
       try {
-        await this.sendgridService.send(emailTemplate as MailDataRequired);
+        await this.resendService.send(emailTemplate);
       } catch (err) {
         console.error(err.message);
       }

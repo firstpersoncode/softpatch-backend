@@ -33,9 +33,8 @@ import { OrganizationTestRepository } from 'src/entities/organization/organizati
 import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
 import { scheduleJob } from 'node-schedule';
-import { MailDataRequired } from '@sendgrid/mail';
-import { SendgridService } from 'src/services/sendgrid.service';
 import { AgencyRepository } from 'src/entities/agency/agency.entity';
+import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class DeveloperScheduleService {
@@ -48,7 +47,7 @@ export class DeveloperScheduleService {
     private readonly organizationTestRepository: OrganizationTestRepository,
     private readonly developerProfileRepository: DeveloperProfileRepository,
     private readonly pipelineRepository: PipelineRepository,
-    private readonly sendgridService: SendgridService,
+    private readonly resendService: ResendService,
     private readonly agencyRepository: AgencyRepository,
   ) {}
 
@@ -321,7 +320,7 @@ export class DeveloperScheduleService {
           end_at: slot.end_at,
         });
 
-        await pipelineCandidateStatusRepository.save({
+        const log = await pipelineCandidateStatusRepository.save({
           candidate,
           owner: session.user,
           status: lastLog.status,
@@ -329,17 +328,11 @@ export class DeveloperScheduleService {
             type: (feedbackType +
               '-slot') as PipelineCandidateStatusEntity['feedback']['type'],
             data: {
+              ...lastLog.feedback.data,
               slot: {
                 start_at: slot.start_at,
                 end_at: slot.end_at,
               },
-              testId: lastLog.feedback?.data?.testId,
-              method: lastLog.feedback?.data?.method,
-              job: lastLog.feedback?.data?.job,
-              timezone: lastLog.feedback?.data?.timezone,
-              link: lastLog.feedback?.data?.link,
-              agency_id: lastLog.feedback?.data?.agency_id,
-              client_id: lastLog.feedback?.data?.client_id,
               schedule_id: schedule.id,
               schedule_slot_id: scheduleSlot.id,
               message: feedback.message,
@@ -347,6 +340,10 @@ export class DeveloperScheduleService {
             },
           },
           message: STATUS_MESSAGES[lastLog.status],
+        });
+
+        await scheduleSlotRepository.update(scheduleSlot.id, {
+          log,
         });
 
         if (feedback.msisdn) {
@@ -400,7 +397,7 @@ export class DeveloperScheduleService {
       scheduleJob(executeTime, async () => {
         for (const template of templates) {
           try {
-            await this.sendgridService.send(template as MailDataRequired);
+            await this.resendService.send(template);
             await new Promise((resolve) => setTimeout(resolve, 1000));
           } catch (err) {
             // throw new InternalServerErrorException(err.message);
@@ -432,7 +429,7 @@ export class DeveloperScheduleService {
       };
 
       try {
-        await this.sendgridService.send(emailTemplate as MailDataRequired);
+        await this.resendService.send(emailTemplate);
       } catch (err) {
         console.log(err.message);
       }
@@ -551,7 +548,7 @@ export class DeveloperScheduleService {
         scheduleJob(executeTime, async () => {
           for (const template of templates) {
             try {
-              await this.sendgridService.send(template as MailDataRequired);
+              await this.resendService.send(template);
               await new Promise((resolve) => setTimeout(resolve, 1000));
             } catch (err) {
               // throw new InternalServerErrorException(err.message);
@@ -583,7 +580,7 @@ export class DeveloperScheduleService {
         };
 
         try {
-          await this.sendgridService.send(emailTemplate as MailDataRequired);
+          await this.resendService.send(emailTemplate);
         } catch (err) {
           console.log(err.message);
         }
