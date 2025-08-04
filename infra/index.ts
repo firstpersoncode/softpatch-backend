@@ -346,7 +346,8 @@ const service = new aws.ecs.Service(
     name: `${namespace}-service`,
     cluster: cluster.arn,
     taskDefinition: taskDefinition.arn,
-    desiredCount: stack === 'production' ? 3 : 1,
+    desiredCount: 1,
+    // desiredCount: stack === 'production' ? 3 : 1,
     launchType: 'FARGATE',
     platformVersion: 'LATEST',
     networkConfiguration: {
