@@ -266,7 +266,7 @@ const alb = new aws.lb.LoadBalancer(`${namespace}-alb`, {
   loadBalancerType: 'application',
   securityGroups: [ecsSecurityGroup.id],
   subnets,
-  enableDeletionProtection: stack === 'production',
+  // enableDeletionProtection: stack === 'production',
   tags: {
     Name: `${namespace}-alb`,
     Environment: stack,
