@@ -146,28 +146,27 @@ const ecsSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-sg`, {
       protocol: 'tcp',
       fromPort: appPort,
       toPort: appPort,
-      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port appPort
+      cidrBlocks: ['0.0.0.0/0'], // Allow ALB to reach ECS
     },
     {
       protocol: 'tcp',
       fromPort: 80,
       toPort: 80,
-      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port 80
+      cidrBlocks: ['0.0.0.0/0'], // HTTP redirect
     },
     {
       protocol: 'tcp',
       fromPort: 443,
       toPort: 443,
-      cidrBlocks: ['0.0.0.0/0'], // Allow incoming traffic on port 443
+      cidrBlocks: ['0.0.0.0/0'], // HTTPS
     },
-    // Add more ingress rules as needed
   ],
   egress: [
     {
       protocol: '-1',
       fromPort: 0,
       toPort: 0,
-      cidrBlocks: ['0.0.0.0/0'], // Allow outgoing traffic to anywhere
+      cidrBlocks: ['0.0.0.0/0'],
     },
   ],
 });
@@ -266,7 +265,7 @@ const alb = new aws.lb.LoadBalancer(`${namespace}-alb`, {
   loadBalancerType: 'application',
   securityGroups: [ecsSecurityGroup.id],
   subnets,
-  // enableDeletionProtection: stack === 'production',
+  enableDeletionProtection: stack === 'production',
   tags: {
     Name: `${namespace}-alb`,
     Environment: stack,
@@ -374,12 +373,37 @@ const service = new aws.ecs.Service(
     healthCheckGracePeriodSeconds: 120,
     // Deployment configuration
     deploymentMaximumPercent: 200,
-    deploymentMinimumHealthyPercent: 50,
+    deploymentMinimumHealthyPercent: 100,
     // Enable service discovery and monitoring
     enableExecuteCommand: true,
   },
   { dependsOn: [listener, taskDefinition] },
 );
+
+if (stack === 'production') {
+  // Add HTTP listener that redirects to HTTPS
+  new aws.lb.Listener(
+    `${namespace}-http-listener`,
+    {
+      loadBalancerArn: alb.arn,
+      port: 80,
+      protocol: 'HTTP',
+      defaultActions: [
+        {
+          type: 'redirect',
+          redirect: {
+            port: '443',
+            protocol: 'HTTPS',
+            statusCode: 'HTTP_301',
+          },
+        },
+      ],
+    },
+    {
+      dependsOn: [alb, targetGroup],
+    },
+  );
+}
 
 if (stack === 'production') {
   // Add Auto Scaling for ECS service (PRODUCTION ONLY)
@@ -430,6 +454,62 @@ if (stack === 'production') {
 } else {
   // Staging environment - No auto-scaling, fixed task count
   console.log(`Auto-scaling disabled for ${stack} environment`);
+}
+
+if (stack === 'production') {
+  // Add WAF Web ACL
+  const webAcl = new aws.wafv2.WebAcl(`${namespace}-waf`, {
+    defaultAction: { allow: {} },
+    scope: 'REGIONAL',
+    visibilityConfig: {
+      cloudwatchMetricsEnabled: true,
+      metricName: `${namespace}-waf-metric`,
+      sampledRequestsEnabled: true,
+    },
+    rules: [
+      {
+        name: 'RateLimit',
+        priority: 1,
+        overrideAction: { none: {} },
+        statement: {
+          rateBasedStatement: {
+            limit: 2000, // 2000 requests per 5 minutes
+            aggregateKeyType: 'IP',
+          },
+        },
+        visibilityConfig: {
+          cloudwatchMetricsEnabled: true,
+          metricName: 'RateLimitRule',
+          sampledRequestsEnabled: true,
+        },
+      },
+      {
+        name: 'AWSManagedRulesCommonRuleSet',
+        priority: 2,
+        overrideAction: { none: {} },
+        statement: {
+          managedRuleGroupStatement: {
+            name: 'AWSManagedRulesCommonRuleSet',
+            vendorName: 'AWS',
+          },
+        },
+        visibilityConfig: {
+          cloudwatchMetricsEnabled: true,
+          metricName: 'CommonRuleSet',
+          sampledRequestsEnabled: true,
+        },
+      },
+    ],
+  });
+
+  // Associate WAF with ALB
+  new aws.wafv2.WebAclAssociation(`${namespace}-waf-association`, {
+    resourceArn: alb.arn,
+    webAclArn: webAcl.arn,
+  });
+} else {
+  // Staging environment - No WAF
+  console.log(`WAF disabled for ${stack} environment`);
 }
 
 // Create Route 53 record for the subdomain

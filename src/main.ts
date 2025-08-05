@@ -10,10 +10,9 @@ import { AppModule } from './modules/app/app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger:
-      process.env.NODE_ENV === 'production'
-        ? ['error', 'warn']
-        : ['error', 'warn', 'log', 'debug'],
+    logger: ['prod', 'production'].includes(process.env.BUILD_ENV)
+      ? ['error', 'warn']
+      : ['error', 'warn', 'log', 'debug'],
   });
 
   app.use(cookieParser());
