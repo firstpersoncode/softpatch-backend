@@ -82,16 +82,16 @@ deploy_production:
     - main
   # when: manual
 
-destroy_production:
-  stage: production
-  <<: *before_script_install_pulumi
-  script:
-    - pulumi stack select production
-    - pulumi down -y
-  environment: production
-  only:
-    - main
-  when: manual
-  needs:
-    - deploy_production
+# destroy_production:
+#   stage: production
+#   <<: *before_script_install_pulumi
+#   script:
+#     - pulumi stack select production
+#     - pulumi down -y
+#   environment: production
+#   only:
+#     - main
+#   when: manual
+#   needs:
+#     - deploy_production
   
