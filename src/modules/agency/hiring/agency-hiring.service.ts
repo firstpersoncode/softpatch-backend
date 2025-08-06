@@ -465,6 +465,7 @@ export class AgencyHiringService {
         },
         candidates: {
           job: true,
+          developer: true,
           // status: true,
         },
         owner: {
@@ -664,6 +665,10 @@ export class AgencyHiringService {
           frameworks: true,
           optional_frameworks: true,
         },
+        candidates: {
+          developer: true,
+          job: true,
+        },
       },
     });
 
@@ -676,6 +681,7 @@ export class AgencyHiringService {
     const where: any = {
       organizations: { id: organization.id },
       user: { active: true },
+      // id: Not(In(pipeline.candidates.map((c) => c.developer.id))),
       // employments: {
       //   job: {
       //     id: Not(In(jobs.map((job) => job.id))),
@@ -727,7 +733,21 @@ export class AgencyHiringService {
       delete developer.user.password;
     });
 
-    return developers;
+    return developers.filter((dev) => {
+      const matchedCandidates = pipeline.candidates.filter(
+        (c) => c.developer?.id === dev.id,
+      );
+
+      const jobs = pipeline.jobs.filter(
+        (j) => !dev.employments?.map((e) => e.job.id).includes(j.id),
+      );
+
+      const availableJobs = jobs.filter(
+        (j) => !matchedCandidates.map((c) => c.job.id).includes(j.id),
+      );
+
+      return availableJobs.length > 0;
+    });
 
     // const rankedDevelopers: DeveloperEntity[] = [];
     // for (const job of jobs) {
@@ -771,6 +791,11 @@ export class AgencyHiringService {
 
     const candidate = await this.developerRepository.findOne({
       where: { id: candidateId, organizations: { id: organization.id } },
+      relations: {
+        employments: {
+          job: true,
+        },
+      },
     });
 
     if (!candidate) {
@@ -782,7 +807,11 @@ export class AgencyHiringService {
         (c) => c.developer.id === candidate.id && c.job.id === job.id,
       );
 
-      return !existingCandidate;
+      const isInEmployments = candidate.employments.some(
+        (employment) => employment.job.id === job.id,
+      );
+
+      return !existingCandidate && !isInEmployments;
     });
 
     return availableJobs;
