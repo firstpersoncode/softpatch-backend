@@ -470,7 +470,7 @@ if (stack === 'production') {
       {
         name: 'RateLimit',
         priority: 1,
-        overrideAction: { none: {} },
+        action: { block: {} },
         statement: {
           rateBasedStatement: {
             limit: 2000, // 2000 requests per 5 minutes
