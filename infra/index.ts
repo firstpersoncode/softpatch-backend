@@ -456,46 +456,6 @@ if (stack === 'production') {
   console.log(`Auto-scaling disabled for ${stack} environment`);
 }
 
-if (stack === 'production') {
-  // Add WAF Web ACL
-  const webAcl = new aws.wafv2.WebAcl(`${namespace}-waf`, {
-    defaultAction: { allow: {} },
-    scope: 'REGIONAL',
-    visibilityConfig: {
-      cloudwatchMetricsEnabled: true,
-      metricName: `${namespace}-waf-metric`,
-      sampledRequestsEnabled: true,
-    },
-    rules: [
-      {
-        name: 'RateLimit',
-        priority: 1,
-        action: { block: {} },
-        statement: {
-          rateBasedStatement: {
-            limit: 2000, // 2000 requests per 5 minutes
-            aggregateKeyType: 'IP',
-          },
-        },
-        visibilityConfig: {
-          cloudwatchMetricsEnabled: true,
-          metricName: 'RateLimitRule',
-          sampledRequestsEnabled: true,
-        },
-      },
-    ],
-  });
-
-  // Associate WAF with ALB
-  new aws.wafv2.WebAclAssociation(`${namespace}-waf-association`, {
-    resourceArn: alb.arn,
-    webAclArn: webAcl.arn,
-  });
-} else {
-  // Staging environment - No WAF
-  console.log(`WAF disabled for ${stack} environment`);
-}
-
 // Create Route 53 record for the subdomain
 new aws.route53.Record(
   `${namespace}-subdomain-record`,
