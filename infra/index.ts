@@ -483,22 +483,6 @@ if (stack === 'production') {
           sampledRequestsEnabled: true,
         },
       },
-      {
-        name: 'AWSManagedRulesCommonRuleSet',
-        priority: 2,
-        overrideAction: { none: {} },
-        statement: {
-          managedRuleGroupStatement: {
-            name: 'AWSManagedRulesCommonRuleSet',
-            vendorName: 'AWS',
-          },
-        },
-        visibilityConfig: {
-          cloudwatchMetricsEnabled: true,
-          metricName: 'CommonRuleSet',
-          sampledRequestsEnabled: true,
-        },
-      },
     ],
   });
 
