@@ -9,9 +9,8 @@ import { FrameworkModule } from '../framework/framework.module';
 import { ClientModule } from '../client/client.module';
 import { SchedulerModule } from '../scheduler/scheduler.module';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { SqlInjectionInterceptor } from 'src/interceptors/sql-injection.interceptor';
 
 @Module({
   imports: [
@@ -44,11 +43,6 @@ import { SqlInjectionInterceptor } from 'src/interceptors/sql-injection.intercep
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
-    },
-    // Global SQL injection protection interceptor
-    {
-      provide: APP_INTERCEPTOR,
-      useClass: SqlInjectionInterceptor,
     },
   ],
 })
