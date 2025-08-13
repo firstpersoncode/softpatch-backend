@@ -80,7 +80,7 @@ export class AgencyController {
     const { token, maxAge } = await this.agencyAuthService.signUp(body);
     res.cookie(getCookieName('agency'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -96,7 +96,7 @@ export class AgencyController {
     const { token, maxAge } = await this.agencyAuthService.signIn(body);
     res.cookie(getCookieName('agency'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -156,7 +156,7 @@ export class AgencyController {
 
     res.cookie(getCookieName('agency'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -202,7 +202,7 @@ export class AgencyController {
 
     res.cookie(getCookieName('agency'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -220,7 +220,7 @@ export class AgencyController {
       await this.agencyRequestPasswordService.requestPassword(body);
     res.cookie(getCookieName('agency'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -246,7 +246,7 @@ export class AgencyController {
       );
     res.cookie(getCookieName('agency'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });

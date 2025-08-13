@@ -74,7 +74,7 @@ export class DeveloperController {
 
     res.cookie(getCookieName('developer'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -91,7 +91,7 @@ export class DeveloperController {
     const { token, maxAge } = await this.developerAuthService.signIn(body);
     res.cookie(getCookieName('developer'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -151,7 +151,7 @@ export class DeveloperController {
 
     res.cookie(getCookieName('developer'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -197,7 +197,7 @@ export class DeveloperController {
 
     res.cookie(getCookieName('developer'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -216,7 +216,7 @@ export class DeveloperController {
 
     res.cookie(getCookieName('developer'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -244,7 +244,7 @@ export class DeveloperController {
 
     res.cookie(getCookieName('developer'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });

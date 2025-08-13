@@ -98,7 +98,7 @@ export class AdminController {
 
     res.cookie(getCookieName('admin'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -116,7 +116,7 @@ export class AdminController {
 
     res.cookie(getCookieName('admin'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -152,7 +152,7 @@ export class AdminController {
 
     res.cookie(getCookieName('admin'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -180,7 +180,7 @@ export class AdminController {
 
     res.cookie(getCookieName('admin'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });

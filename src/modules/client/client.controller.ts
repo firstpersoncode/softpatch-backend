@@ -70,7 +70,7 @@ export class ClientController {
 
     res.cookie(getCookieName('client'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -88,7 +88,7 @@ export class ClientController {
 
     res.cookie(getCookieName('client'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -149,7 +149,7 @@ export class ClientController {
 
     res.cookie(getCookieName('client'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -195,7 +195,7 @@ export class ClientController {
 
     res.cookie(getCookieName('client'), validatedToken, {
       maxAge: validatedMaxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -214,7 +214,7 @@ export class ClientController {
 
     res.cookie(getCookieName('client'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
@@ -242,7 +242,7 @@ export class ClientController {
 
     res.cookie(getCookieName('client'), token, {
       maxAge: maxAge * 1000,
-      httpOnly: true,
+      httpOnly: false,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'strict',
     });
