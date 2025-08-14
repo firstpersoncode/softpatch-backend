@@ -82,7 +82,9 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
     return { message: 'Signup successfully', token, maxAge };
   }
@@ -98,7 +100,9 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
     return { message: 'Signin successfully', token, maxAge };
   }
@@ -158,7 +162,9 @@ export class AgencyController {
       maxAge: validatedMaxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
 
     return { message: 'Google session validated successfully' };
@@ -204,7 +210,9 @@ export class AgencyController {
       maxAge: validatedMaxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
 
     return { message: 'LinkedIn session validated successfully' };
@@ -222,7 +230,9 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
     return { message: 'Request password successfully', token, maxAge };
   }
@@ -248,7 +258,9 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
     return {
       message: 'Request password verification successfully',

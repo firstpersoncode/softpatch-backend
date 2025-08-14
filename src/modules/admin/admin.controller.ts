@@ -100,7 +100,9 @@ export class AdminController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
 
     return { message: 'Signup successfully', token, maxAge };
@@ -118,7 +120,9 @@ export class AdminController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
 
     return { message: 'Signin successfully', token, maxAge };
@@ -154,7 +158,9 @@ export class AdminController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
 
     return { message: 'Request password successfully', token, maxAge };
@@ -182,7 +188,9 @@ export class AdminController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'strict',
+      sameSite: 'none',
+      domain: `.${process.env.DOMAIN}`,
+      path: '/',
     });
 
     return {
