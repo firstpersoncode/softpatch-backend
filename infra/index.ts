@@ -104,6 +104,10 @@ const environment = [
     name: 'LINKEDIN_REDIRECT_URI',
     value: process.env.LINKEDIN_REDIRECT_URI,
   },
+  {
+    name: 'DOMAIN',
+    value: process.env.DOMAIN,
+  },
 ];
 
 // Create a VPC
