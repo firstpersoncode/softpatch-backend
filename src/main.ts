@@ -20,10 +20,10 @@ async function bootstrap() {
   // Reduced body size limits for security (was 50mb, now 10mb)
   app.use(
     bodyParser.json({
-      limit: '10mb',
+      limit: '5mb',
       verify: (req: Request, res: Response, buf: Buffer) => {
         // Add request size monitoring
-        if (buf.length > 10 * 1024 * 1024) {
+        if (buf.length > 5 * 1024 * 1024) {
           console.warn(
             `Large request body: ${buf.length} bytes from ${req.ip}`,
           );
@@ -33,9 +33,9 @@ async function bootstrap() {
   );
   app.use(
     bodyParser.urlencoded({
-      limit: '10mb',
+      limit: '5mb',
       extended: true,
-      parameterLimit: 1000, // Limit number of parameters
+      parameterLimit: 500, // Limit number of parameters
     }),
   );
 

@@ -210,10 +210,10 @@ const logGroup = new aws.cloudwatch.LogGroup(`${namespace}-logs`, {
 // Create a task definition
 const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
   family: `${namespace}-task`,
-  cpu: '256',
-  memory: '512',
-  // cpu: '1024', // Increased from 256 to 1024 (1 vCPU)
-  // memory: '2048', // Increased from 512 to 2048 (2GB)
+  cpu: stack === 'production' ? '1024' : '256', // Uncomment this line
+  memory: stack === 'production' ? '2048' : '512', // Uncomment this line
+  // cpu: '256', // Comment out this line
+  // memory: '512', // Comment out this line
   networkMode: 'awsvpc',
   requiresCompatibilities: ['FARGATE'],
   executionRoleArn: taskExecutionRole.arn,
@@ -222,10 +222,10 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
     {
       name: `${namespace}-container`,
       image: image,
-      cpu: 256,
-      memory: 512,
-      // cpu: 1024, // Increased CPU allocation
-      // memory: 2048, // Increased memory allocation
+      cpu: stack === 'production' ? 1024 : 256, // Uncomment this line
+      memory: stack === 'production' ? 2048 : 512, // Uncomment this line
+      // cpu: 256, // Comment out this line
+      // memory: 512, // Comment out this line
       essential: true,
       portMappings: [
         {
