@@ -301,8 +301,7 @@ const targetGroup = new aws.lb.TargetGroup(`${namespace}-tg`, {
   // Connection draining
   stickiness: {
     type: 'lb_cookie',
-    cookieDuration: 86400, // 24 hours
-    enabled: true,
+    enabled: false,
   },
 });
 
