@@ -1,10 +1,13 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import * as schedule from 'node-schedule';
 import { DeveloperRepository } from 'src/entities/developer/developer.entity';
-import { NotificationRepository } from 'src/entities/notification.entity';
+import {
+  NotificationEntity,
+  NotificationRepository,
+} from 'src/entities/notification.entity';
 import { UserRepository } from 'src/entities/user.entity';
 import { DeveloperProfileService } from 'src/modules/developer/developer-profile.service';
-import { And, EntityManager, ILike, IsNull, LessThan, Not } from 'typeorm';
+import { And, ILike, IsNull, LessThan, Not } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { subDays } from 'date-fns';
 import { ResendService } from 'src/services/resend.service';
@@ -190,8 +193,8 @@ export class SchedulerProfileCompletionService
     let notification: any;
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { notificationRepository } =
-          this.transactionalRepositories(entityManager);
+        const notificationRepository =
+          entityManager.getRepository(NotificationEntity);
 
         notification = await this.createNotificationRecord(
           notificationRepository,
@@ -264,17 +267,12 @@ export class SchedulerProfileCompletionService
   }
 
   private destroyScheduledTasks() {
+    if (this.schedulers.length === 0) return;
+
     for (const scheduler of this.schedulers) {
       scheduler.cancel();
     }
     this.schedulers = [];
     console.log('All task schedulers destroyed');
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      notificationRepository:
-        this.notificationRepository.transactional(entityManager),
-    };
   }
 }

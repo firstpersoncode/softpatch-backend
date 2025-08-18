@@ -6,28 +6,23 @@ import {
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { ClientJobRepository } from 'src/entities/client/client_job.entity';
 import {
   PipelineEntity,
   PipelineRepository,
 } from 'src/entities/pipeline/pipeline.entity';
-import { EntityManager } from 'typeorm';
 import {
   PipelineCandidateEntity,
   PipelineCandidateRepository,
 } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import {
-  PipelineCandidateStatusEntity,
-  PipelineCandidateStatusRepository,
-} from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import {
   PipelineCandidateNoteEntity,
   PipelineCandidateNoteRepository,
 } from 'src/entities/pipeline/pipeline_candidate-note.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
-import { PipelineCandidateNoteFileRepository } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
-import { ScheduleSlotRepository } from 'src/entities/schedule/schedule_slot.entity';
+import { PipelineCandidateNoteFileEntity } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
+import { ScheduleSlotEntity } from 'src/entities/schedule/schedule_slot.entity';
 import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
@@ -35,14 +30,10 @@ export class AgencyHiringActionService {
   constructor(
     private readonly pipelineRepository: PipelineRepository,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
-    private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
     private readonly pipelineCandidateNoteRepository: PipelineCandidateNoteRepository,
-    private readonly pipelineCandidateNoteFileRepository: PipelineCandidateNoteFileRepository,
     private readonly s3UploaderService: S3UploaderService,
-    private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly resendService: ResendService,
-    private readonly scheduleSlotRepository: ScheduleSlotRepository,
   ) {}
 
   async updateCandidateStatus(
@@ -92,12 +83,14 @@ export class AgencyHiringActionService {
 
     return this.entityTransactionService.transaction<PipelineCandidateNoteEntity | null>(
       async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-          pipelineCandidateNoteRepository,
-          scheduleSlotRepository,
-        } = this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
+        const pipelineCandidateNoteRepository = entityManager.getRepository(
+          PipelineCandidateNoteEntity,
+        );
+        const scheduleSlotRepository =
+          entityManager.getRepository(ScheduleSlotEntity);
 
         await pipelineCandidateStatusRepository.save({
           candidate,
@@ -204,8 +197,9 @@ export class AgencyHiringActionService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { pipelineCandidateNoteFileRepository } =
-          this.transactionalRepositories(entityManager);
+        const pipelineCandidateNoteFileRepository = entityManager.getRepository(
+          PipelineCandidateNoteFileEntity,
+        );
 
         if (files.length) {
           for (const file of files) {
@@ -261,10 +255,9 @@ export class AgencyHiringActionService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
 
         await pipelineCandidateStatusRepository.save({
           candidate,
@@ -349,8 +342,9 @@ export class AgencyHiringActionService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
 
         await pipelineCandidateStatusRepository.save({
           candidate,
@@ -427,8 +421,9 @@ export class AgencyHiringActionService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
 
         await pipelineCandidateStatusRepository.save({
           candidate,
@@ -468,23 +463,5 @@ export class AgencyHiringActionService {
     } catch (err) {
       console.error(err.message);
     }
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      pipelineRepository: this.pipelineRepository.transactional(entityManager),
-      pipelineCandidateRepository:
-        this.pipelineCandidateRepository.transactional(entityManager),
-      pipelineCandidateStatusRepository:
-        this.pipelineCandidateStatusRepository.transactional(entityManager),
-      pipelineCandidateNoteRepository:
-        this.pipelineCandidateNoteRepository.transactional(entityManager),
-      pipelineCandidateNoteFileRepository:
-        this.pipelineCandidateNoteFileRepository.transactional(entityManager),
-      clientJobRepository:
-        this.clientJobRepository.transactional(entityManager),
-      scheduleSlotRepository:
-        this.scheduleSlotRepository.transactional(entityManager),
-    };
   }
 }

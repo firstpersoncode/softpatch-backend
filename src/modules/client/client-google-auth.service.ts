@@ -1,17 +1,13 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
-import {
-  ClientEntity,
-  ClientRepository,
-} from 'src/entities/client/client.entity';
+import { ClientEntity } from 'src/entities/client/client.entity';
 import { TokenDto } from 'src/dtos/auth.dtos';
 import { JWTService } from 'src/services/jwt.service';
-import { SessionRepository } from 'src/entities/session.entity';
-import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AuthRepository } from 'src/entities/auth.entity';
+import { AuthEntity } from 'src/entities/auth.entity';
 import axios from 'axios';
-import { ClientProfileRepository } from 'src/entities/client/client_profile.entity';
+import { ClientProfileEntity } from 'src/entities/client/client_profile.entity';
 
 interface GoogleUserInfo {
   id: string;
@@ -36,10 +32,6 @@ export class ClientGoogleAuthService {
 
   constructor(
     private readonly sessionRepository: SessionRepository,
-    private readonly userRepository: UserRepository,
-    private readonly authRepository: AuthRepository,
-    private readonly clientRepository: ClientRepository,
-    private readonly clientProfileRepository: ClientProfileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
   ) {}
@@ -188,13 +180,12 @@ export class ClientGoogleAuthService {
     return this.entityTransactionService.transaction<
       TokenDto & { isExistingUser: boolean }
     >(async (entityManager) => {
-      const {
-        userRepository,
-        sessionRepository,
-        authRepository,
-        clientRepository,
-        clientProfileRepository,
-      } = this.transactionalRepositories(entityManager);
+      const userRepository = entityManager.getRepository(UserEntity);
+      const sessionRepository = entityManager.getRepository(SessionEntity);
+      const authRepository = entityManager.getRepository(AuthEntity);
+      const clientRepository = entityManager.getRepository(ClientEntity);
+      const clientProfileRepository =
+        entityManager.getRepository(ClientProfileEntity);
 
       // Check if user already exists
       const existingUser = await userRepository.findOne({
@@ -309,19 +300,5 @@ export class ClientGoogleAuthService {
       Math.random().toString(36).substring(2, 15) +
       Math.random().toString(36).substring(2, 15)
     );
-  }
-
-  /**
-   * Returns transactional repository instances
-   */
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      userRepository: this.userRepository.transactional(entityManager),
-      sessionRepository: this.sessionRepository.transactional(entityManager),
-      authRepository: this.authRepository.transactional(entityManager),
-      clientRepository: this.clientRepository.transactional(entityManager),
-      clientProfileRepository:
-        this.clientProfileRepository.transactional(entityManager),
-    };
   }
 }

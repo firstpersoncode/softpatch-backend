@@ -7,30 +7,18 @@ import {
   AgencyEntity,
   AgencyRepository,
 } from 'src/entities/agency/agency.entity';
-import {
-  EntityManager,
-  Like,
-  FindOptionsWhere,
-  Not,
-  FindOptionsOrder,
-  In,
-} from 'typeorm';
-import {
-  OrganizationEntity,
-  OrganizationRepository,
-} from 'src/entities/organization/organization.entity';
+import { Like, FindOptionsWhere, Not, FindOptionsOrder, In } from 'typeorm';
+import { OrganizationEntity } from 'src/entities/organization/organization.entity';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AgencyRoleRepository } from 'src/entities/agency/agency_role.entity';
+import { AgencyRoleEntity } from 'src/entities/agency/agency_role.entity';
 import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class AgencyOrganizationService {
   constructor(
     private readonly agencyRepository: AgencyRepository,
-    private readonly agencyRoleRepository: AgencyRoleRepository,
-    private readonly organizationRepository: OrganizationRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly resendService: ResendService,
   ) {}
@@ -61,8 +49,9 @@ export class AgencyOrganizationService {
     const agency = session.user.entity;
 
     await this.entityTransactionService.transaction(async (entityManager) => {
-      const { organizationRepository, agencyRepository } =
-        this.transactionalRepositories(entityManager);
+      const organizationRepository =
+        entityManager.getRepository(OrganizationEntity);
+      const agencyRepository = entityManager.getRepository(AgencyEntity);
 
       const newOrganization = await organizationRepository.save({
         name: organization.name,
@@ -94,8 +83,8 @@ export class AgencyOrganizationService {
     }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
-      const { organizationRepository } =
-        this.transactionalRepositories(entityManager);
+      const organizationRepository =
+        entityManager.getRepository(OrganizationEntity);
 
       await organizationRepository.update(organization.id, {
         name: _organization.name,
@@ -291,8 +280,9 @@ export class AgencyOrganizationService {
     }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
-      const { agencyRepository, agencyRoleRepository } =
-        this.transactionalRepositories(entityManager);
+      const agencyRepository = entityManager.getRepository(AgencyEntity);
+      const agencyRoleRepository =
+        entityManager.getRepository(AgencyRoleEntity);
 
       await agencyRoleRepository.delete({
         agency: {
@@ -382,8 +372,8 @@ export class AgencyOrganizationService {
     // }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
-      const { agencyRoleRepository } =
-        this.transactionalRepositories(entityManager);
+      const agencyRoleRepository =
+        entityManager.getRepository(AgencyRoleEntity);
 
       await agencyRoleRepository.delete({
         agency: {
@@ -413,8 +403,9 @@ export class AgencyOrganizationService {
     }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
-      const { agencyRepository, agencyRoleRepository } =
-        this.transactionalRepositories(entityManager);
+      const agencyRepository = entityManager.getRepository(AgencyEntity);
+      const agencyRoleRepository =
+        entityManager.getRepository(AgencyRoleEntity);
 
       for (const agencyId of agencyIds) {
         await agencyRoleRepository.delete({
@@ -437,15 +428,5 @@ export class AgencyOrganizationService {
         );
       }
     });
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      organizationRepository:
-        this.organizationRepository.transactional(entityManager),
-      agencyRepository: this.agencyRepository.transactional(entityManager),
-      agencyRoleRepository:
-        this.agencyRoleRepository.transactional(entityManager),
-    };
   }
 }

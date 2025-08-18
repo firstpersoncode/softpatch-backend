@@ -1,24 +1,18 @@
 import { UnauthorizedException, Injectable } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
 import { TokenDto, UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
 import { JWTService } from 'src/services/jwt.service';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AuthRepository } from 'src/entities/auth.entity';
-import {
-  ClientEntity,
-  ClientRepository,
-} from 'src/entities/client/client.entity';
+import { AuthEntity } from 'src/entities/auth.entity';
+import { ClientEntity } from 'src/entities/client/client.entity';
 
 @Injectable()
 export class ClientAuthService {
   constructor(
     private readonly sessionRepository: SessionRepository,
     private readonly userRepository: UserRepository,
-    private readonly authRepository: AuthRepository,
-    private readonly clientRepository: ClientRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
   ) {}
@@ -36,12 +30,10 @@ export class ClientAuthService {
 
     return this.entityTransactionService.transaction<TokenDto>(
       async (entityManager) => {
-        const {
-          userRepository,
-          sessionRepository,
-          clientRepository,
-          authRepository,
-        } = this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const sessionRepository = entityManager.getRepository(SessionEntity);
+        const clientRepository = entityManager.getRepository(ClientEntity);
+        const authRepository = entityManager.getRepository(AuthEntity);
 
         const newUser = await userRepository.save({
           username: body.username,
@@ -103,8 +95,9 @@ export class ClientAuthService {
 
     return this.entityTransactionService.transaction<TokenDto>(
       async (entityManager) => {
-        const { userRepository, sessionRepository, authRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const sessionRepository = entityManager.getRepository(SessionEntity);
+        const authRepository = entityManager.getRepository(AuthEntity);
 
         if (!currUser.registered_at) {
           currUser.registered_at = now;
@@ -178,14 +171,5 @@ export class ClientAuthService {
     },
   ): Promise<void> {
     await this.sessionRepository.delete({ id: session.id });
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      sessionRepository: this.sessionRepository.transactional(entityManager),
-      userRepository: this.userRepository.transactional(entityManager),
-      authRepository: this.authRepository.transactional(entityManager),
-      clientRepository: this.clientRepository.transactional(entityManager),
-    };
   }
 }

@@ -2,14 +2,13 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { EntityManager, In } from 'typeorm';
+import { In } from 'typeorm';
 import {
   PipelineCandidateEntity,
   PipelineCandidateRepository,
 } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { PipelineCandidateStatusRepository } from 'src/entities/pipeline/pipeline_candidate-status.entity';
-import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import {
   ClientJobEntity,
   ClientJobRepository,
@@ -26,8 +25,6 @@ import { ResendService } from 'src/services/resend.service';
 export class DeveloperHiringActionService {
   constructor(
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
-    private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
-    private readonly developerProfileRepository: DeveloperProfileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly agencyRepository: AgencyRepository,
     private readonly resendService: ResendService,
@@ -44,39 +41,6 @@ export class DeveloperHiringActionService {
     candidateId: PipelineCandidateEntity['id'],
     jobId: ClientJobEntity['id'],
   ): Promise<void> {
-    // if (!candidateId) {
-    //   const job = await this.clientJobRepository.findOne({
-    //     where: { id: jobId },
-    //   });
-
-    //   if (!job) throw new BadRequestException('Job is required');
-
-    //   const pipelines = await this.pipelineRepository.find({
-    //     where: {
-    //       jobs: {
-    //         id: job.id,
-    //       },
-    //     },
-    //   });
-
-    //   if (pipelines.length) {
-    //     await this.entityTransactionService.transaction<void>(
-    //       async (entityManager) => {
-    //         const { pipelineCandidateRepository } =
-    //           this.transactionalRepositories(entityManager);
-
-    //         for (const pipeline of pipelines) {
-    //           await pipelineCandidateRepository.save({
-    //             pipeline,
-    //             developer: session.user.entity,
-    //             job,
-    //           });
-    //         }
-    //       },
-    //     );
-    //   }
-    // }
-
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, job: { id: jobId } },
       relations: {
@@ -117,10 +81,9 @@ export class DeveloperHiringActionService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
 
         await pipelineCandidateStatusRepository.save({
           candidate,
@@ -135,33 +98,6 @@ export class DeveloperHiringActionService {
           },
           message: 'Candidate has read and applied to the job',
         });
-
-        // if (candidate.logs.length > 1) {
-        //   const STATUS_MESSAGES = {
-        //     screening_scheduled: 'Change Candidate status to "Screening"',
-        //     test_scheduled: 'Change Candidate status to "Skill Test"',
-        //     shortlisted: 'Change Candidate status to "Shortlisted"',
-        //     interview_scheduled:
-        //       'Change Candidate status to "Client Interview"',
-        //   };
-
-        //   if (
-        //     !['candidate', 'reached_out', 'hired', 'rejected'].includes(
-        //       lastLog.status,
-        //     )
-        //   ) {
-        //     await pipelineCandidateStatusRepository.save({
-        //       candidate,
-        //       status: lastLog.status,
-        //       message: STATUS_MESSAGES[lastLog.status],
-        //     });
-        //   }
-        // }
-
-        // candidate.status = logStatus;
-        // candidate.logs = [...candidate.logs, logStatus];
-
-        // await pipelineCandidateRepository.save(candidate);
       },
     );
 
@@ -266,8 +202,9 @@ export class DeveloperHiringActionService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
 
         if (lastLog.feedback.type.includes('submitted')) {
           await pipelineCandidateStatusRepository.update(lastLog.id, {
@@ -395,23 +332,5 @@ export class DeveloperHiringActionService {
     } catch (err) {
       throw new BadRequestException('Failed to upload file');
     }
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      developerProfileRepository:
-        this.developerProfileRepository.transactional(entityManager),
-      //   pipelineRepository: this.pipelineRepository.transactional(entityManager),
-      pipelineCandidateRepository:
-        this.pipelineCandidateRepository.transactional(entityManager),
-      pipelineCandidateStatusRepository:
-        this.pipelineCandidateStatusRepository.transactional(entityManager),
-      //   pipelineCandidateNoteRepository:
-      //     this.pipelineCandidateNoteRepository.transactional(entityManager),
-      //   pipelineCandidateNoteFileRepository:
-      //     this.pipelineCandidateNoteFileRepository.transactional(entityManager),
-      //   clientJobRepository:
-      //     this.clientJobRepository.transactional(entityManager),
-    };
   }
 }

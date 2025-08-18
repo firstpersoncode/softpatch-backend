@@ -1,21 +1,17 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { In } from 'typeorm';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import {
   OrganizationTestEntity,
   OrganizationTestRepository,
 } from 'src/entities/organization/organization_test.entity';
-import { OrganizationTestFileRepository } from 'src/entities/organization/organization_test-file.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
 @Injectable()
 export class DeveloperAgencyTestService {
   constructor(
     private readonly organizationTestRepository: OrganizationTestRepository,
-    private readonly organizationTestFileRepository: OrganizationTestFileRepository,
-    private readonly entityTransactionService: EntityTransactionService,
     private readonly pipelineRepository: PipelineRepository,
   ) {}
 
@@ -84,14 +80,5 @@ export class DeveloperAgencyTestService {
     if (!test) throw new NotFoundException('Test not found');
 
     return test;
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      organizationTestRepository:
-        this.organizationTestRepository.transactional(entityManager),
-      organizationTestFileRepository:
-        this.organizationTestFileRepository.transactional(entityManager),
-    };
   }
 }

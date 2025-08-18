@@ -1,5 +1,5 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { EntityManager, ILike, In } from 'typeorm';
+import { ILike, In } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import {
@@ -157,22 +157,12 @@ export class AdminFrameworkService {
       },
     ];
 
-    return this.entityTransactionService.transaction(
-      async (entityManager: EntityManager) => {
-        const { frameworkRepository } =
-          this.transactionalRepositories(entityManager);
+    return this.entityTransactionService.transaction(async (entityManager) => {
+      const frameworkRepository = entityManager.getRepository(FrameworkEntity);
 
-        for (const framework of frameworks) {
-          await frameworkRepository.save(framework);
-        }
-      },
-    );
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      frameworkRepository:
-        this.frameworkRepository.transactional(entityManager),
-    };
+      for (const framework of frameworks) {
+        await frameworkRepository.save(framework);
+      }
+    });
   }
 }

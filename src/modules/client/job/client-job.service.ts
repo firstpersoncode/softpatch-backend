@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { EntityManager, ILike, In } from 'typeorm';
+import { ILike, In } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { ClientEntity } from 'src/entities/client/client.entity';
@@ -10,13 +10,12 @@ import {
   ClientJobRepository,
 } from 'src/entities/client/client_job.entity';
 import { ClientJobDto, JobsFiltersDto } from '../client.dtos';
-import { ClientJobFileRepository } from 'src/entities/client/client_job-file.entity';
+import { ClientJobFileEntity } from 'src/entities/client/client_job-file.entity';
 
 @Injectable()
 export class ClientJobService {
   constructor(
     private readonly clientJobRepository: ClientJobRepository,
-    private readonly clientJobFileRepository: ClientJobFileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly s3UploaderService: S3UploaderService,
   ) {}
@@ -218,8 +217,8 @@ export class ClientJobService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { clientJobFileRepository } =
-          this.transactionalRepositories(entityManager);
+        const clientJobFileRepository =
+          entityManager.getRepository(ClientJobFileEntity);
 
         if (files.length) {
           for (const file of files) {
@@ -280,8 +279,10 @@ export class ClientJobService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { clientJobRepository, clientJobFileRepository } =
-          this.transactionalRepositories(entityManager);
+        const clientJobRepository =
+          entityManager.getRepository(ClientJobEntity);
+        const clientJobFileRepository =
+          entityManager.getRepository(ClientJobFileEntity);
 
         const currFiles = jobEntity.files.map((f) => f.id);
         const deletedFiles = job.files.length
@@ -331,14 +332,5 @@ export class ClientJobService {
       id: In(ids),
       client: { id: session.user.entity.id },
     });
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      clientJobRepository:
-        this.clientJobRepository.transactional(entityManager),
-      clientJobFileRepository:
-        this.clientJobFileRepository.transactional(entityManager),
-    };
   }
 }

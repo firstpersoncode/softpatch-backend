@@ -12,7 +12,6 @@ import {
 } from 'src/entities/skill-test/skill-test.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 
-// import NodeSchedule from 'node-schedule';
 @Injectable()
 export class DeveloperTestService {
   constructor(private readonly skillTestRepository: SkillTestRepository) {}

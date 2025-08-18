@@ -1,10 +1,8 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import * as schedule from 'node-schedule';
-import { NotificationRepository } from 'src/entities/notification.entity';
+import { NotificationEntity } from 'src/entities/notification.entity';
 import { UserRepository } from 'src/entities/user.entity';
-import { EntityManager } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { DeveloperSkillRepository } from 'src/entities/developer/developer_skill.entity';
 import { subDays } from 'date-fns';
 import { ResendService } from 'src/services/resend.service';
 
@@ -58,8 +56,6 @@ export class SchedulerObsoleteSkillsService
 
   constructor(
     private readonly userRepository: UserRepository,
-    private readonly developerSkillRepository: DeveloperSkillRepository,
-    private readonly notificationRepository: NotificationRepository,
     private readonly resendService: ResendService,
     private readonly entityTransactionService: EntityTransactionService,
   ) {}
@@ -251,8 +247,8 @@ export class SchedulerObsoleteSkillsService
     let notification: any;
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { notificationRepository } =
-          this.transactionalRepositories(entityManager);
+        const notificationRepository =
+          entityManager.getRepository(NotificationEntity);
 
         notification = await this.createNotificationRecord(
           notificationRepository,
@@ -357,17 +353,12 @@ export class SchedulerObsoleteSkillsService
   }
 
   private destroyScheduledTasks() {
+    if (this.schedulers.length === 0) return;
+
     for (const scheduler of this.schedulers) {
       scheduler.cancel();
     }
     this.schedulers = [];
     console.log('All task schedulers destroyed');
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      notificationRepository:
-        this.notificationRepository.transactional(entityManager),
-    };
   }
 }

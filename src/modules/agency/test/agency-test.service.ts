@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
-import { EntityManager, ILike } from 'typeorm';
+import { ILike } from 'typeorm';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
@@ -14,13 +14,12 @@ import {
   OrganizationTestEntity,
   OrganizationTestRepository,
 } from 'src/entities/organization/organization_test.entity';
-import { OrganizationTestFileRepository } from 'src/entities/organization/organization_test-file.entity';
+import { OrganizationTestFileEntity } from 'src/entities/organization/organization_test-file.entity';
 
 @Injectable()
 export class AgencyTestService {
   constructor(
     private readonly organizationTestRepository: OrganizationTestRepository,
-    private readonly organizationTestFileRepository: OrganizationTestFileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly s3UploaderService: S3UploaderService,
   ) {}
@@ -83,8 +82,9 @@ export class AgencyTestService {
 
     return this.entityTransactionService.transaction<OrganizationTestEntity>(
       async (entityManager) => {
-        const { organizationTestRepository } =
-          this.transactionalRepositories(entityManager);
+        const organizationTestRepository = entityManager.getRepository(
+          OrganizationTestEntity,
+        );
 
         const testEntity = await organizationTestRepository.save({
           title: test.title,
@@ -111,8 +111,9 @@ export class AgencyTestService {
 
     return this.entityTransactionService.transaction<OrganizationTestEntity>(
       async (entityManager) => {
-        const { organizationTestRepository } =
-          this.transactionalRepositories(entityManager);
+        const organizationTestRepository = entityManager.getRepository(
+          OrganizationTestEntity,
+        );
 
         const testEntity = await organizationTestRepository.save({
           id,
@@ -136,8 +137,9 @@ export class AgencyTestService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { organizationTestFileRepository } =
-          this.transactionalRepositories(entityManager);
+        const organizationTestFileRepository = entityManager.getRepository(
+          OrganizationTestFileEntity,
+        );
 
         if (files.length) {
           for (const file of files) {
@@ -163,14 +165,5 @@ export class AgencyTestService {
     await this.organizationTestRepository.delete({
       id,
     });
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      organizationTestRepository:
-        this.organizationTestRepository.transactional(entityManager),
-      organizationTestFileRepository:
-        this.organizationTestFileRepository.transactional(entityManager),
-    };
   }
 }

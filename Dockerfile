@@ -30,6 +30,8 @@ COPY --chown=nestjs:nodejs --from=builder /builder/dist ./dist
 
 ENV NODE_ENV production
 
+ENV NODE_OPTIONS="--max-old-space-size=1024 --max-semi-space-size=128"
+
 EXPOSE 8000
 
 ENV PORT 8000

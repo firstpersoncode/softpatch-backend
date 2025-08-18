@@ -1,5 +1,4 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import {
   OTPDto,
@@ -14,7 +13,7 @@ import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { add, isAfter } from 'date-fns';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AuthRepository } from 'src/entities/auth.entity';
+import { AuthEntity, AuthRepository } from 'src/entities/auth.entity';
 import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
@@ -47,8 +46,8 @@ export class AgencyRequestPasswordService {
 
     return this.entityTransactionService.transaction<TokenDto>(
       async (entityManager) => {
-        const { sessionRepository, authRepository } =
-          this.transactionalRepositories(entityManager);
+        const sessionRepository = entityManager.getRepository(SessionEntity);
+        const authRepository = entityManager.getRepository(AuthEntity);
 
         if (!currSession) {
           currSession = await sessionRepository.save({
@@ -187,8 +186,8 @@ export class AgencyRequestPasswordService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { userRepository, sessionRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const sessionRepository = entityManager.getRepository(SessionEntity);
 
         await userRepository.save({
           id: user.id,
@@ -198,13 +197,5 @@ export class AgencyRequestPasswordService {
         await sessionRepository.delete({ id: session.id });
       },
     );
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      sessionRepository: this.sessionRepository.transactional(entityManager),
-      userRepository: this.userRepository.transactional(entityManager),
-      authRepository: this.authRepository.transactional(entityManager),
-    };
   }
 }

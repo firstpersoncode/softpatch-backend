@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { S3 } from 'aws-sdk';
+import { Readable } from 'stream';
 
 @Injectable()
 export class S3UploaderService {
@@ -19,15 +20,23 @@ export class S3UploaderService {
 
   async uploadFile(file: any): Promise<string> {
     const location = await this.uploadS3(file);
+    // ✅ Explicitly clear buffer reference
+    if (file.buffer) {
+      file.buffer = null;
+    }
     return location;
   }
 
   private async uploadS3(file: any): Promise<string> {
+    // ✅ Use streaming for large files
+    const body =
+      file.size > 5 * 1024 * 1024 ? Readable.from(file.buffer) : file.buffer;
+
     const params = {
       Bucket: this.bucketName,
       Key: file.originalname,
       ContentType: file.mimetype,
-      Body: file.buffer,
+      Body: body,
     };
 
     return new Promise((resolve, reject) => {

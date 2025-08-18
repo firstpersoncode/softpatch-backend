@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { EntityManager, ILike, In } from 'typeorm';
+import { ILike, In } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import {
@@ -7,17 +7,18 @@ import {
   SkillTestRepository,
 } from 'src/entities/skill-test/skill-test.entity';
 import { AdminTestDto, TaskDto, TestsFiltersDto } from './admin.dtos';
-import { SkillTestTaskFileRepository } from 'src/entities/skill-test/skill-test_task-file.entity';
-import { SkillTestTaskRepository } from 'src/entities/skill-test/skill-test_task.entity';
-import { SkillTestTaskQuestionRepository } from 'src/entities/skill-test/skill-test_task-question.entity';
+import { SkillTestTaskFileEntity } from 'src/entities/skill-test/skill-test_task-file.entity';
+import {
+  SkillTestTaskEntity,
+  SkillTestTaskRepository,
+} from 'src/entities/skill-test/skill-test_task.entity';
+import { SkillTestTaskQuestionEntity } from 'src/entities/skill-test/skill-test_task-question.entity';
 
 @Injectable()
 export class AdminTestService {
   constructor(
     private readonly skillTestRepository: SkillTestRepository,
     private readonly skillTestTaskRepository: SkillTestTaskRepository,
-    private readonly skillTestTaskFileRepository: SkillTestTaskFileRepository,
-    private readonly skillTestTaskQuestionRepository: SkillTestTaskQuestionRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly s3UploaderService: S3UploaderService,
   ) {}
@@ -163,11 +164,13 @@ export class AdminTestService {
 
     return this.entityTransactionService.transaction<TaskDto[]>(
       async (entityManager) => {
-        const {
-          skillTestRepository,
-          skillTestTaskRepository,
-          skillTestTaskQuestionRepository,
-        } = this.transactionalRepositories(entityManager);
+        const skillTestRepository =
+          entityManager.getRepository(SkillTestEntity);
+        const skillTestTaskRepository =
+          entityManager.getRepository(SkillTestTaskEntity);
+        const skillTestTaskQuestionRepository = entityManager.getRepository(
+          SkillTestTaskQuestionEntity,
+        );
 
         const testEntity = await skillTestRepository.save({
           title: test.title,
@@ -228,12 +231,16 @@ export class AdminTestService {
 
     return this.entityTransactionService.transaction<TaskDto[]>(
       async (entityManager) => {
-        const {
-          skillTestRepository,
-          skillTestTaskRepository,
-          skillTestTaskQuestionRepository,
-          skillTestTaskFileRepository,
-        } = this.transactionalRepositories(entityManager);
+        const skillTestRepository =
+          entityManager.getRepository(SkillTestEntity);
+        const skillTestTaskRepository =
+          entityManager.getRepository(SkillTestTaskEntity);
+        const skillTestTaskQuestionRepository = entityManager.getRepository(
+          SkillTestTaskQuestionEntity,
+        );
+        const skillTestTaskFileRepository = entityManager.getRepository(
+          SkillTestTaskFileEntity,
+        );
 
         const frameworks = test.frameworks.filter((f) => f.id);
         const tags = test.tags.filter((f) => f.id);
@@ -359,8 +366,9 @@ export class AdminTestService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { skillTestTaskFileRepository } =
-          this.transactionalRepositories(entityManager);
+        const skillTestTaskFileRepository = entityManager.getRepository(
+          SkillTestTaskFileEntity,
+        );
 
         if (files.length) {
           for (const file of files) {
@@ -393,18 +401,5 @@ export class AdminTestService {
     await this.skillTestRepository.delete({
       id: In(ids),
     });
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      skillTestRepository:
-        this.skillTestRepository.transactional(entityManager),
-      skillTestTaskRepository:
-        this.skillTestTaskRepository.transactional(entityManager),
-      skillTestTaskFileRepository:
-        this.skillTestTaskFileRepository.transactional(entityManager),
-      skillTestTaskQuestionRepository:
-        this.skillTestTaskQuestionRepository.transactional(entityManager),
-    };
   }
 }

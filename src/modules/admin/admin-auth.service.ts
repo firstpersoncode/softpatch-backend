@@ -1,5 +1,4 @@
 import { UnauthorizedException, Injectable } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
 import { AdminEntity, AdminRepository } from 'src/entities/admin/admin.entity';
 import { TokenDto, UserDto } from 'src/dtos/auth.dtos';
 import { comparePassword, encodePassword } from 'src/utils/bcrypt';
@@ -7,7 +6,7 @@ import { JWTService } from 'src/services/jwt.service';
 import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AuthRepository } from 'src/entities/auth.entity';
+import { AuthEntity, AuthRepository } from 'src/entities/auth.entity';
 
 @Injectable()
 export class AdminAuthService {
@@ -33,8 +32,9 @@ export class AdminAuthService {
 
     return this.entityTransactionService.transaction<TokenDto>(
       async (entityManager) => {
-        const { userRepository, sessionRepository, adminRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const sessionRepository = entityManager.getRepository(SessionEntity);
+        const adminRepository = entityManager.getRepository(AdminEntity);
 
         const newUser = await userRepository.save({
           username: body.username,
@@ -90,8 +90,9 @@ export class AdminAuthService {
 
     return this.entityTransactionService.transaction<TokenDto>(
       async (entityManager) => {
-        const { userRepository, sessionRepository, authRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const sessionRepository = entityManager.getRepository(SessionEntity);
+        const authRepository = entityManager.getRepository(AuthEntity);
 
         if (!currUser.registered_at) {
           currUser.registered_at = now;
@@ -165,14 +166,5 @@ export class AdminAuthService {
     },
   ): Promise<void> {
     await this.sessionRepository.delete({ id: session.id });
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      sessionRepository: this.sessionRepository.transactional(entityManager),
-      userRepository: this.userRepository.transactional(entityManager),
-      authRepository: this.authRepository.transactional(entityManager),
-      adminRepository: this.adminRepository.transactional(entityManager),
-    };
   }
 }

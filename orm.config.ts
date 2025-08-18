@@ -15,15 +15,15 @@ export const ORMConfig: TypeOrmModuleOptions = {
   migrationsRun: true,
   // Connection pooling configuration
   extra: {
-    max: isProduction ? 50 : 20, // More connections for production
-    min: isProduction ? 10 : 5, // More min connections
-    acquire: 30000, // Maximum time (ms) to try getting connection from pool
-    idle: 10000, // Maximum time (ms) connection can be idle before being released
-    evict: 1000, // How often to run eviction to remove idle connections
-    connectionTimeoutMillis: isProduction ? 5000 : 1000, // Connection timeout
-    idleTimeoutMillis: isProduction ? 60000 : 30000, // Idle timeout
-    query_timeout: 60000, // Query timeout
-    statement_timeout: 30000, // 30 seconds
+    max: isProduction ? 25 : 15, // Reduced from 50 to 25
+    min: isProduction ? 5 : 3, // Reduced from 10 to 5
+    acquire: 30000,
+    idle: 10000,
+    evict: 1000,
+    connectionTimeoutMillis: isProduction ? 5000 : 1000,
+    idleTimeoutMillis: isProduction ? 30000 : 15000, // Reduced from 60s to 30s
+    query_timeout: 30000, // Reduced from 60s to 30s
+    statement_timeout: 15000, // Reduced from 30s to 15s
 
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
@@ -36,5 +36,5 @@ export const ORMConfig: TypeOrmModuleOptions = {
   // Enable query logging in development
   logging: !isProduction ? ['error', 'warn', 'log'] : ['error', 'warn'],
   // Connection pooling
-  poolSize: isProduction ? 50 : 20,
+  poolSize: isProduction ? 25 : 15,
 };

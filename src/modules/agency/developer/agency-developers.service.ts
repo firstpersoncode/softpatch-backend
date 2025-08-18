@@ -1,5 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { In } from 'typeorm';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
@@ -8,22 +8,19 @@ import {
   DeveloperRepository,
 } from 'src/entities/developer/developer.entity';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
-import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { SessionEntity } from 'src/entities/session.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { DevelopersFiltersDto, InvitedDeveloperDto } from '../agency.dtos';
-import { OrganizationRepository } from 'src/entities/organization/organization.entity';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class AgencyDevelopersService {
   constructor(
-    private readonly sessionRepository: SessionRepository,
     private readonly userRepository: UserRepository,
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly resendService: ResendService,
-    private readonly organizationRepository: OrganizationRepository,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -335,8 +332,9 @@ export class AgencyDevelopersService {
     let password: string;
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { userRepository, developerRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const developerRepository =
+          entityManager.getRepository(DeveloperEntity);
 
         if (!user) {
           password = generatePassword();
@@ -497,8 +495,8 @@ export class AgencyDevelopersService {
 
       await this.entityTransactionService.transaction<void>(
         async (entityManager) => {
-          const { developerRepository } =
-            this.transactionalRepositories(entityManager);
+          const developerRepository =
+            entityManager.getRepository(DeveloperEntity);
 
           developer.organizations = developer.organizations.filter(
             (r) => r.id !== organization.id,
@@ -508,16 +506,5 @@ export class AgencyDevelopersService {
         },
       );
     }
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      sessionRepository: this.sessionRepository.transactional(entityManager),
-      userRepository: this.userRepository.transactional(entityManager),
-      developerRepository:
-        this.developerRepository.transactional(entityManager),
-      organizationRepository:
-        this.organizationRepository.transactional(entityManager),
-    };
   }
 }

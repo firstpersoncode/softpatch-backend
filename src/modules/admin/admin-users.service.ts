@@ -3,42 +3,26 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
-import { AdminEntity, AdminRepository } from 'src/entities/admin/admin.entity';
+import { In } from 'typeorm';
+import { AdminEntity } from 'src/entities/admin/admin.entity';
 import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
-import {
-  AgencyEntity,
-  AgencyRepository,
-} from 'src/entities/agency/agency.entity';
-import {
-  DeveloperEntity,
-  DeveloperRepository,
-} from 'src/entities/developer/developer.entity';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { InvitedUserDto, UsersFiltersDto } from './admin.dtos';
 import { AVAILABLE_ROLES } from 'src/utils/const';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
-import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { SessionEntity } from 'src/entities/session.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { add, sub } from 'date-fns';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
-import { AuthRepository } from 'src/entities/auth.entity';
-import {
-  ClientEntity,
-  ClientRepository,
-} from 'src/entities/client/client.entity';
+import { ClientEntity } from 'src/entities/client/client.entity';
 import { ResendService } from 'src/services/resend.service';
 
 @Injectable()
 export class AdminUsersService {
   constructor(
-    private readonly sessionRepository: SessionRepository,
     private readonly userRepository: UserRepository,
-    private readonly authRepository: AuthRepository,
-    private readonly adminRepository: AdminRepository,
-    private readonly clientRepository: ClientRepository,
-    private readonly agencyRepository: AgencyRepository,
-    private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly resendService: ResendService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
@@ -282,8 +266,8 @@ export class AdminUsersService {
     let invitedUser = user;
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { userRepository, adminRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const adminRepository = entityManager.getRepository(AdminEntity);
 
         if (!!invitedUser) {
           invitedUser.password = encryptedPassword;
@@ -298,11 +282,11 @@ export class AdminUsersService {
             },
           );
         } else {
-          invitedUser = await userRepository.save({
+          invitedUser = (await userRepository.save({
             username: body.username,
             password: encryptedPassword,
             entity_role: 'admin',
-          });
+          })) as UserEntity<AdminEntity>;
 
           await adminRepository.save({ user: invitedUser });
         }
@@ -365,8 +349,8 @@ export class AdminUsersService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { userRepository, agencyRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const agencyRepository = entityManager.getRepository(AgencyEntity);
 
         if (!!invitedUser) {
           invitedUser.password = encryptedPassword;
@@ -381,11 +365,11 @@ export class AdminUsersService {
             },
           );
         } else {
-          invitedUser = await userRepository.save({
+          invitedUser = (await userRepository.save({
             username: body.username,
             password: encryptedPassword,
             entity_role: 'agency',
-          });
+          })) as UserEntity<AgencyEntity>;
 
           await agencyRepository.save({ user: invitedUser });
         }
@@ -448,8 +432,9 @@ export class AdminUsersService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { userRepository, developerRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const developerRepository =
+          entityManager.getRepository(DeveloperEntity);
 
         if (!!invitedUser) {
           invitedUser.password = encryptedPassword;
@@ -464,11 +449,11 @@ export class AdminUsersService {
             },
           );
         } else {
-          invitedUser = await userRepository.save({
+          invitedUser = (await userRepository.save({
             username: body.username,
             password: encryptedPassword,
             entity_role: 'developer',
-          });
+          })) as UserEntity<DeveloperEntity>;
 
           await developerRepository.save({ user: invitedUser });
         }
@@ -538,8 +523,8 @@ export class AdminUsersService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { userRepository, clientRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
+        const clientRepository = entityManager.getRepository(ClientEntity);
 
         if (!!invitedUser) {
           invitedUser.password = encryptedPassword;
@@ -554,11 +539,11 @@ export class AdminUsersService {
             },
           );
         } else {
-          invitedUser = await userRepository.save({
+          invitedUser = (await userRepository.save({
             username: body.username,
             password: encryptedPassword,
             entity_role: 'client',
-          });
+          })) as UserEntity<ClientEntity>;
 
           await clientRepository.save({ user: invitedUser });
         }
@@ -633,8 +618,7 @@ export class AdminUsersService {
   ): Promise<void> {
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { userRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
 
         await userRepository.delete({ id: In(ids) });
       },
@@ -648,8 +632,7 @@ export class AdminUsersService {
   ): Promise<void> {
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { userRepository } =
-          this.transactionalRepositories(entityManager);
+        const userRepository = entityManager.getRepository(UserEntity);
         await userRepository.update(
           { id: In(ids) },
           {
@@ -659,18 +642,5 @@ export class AdminUsersService {
         );
       },
     );
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      sessionRepository: this.sessionRepository.transactional(entityManager),
-      userRepository: this.userRepository.transactional(entityManager),
-      authRepository: this.authRepository.transactional(entityManager),
-      adminRepository: this.adminRepository.transactional(entityManager),
-      clientRepository: this.clientRepository.transactional(entityManager),
-      agencyRepository: this.agencyRepository.transactional(entityManager),
-      developerRepository:
-        this.developerRepository.transactional(entityManager),
-    };
   }
 }

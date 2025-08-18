@@ -10,24 +10,19 @@ import {
   DeveloperEntity,
   DeveloperRepository,
 } from 'src/entities/developer/developer.entity';
-import { EntityManager } from 'typeorm';
+import { Repository } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
-import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
-import { DeveloperEducationRepository } from 'src/entities/developer/developer_education.entity';
-import { DeveloperCertificationRepository } from 'src/entities/developer/developer_certification.entity';
-import { DeveloperExperienceRepository } from 'src/entities/developer/developer_experience.entity';
-import { DeveloperProjectRepository } from 'src/entities/developer/developer_project.entity';
+import { DeveloperProfileEntity } from 'src/entities/developer/developer_profile.entity';
+import { DeveloperEducationEntity } from 'src/entities/developer/developer_education.entity';
+import { DeveloperCertificationEntity } from 'src/entities/developer/developer_certification.entity';
+import { DeveloperExperienceEntity } from 'src/entities/developer/developer_experience.entity';
+import { DeveloperProjectEntity } from 'src/entities/developer/developer_project.entity';
 
 @Injectable()
 export class AgencyDeveloperProfileService {
   constructor(
     private readonly developerRepository: DeveloperRepository,
-    private readonly developerProfileRepository: DeveloperProfileRepository,
-    private readonly developerEducationRepository: DeveloperEducationRepository,
-    private readonly developerCertificationRepository: DeveloperCertificationRepository,
-    private readonly developerExperienceRepository: DeveloperExperienceRepository,
-    private readonly developerProjectRepository: DeveloperProjectRepository,
     private readonly entityTransactionService: EntityTransactionService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
@@ -45,13 +40,21 @@ export class AgencyDeveloperProfileService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const {
-          developerEducationRepository,
-          developerCertificationRepository,
-          developerExperienceRepository,
-          developerProjectRepository,
-          developerProfileRepository,
-        } = this.transactionalRepositories(entityManager);
+        const developerEducationRepository = entityManager.getRepository(
+          DeveloperEducationEntity,
+        );
+        const developerCertificationRepository = entityManager.getRepository(
+          DeveloperCertificationEntity,
+        );
+        const developerExperienceRepository = entityManager.getRepository(
+          DeveloperExperienceEntity,
+        );
+        const developerProjectRepository = entityManager.getRepository(
+          DeveloperProjectEntity,
+        );
+        const developerProfileRepository = entityManager.getRepository(
+          DeveloperProfileEntity,
+        );
 
         if (body.educations?.length)
           await this.saveEducations(
@@ -138,7 +141,7 @@ export class AgencyDeveloperProfileService {
 
   async saveEducations(
     entity: DeveloperEntity,
-    repository: DeveloperEducationRepository,
+    repository: Repository<DeveloperEducationEntity>,
     educations: EducationDto[],
   ): Promise<void> {
     await repository.delete({ developer: { id: entity.id } });
@@ -152,7 +155,7 @@ export class AgencyDeveloperProfileService {
 
   async saveCertifications(
     entity: DeveloperEntity,
-    repository: DeveloperCertificationRepository,
+    repository: Repository<DeveloperCertificationEntity>,
     certifications: CertificationDto[],
   ): Promise<void> {
     await repository.delete({ developer: { id: entity.id } });
@@ -166,7 +169,7 @@ export class AgencyDeveloperProfileService {
 
   async saveExperiences(
     entity: DeveloperEntity,
-    repository: DeveloperExperienceRepository,
+    repository: Repository<DeveloperExperienceEntity>,
     experiences: ExperienceDto[],
   ): Promise<void> {
     await repository.delete({ developer: { id: entity.id } });
@@ -185,7 +188,7 @@ export class AgencyDeveloperProfileService {
 
   async saveProjects(
     entity: DeveloperEntity,
-    repository: DeveloperProjectRepository,
+    repository: Repository<DeveloperProjectEntity>,
     projects: ProjectDto[],
   ): Promise<void> {
     await repository.delete({ developer: { id: entity.id } });
@@ -200,22 +203,5 @@ export class AgencyDeveloperProfileService {
         developer: entity,
       });
     }
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      developerRepository:
-        this.developerRepository.transactional(entityManager),
-      developerProfileRepository:
-        this.developerProfileRepository.transactional(entityManager),
-      developerEducationRepository:
-        this.developerEducationRepository.transactional(entityManager),
-      developerCertificationRepository:
-        this.developerCertificationRepository.transactional(entityManager),
-      developerExperienceRepository:
-        this.developerExperienceRepository.transactional(entityManager),
-      developerProjectRepository:
-        this.developerProjectRepository.transactional(entityManager),
-    };
   }
 }

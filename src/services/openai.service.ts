@@ -372,7 +372,7 @@
 //       default: {
 //         singleFilePrompt: `
 //           Analyze the provided content and provide a comprehensive overview.
-          
+
 //           Please examine and identify:
 //           - Main purpose and functionality
 //           - Key components, concepts, or topics covered
@@ -380,7 +380,7 @@
 //           - Structure and organization
 //           - Important details and notable features
 //           - Potential use cases or applications
-          
+
 //           Provide a clear, structured analysis that captures the essence and important details of the content.
 
 //           Content:
@@ -388,37 +388,37 @@
 //         `,
 //         chunkAnalysisPrompt: `
 //           Analyze this content section ({chunkIndex}/{totalChunks}) from a larger document.
-          
+
 //           For this section, identify:
 //           - Main topics and themes
 //           - Key concepts or functionality
 //           - Important details and components
 //           - Technical elements or specifications
 //           - Notable patterns or structures
-          
+
 //           Provide a concise but comprehensive analysis of this section.
-          
+
 //           Content Section:
 //           {content}
 //         `,
 //         mapPhasePrompt: `
 //           Extract key information and insights from this content section:
-          
+
 //           Identify and extract:
 //           1. Primary topics and subjects
 //           2. Technical components and tools
 //           3. Important concepts and methodologies
 //           4. Structural elements and patterns
 //           5. Key details and specifications
-          
+
 //           Focus on extracting factual information and important insights.
-          
+
 //           Content Section:
 //           {content}
 //         `,
 //         reducePhasePrompt: `
 //           Synthesize the following content analysis extracts into a unified comprehensive summary.
-          
+
 //           Create a cohesive analysis that covers:
 //           - Overall themes and primary purposes
 //           - Complete technical landscape and components
@@ -426,15 +426,15 @@
 //           - Structural patterns and organization
 //           - Important details and specifications
 //           - Common elements and recurring patterns
-          
+
 //           Analysis Extracts:
 //           {extracts}
 //         `,
 //         combinePrompt: `
 //           Combine these analysis results into a final comprehensive summary:
-          
+
 //           {analyses}
-          
+
 //           Provide a unified analysis that includes:
 //           - Complete overview of content and purpose
 //           - Technical components and tools identified
@@ -447,14 +447,14 @@
 //       'skill-test': {
 //         singleFilePrompt: `
 //           You are analyzing the CONTENT of a document for skill test generation.
-          
+
 //           Read through the content and identify:
 //           - Main topics and concepts covered
 //           - Technical skills and knowledge areas discussed
 //           - Programming languages, technologies, or frameworks mentioned
 //           - Key learning objectives or educational content
 //           - Areas suitable for creating test questions
-          
+
 //           Provide a comprehensive analysis of the SUBJECT MATTER that will be used to generate relevant skill test questions.
 
 //           Content:
@@ -462,48 +462,48 @@
 //         `,
 //         chunkAnalysisPrompt: `
 //           Analyze this code chunk ({chunkIndex}/{totalChunks}) from a larger file for skill test generation.
-          
+
 //           Focus on:
 //           - Technologies and frameworks used in this section
 //           - Key functionality and patterns
 //           - Skills required to understand this code
-          
+
 //           Keep analysis concise but informative.
-          
+
 //           Code Chunk:
 //           {content}
 //         `,
 //         mapPhasePrompt: `
 //           Extract key information from this code section for skill test generation:
-          
+
 //           Extract:
 //           1. Technologies/frameworks/libraries used
 //           2. Programming concepts and patterns
 //           3. Skill requirements (beginner/intermediate/advanced)
 //           4. Testable code elements
-          
+
 //           Be concise and focus on extractable facts.
-          
+
 //           Code Section:
 //           {content}
 //         `,
 //         reducePhasePrompt: `
 //           Synthesize the following code analysis extracts into a comprehensive summary for skill test generation.
-          
+
 //           Create a unified analysis covering:
 //           - Overall technology stack and frameworks
 //           - Main functionality and architectural patterns
 //           - Required skill levels and knowledge areas
 //           - Key concepts suitable for testing
-          
+
 //           Analysis Extracts:
 //           {extracts}
 //         `,
 //         combinePrompt: `
 //           Combine these code analysis results into a comprehensive summary for skill test generation:
-          
+
 //           {analyses}
-          
+
 //           Provide a unified analysis with:
 //           - Complete technology stack
 //           - Overall functionality and patterns

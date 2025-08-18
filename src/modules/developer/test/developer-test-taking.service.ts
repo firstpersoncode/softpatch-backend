@@ -1,14 +1,14 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { EntityManager, In } from 'typeorm';
+import { In } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
   SkillTestEntity,
   SkillTestRepository,
 } from 'src/entities/skill-test/skill-test.entity';
-import { DeveloperSkillRepository } from 'src/entities/developer/developer_skill.entity';
+import { DeveloperSkillEntity } from 'src/entities/developer/developer_skill.entity';
 import {
   DeveloperSkillHistoryEntity,
   DeveloperSkillHistoryRepository,
@@ -17,17 +17,10 @@ import {
 import { SkillTestTaskQuestionEntity } from 'src/entities/skill-test/skill-test_task-question.entity';
 import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.entity';
 import { SkillTestResultDto } from '../developer.dtos';
-
-// Full-screen enforced tests.
-// WebCam + single-screen recording (with consent).
-// Tab-switch detection.
-// Randomized questions or time-limited sections.
-
 @Injectable()
 export class DeveloperTestTakingService {
   constructor(
     private readonly skillTestRepository: SkillTestRepository,
-    private readonly developerSkillRepository: DeveloperSkillRepository,
     private readonly developerSkillHistoryRepository: DeveloperSkillHistoryRepository,
     private readonly entityTransactionService: EntityTransactionService,
   ) {}
@@ -717,9 +710,12 @@ export class DeveloperTestTakingService {
 
     return this.entityTransactionService.transaction<
       DeveloperSkillHistoryEntity['id'][]
-    >(async (entityManager: EntityManager) => {
-      const { developerSkillRepository, developerSkillHistoryRepository } =
-        this.transactionalRepositories(entityManager);
+    >(async (entityManager) => {
+      const developerSkillRepository =
+        entityManager.getRepository(DeveloperSkillEntity);
+      const developerSkillHistoryRepository = entityManager.getRepository(
+        DeveloperSkillHistoryEntity,
+      );
 
       // remove the pending skill test history
       await developerSkillHistoryRepository.delete({
@@ -836,16 +832,5 @@ export class DeveloperTestTakingService {
     }
 
     return results;
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      skillTestRepository:
-        this.skillTestRepository.transactional(entityManager),
-      developerSkillRepository:
-        this.developerSkillRepository.transactional(entityManager),
-      developerSkillHistoryRepository:
-        this.developerSkillHistoryRepository.transactional(entityManager),
-    };
   }
 }

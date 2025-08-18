@@ -1,17 +1,13 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
-import {
-  DeveloperEntity,
-  DeveloperRepository,
-} from 'src/entities/developer/developer.entity';
+import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { TokenDto } from 'src/dtos/auth.dtos';
 import { JWTService } from 'src/services/jwt.service';
-import { SessionRepository } from 'src/entities/session.entity';
-import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AuthRepository } from 'src/entities/auth.entity';
+import { AuthEntity } from 'src/entities/auth.entity';
 import axios from 'axios';
-import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
+import { DeveloperProfileEntity } from 'src/entities/developer/developer_profile.entity';
 
 interface LinkedInUserInfo {
   sub: string;
@@ -33,10 +29,6 @@ export class DeveloperLinkedInAuthService {
 
   constructor(
     private readonly sessionRepository: SessionRepository,
-    private readonly userRepository: UserRepository,
-    private readonly authRepository: AuthRepository,
-    private readonly developerRepository: DeveloperRepository,
-    private readonly developerProfileRepository: DeveloperProfileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
   ) {}
@@ -211,13 +203,13 @@ export class DeveloperLinkedInAuthService {
     return this.entityTransactionService.transaction<
       TokenDto & { isExistingUser: boolean }
     >(async (entityManager) => {
-      const {
-        userRepository,
-        sessionRepository,
-        authRepository,
-        developerRepository,
-        developerProfileRepository,
-      } = this.transactionalRepositories(entityManager);
+      const userRepository = entityManager.getRepository(UserEntity);
+      const sessionRepository = entityManager.getRepository(SessionEntity);
+      const authRepository = entityManager.getRepository(AuthEntity);
+      const developerRepository = entityManager.getRepository(DeveloperEntity);
+      const developerProfileRepository = entityManager.getRepository(
+        DeveloperProfileEntity,
+      );
 
       const existingUser = await userRepository.findOne({
         where: { username: userInfo.email, entity_role: 'developer' },
@@ -326,17 +318,5 @@ export class DeveloperLinkedInAuthService {
       Math.random().toString(36).substring(2, 15) +
       Math.random().toString(36).substring(2, 15)
     );
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      userRepository: this.userRepository.transactional(entityManager),
-      sessionRepository: this.sessionRepository.transactional(entityManager),
-      authRepository: this.authRepository.transactional(entityManager),
-      developerRepository:
-        this.developerRepository.transactional(entityManager),
-      developerProfileRepository:
-        this.developerProfileRepository.transactional(entityManager),
-    };
   }
 }

@@ -1,23 +1,20 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { EntityManager, ILike } from 'typeorm';
+import { ILike } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import {
   FrameworkEntity,
   FrameworkRepository,
 } from 'src/entities/framework.entity';
 import { FrameworkDto, FrameworksFiltersDto } from './admin.dtos';
-import { DeveloperExperienceRepository } from 'src/entities/developer/developer_experience.entity';
-import { DeveloperProjectRepository } from 'src/entities/developer/developer_project.entity';
-import { ClientJobRepository } from 'src/entities/client/client_job.entity';
+import { DeveloperExperienceEntity } from 'src/entities/developer/developer_experience.entity';
+import { DeveloperProjectEntity } from 'src/entities/developer/developer_project.entity';
+import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 
 @Injectable()
 export class AdminCustomFrameworkService {
   constructor(
     private readonly frameworkRepository: FrameworkRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly developerExperienceRepository: DeveloperExperienceRepository,
-    private readonly developerProjectRepository: DeveloperProjectRepository,
-    private readonly clientJobRepository: ClientJobRepository,
   ) {}
 
   async getFrameworks(
@@ -239,13 +236,17 @@ export class AdminCustomFrameworkService {
     >,
   ): Promise<void> {
     return this.entityTransactionService.transaction<void>(
-      async (entityManager: EntityManager) => {
-        const {
-          frameworkRepository,
-          developerExperienceRepository,
-          developerProjectRepository,
-          clientJobRepository,
-        } = this.transactionalRepositories(entityManager);
+      async (entityManager) => {
+        const frameworkRepository =
+          entityManager.getRepository(FrameworkEntity);
+        const developerExperienceRepository = entityManager.getRepository(
+          DeveloperExperienceEntity,
+        );
+        const developerProjectRepository = entityManager.getRepository(
+          DeveloperProjectEntity,
+        );
+        const clientJobRepository =
+          entityManager.getRepository(ClientJobEntity);
 
         for (const framework of frameworks) {
           const { repository, entityName } = this.getRepositoryForSourceTable(
@@ -279,13 +280,17 @@ export class AdminCustomFrameworkService {
     >,
   ): Promise<void> {
     return this.entityTransactionService.transaction<void>(
-      async (entityManager: EntityManager) => {
-        const {
-          frameworkRepository,
-          developerExperienceRepository,
-          developerProjectRepository,
-          clientJobRepository,
-        } = this.transactionalRepositories(entityManager);
+      async (entityManager) => {
+        const frameworkRepository =
+          entityManager.getRepository(FrameworkEntity);
+        const developerExperienceRepository = entityManager.getRepository(
+          DeveloperExperienceEntity,
+        );
+        const developerProjectRepository = entityManager.getRepository(
+          DeveloperProjectEntity,
+        );
+        const clientJobRepository =
+          entityManager.getRepository(ClientJobEntity);
 
         for (const framework of frameworks) {
           const { repository, entityName } = this.getRepositoryForSourceTable(
@@ -442,18 +447,5 @@ export class AdminCustomFrameworkService {
     sourceEntity[targetColumn].push(targetFramework);
     // Update the source entity
     await repository.save(sourceEntity);
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      frameworkRepository:
-        this.frameworkRepository.transactional(entityManager),
-      developerExperienceRepository:
-        this.developerExperienceRepository.transactional(entityManager),
-      developerProjectRepository:
-        this.developerProjectRepository.transactional(entityManager),
-      clientJobRepository:
-        this.clientJobRepository.transactional(entityManager),
-    };
   }
 }

@@ -3,11 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager, In, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { In, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { ScheduleSlotRepository } from 'src/entities/schedule/schedule_slot.entity';
+import { ScheduleSlotEntity } from 'src/entities/schedule/schedule_slot.entity';
 import {
   ScheduleEntity,
   ScheduleRepository,
@@ -25,12 +25,8 @@ import {
   PipelineCandidateEntity,
   PipelineCandidateRepository,
 } from 'src/entities/pipeline/pipeline_candidate.entity';
-import {
-  PipelineCandidateStatusEntity,
-  PipelineCandidateStatusRepository,
-} from 'src/entities/pipeline/pipeline_candidate-status.entity';
-import { OrganizationTestRepository } from 'src/entities/organization/organization_test.entity';
-import { DeveloperProfileRepository } from 'src/entities/developer/developer_profile.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { DeveloperProfileEntity } from 'src/entities/developer/developer_profile.entity';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
 import { scheduleJob } from 'node-schedule';
 import { AgencyRepository } from 'src/entities/agency/agency.entity';
@@ -42,10 +38,6 @@ export class DeveloperScheduleService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly scheduleRepository: ScheduleRepository,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
-    private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
-    private readonly scheduleSlotRepository: ScheduleSlotRepository,
-    private readonly organizationTestRepository: OrganizationTestRepository,
-    private readonly developerProfileRepository: DeveloperProfileRepository,
     private readonly pipelineRepository: PipelineRepository,
     private readonly resendService: ResendService,
     private readonly agencyRepository: AgencyRepository,
@@ -307,11 +299,14 @@ export class DeveloperScheduleService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const {
-          scheduleSlotRepository,
-          pipelineCandidateStatusRepository,
-          developerProfileRepository,
-        } = this.transactionalRepositories(entityManager);
+        const scheduleSlotRepository =
+          entityManager.getRepository(ScheduleSlotEntity);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
+        const developerProfileRepository = entityManager.getRepository(
+          DeveloperProfileEntity,
+        );
 
         const scheduleSlot = await scheduleSlotRepository.save({
           schedule,
@@ -486,8 +481,10 @@ export class DeveloperScheduleService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { pipelineCandidateStatusRepository } =
-          this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
+
         if (!feedbackType.includes('reset')) {
           await pipelineCandidateStatusRepository.update(lastLog.id, {
             feedback: {
@@ -586,19 +583,5 @@ export class DeveloperScheduleService {
         }
       }
     }
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      scheduleRepository: this.scheduleRepository.transactional(entityManager),
-      scheduleSlotRepository:
-        this.scheduleSlotRepository.transactional(entityManager),
-      pipelineCandidateStatusRepository:
-        this.pipelineCandidateStatusRepository.transactional(entityManager),
-      organizationTestRepository:
-        this.organizationTestRepository.transactional(entityManager),
-      developerProfileRepository:
-        this.developerProfileRepository.transactional(entityManager),
-    };
   }
 }

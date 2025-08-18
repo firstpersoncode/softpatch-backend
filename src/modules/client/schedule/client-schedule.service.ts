@@ -3,11 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager, MoreThanOrEqual, LessThanOrEqual, In } from 'typeorm';
+import { MoreThanOrEqual, LessThanOrEqual, In } from 'typeorm';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
 import { ClientEntity } from 'src/entities/client/client.entity';
-import { ScheduleSlotRepository } from 'src/entities/schedule/schedule_slot.entity';
+import { ScheduleSlotEntity } from 'src/entities/schedule/schedule_slot.entity';
 import {
   ScheduleEntity,
   ScheduleRepository,
@@ -33,7 +33,6 @@ export class ClientScheduleService {
     private readonly resendService: ResendService,
     private readonly pipelineCandidateRepository: PipelineCandidateRepository,
     private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
-    private readonly scheduleSlotRepository: ScheduleSlotRepository,
     private readonly pipelineRepository: PipelineRepository,
   ) {}
 
@@ -327,8 +326,7 @@ export class ClientScheduleService {
 
     return this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { scheduleRepository } =
-          this.transactionalRepositories(entityManager);
+        const scheduleRepository = entityManager.getRepository(ScheduleEntity);
 
         await scheduleRepository.save({
           ...schedule,
@@ -370,8 +368,7 @@ export class ClientScheduleService {
 
     return this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { scheduleRepository } =
-          this.transactionalRepositories(entityManager);
+        const scheduleRepository = entityManager.getRepository(ScheduleEntity);
 
         await scheduleRepository.update(id, {
           ...schedule,
@@ -434,8 +431,7 @@ export class ClientScheduleService {
 
     return this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { scheduleRepository } =
-          this.transactionalRepositories(entityManager);
+        const scheduleRepository = entityManager.getRepository(ScheduleEntity);
 
         await scheduleRepository.update(id, {
           available_slots,
@@ -461,8 +457,7 @@ export class ClientScheduleService {
 
     return this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { scheduleRepository } =
-          this.transactionalRepositories(entityManager);
+        const scheduleRepository = entityManager.getRepository(ScheduleEntity);
 
         await scheduleRepository.delete(scheduleEntity.id);
       },
@@ -509,10 +504,9 @@ export class ClientScheduleService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const {
-          pipelineCandidateStatusRepository,
-          // pipelineCandidateRepository,
-        } = this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
 
         const scheduleData: any = {
           method: interview.method,
@@ -633,8 +627,11 @@ export class ClientScheduleService {
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
-        const { pipelineCandidateStatusRepository, scheduleSlotRepository } =
-          this.transactionalRepositories(entityManager);
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
+        const scheduleSlotRepository =
+          entityManager.getRepository(ScheduleSlotEntity);
 
         if (log.feedback?.data && log.feedback.type.includes('slot')) {
           const scheduledSlotId = log.feedback.data.schedule_slot_id;
@@ -711,15 +708,5 @@ export class ClientScheduleService {
     } catch (err) {
       console.error(err.message);
     }
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      scheduleRepository: this.scheduleRepository.transactional(entityManager),
-      scheduleSlotRepository:
-        this.scheduleSlotRepository.transactional(entityManager),
-      pipelineCandidateStatusRepository:
-        this.pipelineCandidateStatusRepository.transactional(entityManager),
-    };
   }
 }

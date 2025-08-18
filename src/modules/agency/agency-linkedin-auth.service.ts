@@ -1,18 +1,14 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
-import {
-  AgencyEntity,
-  AgencyRepository,
-} from 'src/entities/agency/agency.entity';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { TokenDto } from 'src/dtos/auth.dtos';
 import { JWTService } from 'src/services/jwt.service';
-import { SessionRepository } from 'src/entities/session.entity';
-import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { SessionEntity, SessionRepository } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { AuthRepository } from 'src/entities/auth.entity';
+import { AuthEntity } from 'src/entities/auth.entity';
 import axios from 'axios';
-import { AgencyProfileRepository } from 'src/entities/agency/agency_profile.entity';
-import { AgencyRoleRepository } from 'src/entities/agency/agency_role.entity';
+import { AgencyProfileEntity } from 'src/entities/agency/agency_profile.entity';
+import { AgencyRoleEntity } from 'src/entities/agency/agency_role.entity';
 
 interface LinkedInUserInfo {
   sub: string;
@@ -34,11 +30,6 @@ export class AgencyLinkedInAuthService {
 
   constructor(
     private readonly sessionRepository: SessionRepository,
-    private readonly userRepository: UserRepository,
-    private readonly authRepository: AuthRepository,
-    private readonly agencyRepository: AgencyRepository,
-    private readonly agencyProfileRepository: AgencyProfileRepository,
-    private readonly agencyRoleRepository: AgencyRoleRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
   ) {}
@@ -213,14 +204,14 @@ export class AgencyLinkedInAuthService {
     return this.entityTransactionService.transaction<
       TokenDto & { isExistingUser: boolean }
     >(async (entityManager) => {
-      const {
-        userRepository,
-        sessionRepository,
-        authRepository,
-        agencyRepository,
-        agencyProfileRepository,
-        agencyRoleRepository,
-      } = this.transactionalRepositories(entityManager);
+      const userRepository = entityManager.getRepository(UserEntity);
+      const sessionRepository = entityManager.getRepository(SessionEntity);
+      const authRepository = entityManager.getRepository(AuthEntity);
+      const agencyRepository = entityManager.getRepository(AgencyEntity);
+      const agencyProfileRepository =
+        entityManager.getRepository(AgencyProfileEntity);
+      const agencyRoleRepository =
+        entityManager.getRepository(AgencyRoleEntity);
 
       const existingUser = await userRepository.findOne({
         where: { username: userInfo.email, entity_role: 'agency' },
@@ -334,18 +325,5 @@ export class AgencyLinkedInAuthService {
       Math.random().toString(36).substring(2, 15) +
       Math.random().toString(36).substring(2, 15)
     );
-  }
-
-  private transactionalRepositories(entityManager: EntityManager) {
-    return {
-      userRepository: this.userRepository.transactional(entityManager),
-      sessionRepository: this.sessionRepository.transactional(entityManager),
-      authRepository: this.authRepository.transactional(entityManager),
-      agencyRepository: this.agencyRepository.transactional(entityManager),
-      agencyProfileRepository:
-        this.agencyProfileRepository.transactional(entityManager),
-      agencyRoleRepository:
-        this.agencyRoleRepository.transactional(entityManager),
-    };
   }
 }
