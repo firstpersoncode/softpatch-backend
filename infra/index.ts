@@ -283,16 +283,16 @@ const targetGroup = new aws.lb.TargetGroup(`${namespace}-tg`, {
   targetType: 'ip',
   vpcId: vpc.id,
   // Load balancer algorithm
-  loadBalancingAlgorithmType: 'least_outstanding_requests',
-  // Health check configuration
+  loadBalancingAlgorithmType: 'round_robin',
+  // ✅ FIX: Optimized health check configuration for faster failure detection
   healthCheck: {
     enabled: true,
-    healthyThreshold: 2,
-    unhealthyThreshold: 5,
-    timeout: 10,
-    interval: 60,
-    path: '/health',
-    matcher: '200',
+    healthyThreshold: 2, // ✅ 2 consecutive successful checks = healthy
+    unhealthyThreshold: 3, // ✅ FIX: Reduced from 5 to 3 for faster failure detection
+    timeout: 5, // ✅ FIX: Reduced from 10s to 5s for faster response
+    interval: 30, // ✅ FIX: Reduced from 60s to 30s for more frequent checks
+    path: '/health', // ✅ Keep existing health endpoint
+    matcher: '200', // ✅ Only 200 status is considered healthy
     protocol: 'HTTP',
     port: 'traffic-port',
   },
@@ -373,10 +373,10 @@ const service = new aws.ecs.Service(
         containerPort: appPort,
       },
     ],
-    // Health check grace period
-    healthCheckGracePeriodSeconds: 120,
-    // Deployment configuration
-    deploymentMaximumPercent: 200,
+    // ✅ FIX: Optimized health check grace period for faster recovery
+    healthCheckGracePeriodSeconds: 60, // ✅ Reduced from 120s to 60s for faster health check start
+    // ✅ FIX: Optimized deployment configuration for better availability
+    deploymentMaximumPercent: 200, // ✅ Allow 200% during deployments (2x capacity)
     deploymentMinimumHealthyPercent: 100,
     // Enable service discovery and monitoring
     enableExecuteCommand: true,
@@ -422,24 +422,7 @@ if (stack === 'production') {
     },
   );
 
-  // CPU-based auto scaling policy
-  new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
-    name: `${namespace}-cpu-scaling`,
-    policyType: 'TargetTrackingScaling',
-    resourceId: autoScalingTarget.resourceId,
-    scalableDimension: autoScalingTarget.scalableDimension,
-    serviceNamespace: autoScalingTarget.serviceNamespace,
-    targetTrackingScalingPolicyConfiguration: {
-      targetValue: 70.0, // Target 70% CPU utilization
-      predefinedMetricSpecification: {
-        predefinedMetricType: 'ECSServiceAverageCPUUtilization',
-      },
-      scaleOutCooldown: 300, // 5 minutes
-      scaleInCooldown: 300, // 5 minutes
-    },
-  });
-
-  // Memory-based auto scaling policy
+  // ✅ FIX: Memory-based scaling (primary) - faster response
   new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
     name: `${namespace}-memory-scaling`,
     policyType: 'TargetTrackingScaling',
@@ -447,12 +430,29 @@ if (stack === 'production') {
     scalableDimension: autoScalingTarget.scalableDimension,
     serviceNamespace: autoScalingTarget.serviceNamespace,
     targetTrackingScalingPolicyConfiguration: {
-      targetValue: 80.0, // Target 80% memory utilization
+      targetValue: 75.0, // ✅ Lower threshold for faster scaling
       predefinedMetricSpecification: {
         predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
       },
-      scaleOutCooldown: 300, // 5 minutes
-      scaleInCooldown: 300, // 5 minutes
+      scaleOutCooldown: 120, // ✅ 2 minutes - faster response
+      scaleInCooldown: 300, // ✅ 5 minutes - prevent rapid scaling
+    },
+  });
+
+  // ✅ FIX: CPU-based scaling (secondary) - higher threshold
+  new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
+    name: `${namespace}-cpu-scaling`,
+    policyType: 'TargetTrackingScaling',
+    resourceId: autoScalingTarget.resourceId,
+    scalableDimension: autoScalingTarget.scalableDimension,
+    serviceNamespace: autoScalingTarget.serviceNamespace,
+    targetTrackingScalingPolicyConfiguration: {
+      targetValue: 85.0, // ✅ Higher threshold to avoid conflicts
+      predefinedMetricSpecification: {
+        predefinedMetricType: 'ECSServiceAverageCPUUtilization',
+      },
+      scaleOutCooldown: 180, // ✅ 3 minutes
+      scaleInCooldown: 300, // ✅ 5 minutes
     },
   });
 } else {
