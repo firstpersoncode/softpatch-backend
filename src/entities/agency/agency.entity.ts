@@ -29,7 +29,6 @@ export class AgencyEntity {
   @OneToOne(() => AgencyProfileEntity, (profile) => profile.agency, {
     nullable: true,
   })
-  @JoinColumn()
   profile: AgencyProfileEntity;
 
   @ManyToOne(() => OrganizationEntity, (organization) => organization.agencies)

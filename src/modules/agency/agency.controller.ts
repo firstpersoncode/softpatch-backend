@@ -82,8 +82,8 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: 'none',
-      domain: `.${process.env.DOMAIN}`,
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
       path: '/',
     });
     return { message: 'Signup successfully', token, maxAge };
@@ -100,8 +100,8 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: 'none',
-      domain: `.${process.env.DOMAIN}`,
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
       path: '/',
     });
     return { message: 'Signin successfully', token, maxAge };
@@ -162,8 +162,8 @@ export class AgencyController {
       maxAge: validatedMaxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: 'none',
-      domain: `.${process.env.DOMAIN}`,
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
       path: '/',
     });
 
@@ -210,8 +210,8 @@ export class AgencyController {
       maxAge: validatedMaxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: 'none',
-      domain: `.${process.env.DOMAIN}`,
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
       path: '/',
     });
 
@@ -230,8 +230,8 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: 'none',
-      domain: `.${process.env.DOMAIN}`,
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
       path: '/',
     });
     return { message: 'Request password successfully', token, maxAge };
@@ -258,8 +258,8 @@ export class AgencyController {
       maxAge: maxAge * 1000,
       httpOnly: false,
       secure: isNotDev(),
-      sameSite: 'none',
-      domain: `.${process.env.DOMAIN}`,
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
       path: '/',
     });
     return {

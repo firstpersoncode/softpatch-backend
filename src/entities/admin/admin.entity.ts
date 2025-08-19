@@ -25,7 +25,6 @@ export class AdminEntity {
   @OneToOne(() => AdminProfileEntity, (profile) => profile.admin, {
     nullable: true,
   })
-  @JoinColumn()
   profile: AdminProfileEntity;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })

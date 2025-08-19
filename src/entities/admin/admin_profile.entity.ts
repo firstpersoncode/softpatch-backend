@@ -3,6 +3,7 @@ import {
   PrimaryGeneratedColumn,
   OneToOne,
   CreateDateColumn,
+  JoinColumn,
 } from 'typeorm';
 import { AdminEntity } from './admin.entity';
 
@@ -17,5 +18,6 @@ export class AdminProfileEntity {
   @OneToOne(() => AdminEntity, (admin) => admin.profile, {
     onDelete: 'CASCADE',
   })
+  @JoinColumn()
   admin: AdminEntity;
 }

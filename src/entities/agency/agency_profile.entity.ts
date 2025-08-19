@@ -4,6 +4,7 @@ import {
   Column,
   OneToOne,
   CreateDateColumn,
+  JoinColumn,
 } from 'typeorm';
 import { AgencyEntity } from './agency.entity';
 import { Injectable } from '@nestjs/common';
@@ -54,6 +55,7 @@ export class AgencyProfileEntity {
   @OneToOne(() => AgencyEntity, (agency) => agency.profile, {
     onDelete: 'CASCADE',
   })
+  @JoinColumn()
   agency: AgencyEntity;
 }
 

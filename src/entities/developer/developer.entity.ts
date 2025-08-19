@@ -37,7 +37,6 @@ export class DeveloperEntity {
   @OneToOne(() => DeveloperProfileEntity, (profile) => profile.developer, {
     nullable: true,
   })
-  @JoinColumn()
   profile: DeveloperProfileEntity;
 
   @OneToMany(() => DeveloperEducationEntity, (education) => education.developer)
@@ -68,7 +67,6 @@ export class DeveloperEntity {
   organizations: OrganizationEntity[];
 
   @OneToOne(() => DeveloperSettingEntity, (setting) => setting.developer)
-  @JoinColumn()
   setting: DeveloperSettingEntity;
 
   @OneToMany(

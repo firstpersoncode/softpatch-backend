@@ -49,7 +49,7 @@ export class AuthStateGuard implements CanActivate {
         where: {
           id: session.id,
           user: { active: true },
-          auth: Not(IsNull()),
+          auth: { id: Not(IsNull()) },
         },
         relations: { user: true, auth: true },
         select: { user: { active: true }, auth: { state: true } },

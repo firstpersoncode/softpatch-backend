@@ -185,12 +185,12 @@ export class AgencyScheduleService {
     const wheres: any[] = [
       {
         id,
-        client: IsNull(),
+        client: { id: IsNull() },
         agency: { organization: { id: organization.id } },
       },
       {
         id,
-        agency: IsNull(),
+        agency: { id: IsNull() },
         client: In(clientIds),
       },
     ];

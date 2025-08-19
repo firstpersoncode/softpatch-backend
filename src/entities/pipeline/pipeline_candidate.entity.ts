@@ -43,12 +43,6 @@ export class PipelineCandidateEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  // @OneToOne(() => PipelineCandidateStatusEntity, {
-  //   onDelete: 'SET NULL',
-  // })
-  // @JoinColumn()
-  // status: PipelineCandidateStatusEntity;
-
   @OneToMany(() => PipelineCandidateStatusEntity, (status) => status.candidate)
   logs: PipelineCandidateStatusEntity[];
 

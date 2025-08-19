@@ -26,7 +26,6 @@ export class ClientEntity {
   @OneToOne(() => ClientProfileEntity, (profile) => profile.client, {
     nullable: true,
   })
-  @JoinColumn()
   profile: ClientProfileEntity;
 
   @OneToMany(() => ClientJobEntity, (job) => job.client)

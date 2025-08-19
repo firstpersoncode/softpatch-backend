@@ -4,6 +4,7 @@ import {
   Column,
   OneToOne,
   CreateDateColumn,
+  JoinColumn,
 } from 'typeorm';
 import { ClientEntity } from './client.entity';
 import { Injectable } from '@nestjs/common';
@@ -42,6 +43,7 @@ export class ClientProfileEntity {
   @OneToOne(() => ClientEntity, (client) => client.profile, {
     onDelete: 'CASCADE',
   })
+  @JoinColumn()
   client: ClientEntity;
 }
 

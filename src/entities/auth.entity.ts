@@ -4,6 +4,7 @@ import {
   Column,
   CreateDateColumn,
   OneToOne,
+  JoinColumn,
 } from 'typeorm';
 import { SessionEntity } from './session.entity';
 import { Injectable } from '@nestjs/common';
@@ -34,6 +35,7 @@ export class AuthEntity {
   @OneToOne(() => SessionEntity, (session) => session.auth, {
     onDelete: 'CASCADE',
   })
+  @JoinColumn()
   session: SessionEntity;
 }
 

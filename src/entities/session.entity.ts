@@ -31,7 +31,6 @@ export class SessionEntity {
   @OneToOne(() => AuthEntity, (auth) => auth.session, {
     nullable: true,
   })
-  @JoinColumn()
   auth: AuthEntity;
 
   @OneToOne(() => UserEntity, (user) => user.session, {
