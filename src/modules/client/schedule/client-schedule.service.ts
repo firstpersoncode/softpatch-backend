@@ -538,31 +538,25 @@ export class ClientScheduleService {
     const developer = candidate.developer;
 
     const methodInstructions = {
-      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via phone call.</p>
+      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via phone call.</p>
       <p style="font-size:14px;text-align:center;">Please check and provide your active phone number</p>
       `,
-      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via video call.</p>
+      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via video call.</p>
       `,
     };
 
     const emailTemplate = {
       subject: `Interview with ${client.profile.company_name}`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to an initial screening with ${client.profile.company_name}.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
+      html: {
+        header: `You are invited to an interview with ${client.profile.company_name}.`,
+        body: `
         ${methodInstructions[interview.method]}
         <p style="font-size:16px;text-align:center;">Please click the button below to check the details and book your slot for the interview.</p>
         <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&method=${interview.method}&log=${interviewLogId}&caller=${client.profile.company_name}&job=${candidate.job.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Book Your Slot</button></a></div>
-      </div>
-      `,
+        `,
+        // banner: 'schedule_interview.png',
+      },
     };
 
     try {
@@ -676,31 +670,25 @@ export class ClientScheduleService {
     const developer = candidate.developer;
 
     const methodInstructions = {
-      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via phone call.</p>
+      phone: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via phone call.</p>
       <p style="font-size:14px;text-align:center;">Please check and provide your active phone number.</p>
       `,
-      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This initial screening will be conducted via video call.</p>
+      video: `<p style="font-size:14px;text-align:center;margin-top:20px;">This interview will be conducted via video call.</p>
       `,
     };
 
     const emailTemplate = {
       subject: `Updated Interview with ${client.profile.company_name}`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Your initial screening with ${client.profile.company_name} has been updated.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
+      html: {
+        header: `Your interview with ${client.profile.company_name} has been updated.`,
+        body: `
         ${methodInstructions[interview.method]}
         <p style="font-size:16px;text-align:center;">Please click the button below to check the details and book your slot for the interview.</p>
         <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&method=${interview.method}&log=${log.id}&caller=${client.profile.company_name}&job=${candidate.job.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Book Your Slot</button></a></div>
-      </div>
-      `,
+        `,
+        // banner: 'schedule_interview.png',
+      },
     };
 
     try {

@@ -594,21 +594,15 @@ export class AgencyScheduleService {
     const emailTemplate = {
       subject: `Screening with ${agency.profile.company_name}`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to an initial screening with ${agency.profile.company_name}.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
+      html: {
+        header: `You are invited to an initial screening with ${agency.profile.company_name}.`,
+        body: `
         ${methodInstructions[screening.method]}
         <p style="font-size:16px;text-align:center;">Please click the button below to check the details and book your slot for the screening.</p>
         <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&method=${screening.method}&log=${screeningLogId}&caller=${agency.profile.company_name}&job=${candidate.job.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Book Your Slot</button></a></div>
-      </div>
-      `,
+        `,
+        // banner: 'schedule_screening.png',
+      },
     };
 
     try {
@@ -734,21 +728,15 @@ export class AgencyScheduleService {
     const emailTemplate = {
       subject: `Updated Screening with ${agency.profile.company_name}`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Your initial screening with ${agency.profile.company_name} has been updated.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
+      html: {
+        header: `Your initial screening with ${agency.profile.company_name} has been updated.`,
+        body: `
         ${methodInstructions[screening.method]}
         <p style="font-size:16px;text-align:center;">Please click the button below to check the details and book your slot for the screening.</p>
         <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&method=${screening.method}&log=${log.id}&caller=${agency.profile.company_name}&job=${candidate.job.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Book Your Slot</button></a></div>
-      </div>
-      `,
+        `,
+        // banner: 'schedule_screening.png',
+      },
     };
 
     try {
@@ -855,23 +843,17 @@ export class AgencyScheduleService {
     const emailTemplate = {
       subject: `${agency.profile.company_name} assigned a skill test`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">${agency.profile.company_name} has assigned ${testEntity.title} skill test for you.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
-        ${methodInstructions[test.method]}
+      html: {
+        header: `${agency.profile.company_name} has assigned ${testEntity.title} skill test for you.`,
+        body: `
+         ${methodInstructions[test.method]}
         <p style="font-size:16px;text-align:center;">You can access the skill test via this link:</p>
         <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&log=${testLogId}&job=${candidate.job.id}&method=${test.method}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
         <p style="font-size:16px;text-align:center;">Please check the details and set the delivery date.</p>
         <p style="font-size:16px;text-align:center;">Make sure you complete and submit the test before the delivery date.</p>
-      </div>
-      `,
+        `,
+        // banner: 'schedule_skilltest.png',
+      },
     };
 
     try {
@@ -1010,23 +992,17 @@ export class AgencyScheduleService {
     const emailTemplate = {
       subject: `${agency.profile.company_name} updated a skill test`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">${agency.profile.company_name} has updated ${testEntity.title} skill test for you.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px;">
+      html: {
+        header: `${agency.profile.company_name} has updated ${testEntity.title} skill test for you.`,
+        body: `
         ${methodInstructions[test.method]}
         <p style="font-size:16px;text-align:center;">You can access the skill test via this link:</p>
         <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&log=${log.id}&job=${candidate.job.id}&method=${test.method}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
         <p style="font-size:16px;text-align:center;">Please check the details and set the delivery date.</p>
         <p style="font-size:16px;text-align:center;">Make sure you complete and submit the test before the delivery date.</p>
-      </div>
-      `,
+        `,
+        // banner: 'schedule_skilltest.png',
+      },
     };
 
     try {

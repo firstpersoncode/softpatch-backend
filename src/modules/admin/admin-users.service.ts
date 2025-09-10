@@ -296,20 +296,16 @@ export class AdminUsersService {
     const emailTemplate = {
       subject: 'You are invited as an Admin of Softpatch',
       to: invitedUser.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as an Admin of Softpatch!</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
-      <p style="text-align:center;">Use the following credentials to sign up.</p>
-      <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
-      <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_ADMIN_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
-      `,
+      html: {
+        header: 'You are invited as an Admin of Softpatch!',
+        body: `
+        <p style="text-align:center;">Use the following credentials to sign up.</p>
+        <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
+        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_ADMIN_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
+        `,
+        banner: 'invitation.png',
+      },
     };
 
     try {
@@ -379,20 +375,16 @@ export class AdminUsersService {
     const emailTemplate = {
       subject: 'You are invited as an Agency of Softpatch',
       to: invitedUser.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as an Agency of Softpatch!</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
-      <p style="text-align:center;">Use the following credentials to sign up.</p>
-      <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
-      <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
-      `,
+      html: {
+        header: 'You are invited as an Agency of Softpatch!',
+        body: `
+        <p style="text-align:center;">Use the following credentials to sign up.</p>
+        <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
+        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
+        `,
+        banner: 'invitation.png',
+      },
     };
 
     try {
@@ -470,20 +462,16 @@ export class AdminUsersService {
     const emailTemplate = {
       subject: 'You are invited as a Developer of Softpatch',
       to: invitedUser.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You are invited as a Developer of Softpatch!</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
-      <p style="text-align:center;">Use the following credentials to sign up.</p>
-      <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
-      <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
-      `,
+      html: {
+        header: 'You are invited as a Developer of Softpatch!',
+        body: `
+        <p style="text-align:center;">Use the following credentials to sign up.</p>
+        <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
+        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(invitedUser.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
+        `,
+        banner: 'invitation.png',
+      },
     };
 
     try {
@@ -553,23 +541,18 @@ export class AdminUsersService {
     const emailTemplate = {
       subject: 'You are invited as a Client of Softpatch',
       to: invitedUser.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align
-:center;font-size:24px;font-weight:600;">You are invited as a Client of Softpatch!</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
-      <p style="text-align:center;">Use the following credentials to sign up.</p>
-      <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
-      <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/signin?uid=${encodeURIComponent(
-        invitedUser.username,
-      )}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
-      `,
+      html: {
+        header: 'You are invited as a Client of Softpatch!',
+        body: `
+        <p style="text-align:center;">Use the following credentials to sign up.</p>
+        <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
+        <p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/signin?uid=${encodeURIComponent(
+          invitedUser.username,
+        )}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
+        `,
+        banner: 'invitation.png',
+      },
     };
     try {
       await this.resendService.send(emailTemplate);

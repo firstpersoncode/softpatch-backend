@@ -6,7 +6,7 @@ import { MoreThanOrEqual } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { SkillTestRepository } from 'src/entities/skill-test/skill-test.entity';
 import { subDays } from 'date-fns';
-import { ResendService } from 'src/services/resend.service';
+import { ResendEmailData, ResendService } from 'src/services/resend.service';
 
 // Constants
 const SCHEDULER_CONFIG = {
@@ -35,13 +35,6 @@ interface EligibleUser {
   user: any;
   matchedSkillTests: MatchedSkillTest[];
 }
-
-interface EmailTemplate {
-  subject: string;
-  to: string;
-  html: string;
-}
-
 interface UserMatchData {
   user: any;
   frameworkIds: number[];
@@ -530,7 +523,7 @@ export class SchedulerNewSkillTestsService
     user: any,
     notification: any,
     matchedSkillTests: MatchedSkillTest[],
-  ): EmailTemplate {
+  ): ResendEmailData {
     const skillTestsListTemplate =
       this.buildSkillTestsListTemplate(matchedSkillTests);
     const skillTestsUrl = `${process.env.APP_FRONTEND_DEVELOPER_URI}/skill-test`;
@@ -538,31 +531,27 @@ export class SchedulerNewSkillTestsService
     return {
       subject: notification.payload.subject,
       to: user.username,
-      html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">New Skill Tests Just for You! 🚀</p>
-        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="New Tests" style="display: block; margin: 0 auto;">
-        <p style="text-align:center;margin-bottom:20px;">${notification.payload.message}</p>
-        <p style="text-align:center;font-size:18px;font-weight:600;margin-bottom:20px;">Here are the skill tests that match your profile:</p>
-        ${skillTestsListTemplate}
-        <div style="text-align:center;margin-top:30px;">
-          <a href="${skillTestsUrl}" target="_blank">
-            <button style="min-width: 200px; padding: 12px 24px; background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 16px;">
-              Browse All Skill Tests
-            </button>
-          </a>
-        </div>
-        <div style="text-align:center;margin-top:20px;">
-          <p style="font-size: 12px; color: #888; margin: 0;">
-            Test your skills and showcase your expertise to potential employers!
-          </p>
-        </div>
-      `,
+      html: {
+        header: 'New Skill Tests Just for You! 🚀',
+        body: `
+          <p style="text-align:center;margin-bottom:20px;">${notification.payload.message}</p>
+          <p style="text-align:center;font-size:18px;font-weight:600;margin-bottom:20px;">Here are the skill tests that match your profile:</p>
+          ${skillTestsListTemplate}
+          <div style="text-align:center;margin-top:30px;">
+            <a href="${skillTestsUrl}" target="_blank">
+              <button style="min-width: 200px; padding: 12px 24px; background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 16px;">
+                Browse All Skill Tests
+              </button>
+            </a>
+          </div>
+          <div style="text-align:center;margin-top:20px;">
+            <p style="font-size: 12px; color: #888; margin: 0;">
+              Test your skills and showcase your expertise to potential employers!
+            </p>
+          </div>
+        `,
+        // banner: 'new_skilltests.png',
+      },
     };
   }
 

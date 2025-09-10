@@ -10,7 +10,7 @@ import { DeveloperProfileService } from 'src/modules/developer/developer-profile
 import { And, ILike, IsNull, LessThan, Not } from 'typeorm';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { subDays } from 'date-fns';
-import { ResendService } from 'src/services/resend.service';
+import { ResendEmailData, ResendService } from 'src/services/resend.service';
 
 // Constants
 const SCHEDULER_CONFIG = {
@@ -36,12 +36,6 @@ interface EligibleUser {
   user: any;
   developer: any;
   profile_completion: number;
-}
-
-interface EmailTemplate {
-  subject: string;
-  to: string;
-  html: string;
 }
 
 @Injectable()
@@ -239,21 +233,15 @@ export class SchedulerProfileCompletionService
     return `Hey there! Your profile is <strong style="font-size:18px;color:#6E8F59;">${profileCompletion}%</strong> complete!<br>Developers with complete profiles are <strong>5x more likely</strong> to get matched with top opportunities. <a href="${profileUrl}" target="_blank" style="color: #6E8F59; font-weight: bold; cursor: pointer;">Take a few minutes now to stand out from the crowd.</a>`;
   }
 
-  private buildEmailTemplate(user: any, notification: any): EmailTemplate {
+  private buildEmailTemplate(user: any, notification: any): ResendEmailData {
     const profileUrl = `${process.env.APP_FRONTEND_DEVELOPER_URI}/profile?uid=${encodeURIComponent(user.username)}`;
 
     return {
       subject: notification.payload.subject,
       to: user.username,
-      html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">You're Almost There!</p>
-        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+      html: {
+        header: "You're Almost There!",
+        body: `
         <p style="text-align:center;">${notification.payload.message}</p>
         <div style="text-align:center;margin-top:20px;">
           <a href="${profileUrl}" target="_blank">
@@ -261,8 +249,9 @@ export class SchedulerProfileCompletionService
               Complete Your Profile Now
             </button>
           </a>
-        </div>
-      `,
+        </div>`,
+        // banner: 'profile_completion.png',
+      },
     };
   }
 

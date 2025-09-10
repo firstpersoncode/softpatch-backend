@@ -287,17 +287,11 @@ export class AgencyHiringActionService {
     const emailTemplate = {
       subject: `New opportunity from ${agency.profile.company_name}`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have a new opportunity from ${agency.profile.company_name}!</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
-      `,
+      html: {
+        header: `You have a new opportunity from ${agency.profile.company_name}!`,
+        body: `<div style="white-space: pre-wrap;">${body}</div>`,
+        banner: 'hiring_opening.png',
+      },
     };
 
     try {
@@ -358,25 +352,16 @@ export class AgencyHiringActionService {
 
     const clientCompany = job.client?.profile?.company_name;
 
-    // const jobLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/shortlisted/${job.id}`;
-    // const body = message.body.replace('[jobLink]', jobLink);
-
     const emailTemplate = {
       subject: `${agency.profile.company_name} has shortlisted you for ${job.title}`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have been shortlisted ${
-        job?.title ? `for ${job?.title}` : ''
-      } ${clientCompany ? `at ${clientCompany}` : ''}</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px; white-space: pre-wrap;">${message.body}</div>
-      `,
+      html: {
+        header: `You have been shortlisted ${
+          job?.title ? `for ${job?.title}` : ''
+        } ${clientCompany ? `at ${clientCompany}` : ''}`,
+        body: `<div style="white-space: pre-wrap;">${message.body}</div>`,
+        banner: 'hiring_shortlisted.png',
+      },
     };
 
     try {
@@ -443,19 +428,13 @@ export class AgencyHiringActionService {
     const emailTemplate = {
       subject: `${agency.profile.company_name} has rejected you for ${job.title}`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You have been rejected ${
-        job?.title ? `for ${job?.title}` : ''
-      } ${clientCompany ? `at ${clientCompany}` : ''}</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px; white-space: pre-wrap;">${body}</div>
-      `,
+      html: {
+        header: `You have been rejected ${
+          job?.title ? `for ${job?.title}` : ''
+        } ${clientCompany ? `at ${clientCompany}` : ''}`,
+        body: `<div style="white-space: pre-wrap;">${body}</div>`,
+        banner: 'hiring_rejected.png',
+      },
     };
 
     try {

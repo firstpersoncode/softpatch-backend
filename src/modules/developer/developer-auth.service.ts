@@ -23,7 +23,8 @@ export class DeveloperAuthService {
       where: { username: body.username, entity_role: 'developer' },
     });
 
-    if (currUser) throw new UnauthorizedException('User already exists.');
+    if (currUser && !!currUser.last_login_at)
+      throw new UnauthorizedException('User already exists.');
 
     const now = new Date();
 
@@ -37,15 +38,37 @@ export class DeveloperAuthService {
           entityManager.getRepository(DeveloperEntity);
         const authRepository = entityManager.getRepository(AuthEntity);
 
-        const newUser = await userRepository.save({
-          username: body.username,
-          password: encryptedPassword,
-          entity_role: 'developer',
-          // registered_at: now,
-        });
+        let user: UserEntity<DeveloperEntity> =
+          currUser as UserEntity<DeveloperEntity>;
+        if (!user) {
+          user = (await userRepository.save({
+            username: body.username,
+            password: encryptedPassword,
+            entity_role: 'developer',
+            // registered_at: now,
+          })) as UserEntity<DeveloperEntity>;
+
+          await developerRepository.save({ user });
+        } else {
+          await userRepository.update(
+            { id: user.id },
+            {
+              password: encryptedPassword,
+              // last_login_at: now,
+              // ...(user.registered_at ? {} : { registered_at: now }),
+            },
+          );
+        }
+
+        // const zoho_ref = await this.zohoMiddlewareService.createContact({
+        //   ...newDeveloper,
+        //   user: newUser as UserEntity<DeveloperEntity>,
+        // });
+
+        // await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
 
         const session = await sessionRepository.save({
-          user: newUser,
+          user,
           signed_at: now,
         });
 
@@ -54,15 +77,6 @@ export class DeveloperAuthService {
           state: 'signin',
           requested_at: now,
         });
-
-        await developerRepository.save({ user: newUser });
-
-        // const zoho_ref = await this.zohoMiddlewareService.createContact({
-        //   ...newDeveloper,
-        //   user: newUser as UserEntity<DeveloperEntity>,
-        // });
-
-        // await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
 
         const maxAge = 60 * 60 * 24 * 30;
 

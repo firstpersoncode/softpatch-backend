@@ -116,20 +116,14 @@ export class DeveloperHiringActionService {
       const emailTemplate = {
         subject: `Candidate ${session.user.username} has checked the job description`,
         to: agency.user.username,
-        html: `
-          <div style="text-align: left;">
-            <span style="vertical-align: middle;">
-              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-            </span>
-            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-          </div>
-          <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${session.user.username} has read your reach out notification and checked the job description!</p>
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-          <div style="margin-top: 20px;">
+        html: {
+          header: `Candidate ${session.user.username} has read your reach out notification and checked the job description!`,
+          body: `
           <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to schedule an initial screening with the candidate.</p>
-          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-          </div>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipeline/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
           `,
+          // banner: 'hiring_reachedout.png',
+        },
       };
       templates.push(emailTemplate);
     }
@@ -251,20 +245,14 @@ export class DeveloperHiringActionService {
       const emailTemplate = {
         subject: `Candidate ${developer.user.username} has submitted the skill test`,
         to: agency.user.username,
-        html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">Candidate ${developer.user.username} has submitted the skill test</p>
-        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-        <div style="margin-top: 20px;">
-        <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-        </div>
-        `,
+        html: {
+          header: `Candidate ${developer.user.username} has submitted the skill test!`,
+          body: `
+          <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipeline/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+          `,
+          // banner: 'hiring_submittedskilltest.png',
+        },
       };
 
       templates.push(emailTemplate);

@@ -370,20 +370,14 @@ export class DeveloperScheduleService {
         const emailTemplate = {
           subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
           to: agency.user.username,
-          html: `
-          <div style="text-align: left;">
-            <span style="vertical-align: middle;">
-              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-            </span>
-            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-          </div>
-          <p style="text-align:center;font-size:24px;font-weight:600;">${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}</p>
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-          <div style="margin-top: 20px;">
-          <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
-          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-          </div>
-          `,
+          html: {
+            header: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
+            body: `
+            <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
+            <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipeline/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+            `,
+            // banner: 'schedule_candidate.png',
+          },
         };
         templates.push(emailTemplate);
       }
@@ -407,20 +401,13 @@ export class DeveloperScheduleService {
       const emailTemplate = {
         subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
         to: client.user.username,
-        html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}</p>
-        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-        <div style="margin-top: 20px;">
-        <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-        </div>
-        `,
+        html: {
+          header: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
+          body: `
+          <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/hiring/pipeline/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>`,
+          // banner: 'schedule_candidate.png',
+        },
       };
 
       try {
@@ -523,20 +510,14 @@ export class DeveloperScheduleService {
           const emailTemplate = {
             subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
             to: agency.user.username,
-            html: `
-            <div style="text-align: left;">
-              <span style="vertical-align: middle;">
-                <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-              </span>
-              <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-            </div>
-            <p style="text-align:center;font-size:24px;font-weight:600;">${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}</p>
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-            <div style="margin-top: 20px;">
-            <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
-            <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-            </div>
-            `,
+            html: {
+              header: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
+              body: `
+              <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
+              <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+              `,
+              // banner: 'schedule_candidate.png',
+            },
           };
           templates.push(emailTemplate);
         }
@@ -560,20 +541,14 @@ export class DeveloperScheduleService {
         const emailTemplate = {
           subject: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
           to: client.user.username,
-          html: `
-          <div style="text-align: left;">
-            <span style="vertical-align: middle;">
-              <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-            </span>
-            <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-          </div>
-          <p style="text-align:center;font-size:24px;font-weight:600;">${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}</p>
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-          <div style="margin-top: 20px;">
-          <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
-          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
-          </div>
-          `,
+          html: {
+            header: `${STATUS_MESSAGES[lastLog.status]} by Candidate ${session.user.username}`,
+            body: `
+            <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to check the candidate's schedule.</p>
+            <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_CLIENT_URI}/hiring/pipelines/${candidate.pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+            `,
+            // banner: 'schedule_candidate.png',
+          },
         };
 
         try {

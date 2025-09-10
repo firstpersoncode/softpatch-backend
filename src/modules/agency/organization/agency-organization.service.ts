@@ -304,16 +304,11 @@ export class AgencyOrganizationService {
     const emailTemplate = {
       subject: `You have been invited to join an organization`,
       to: body.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">${organization.name} has invited you to join their organization.</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      `,
+      html: {
+        header: `${organization.name} has invited you to join their organization.`,
+        body: `<p style="text-align: center;">You are now a member of ${organization.name}.</p>`,
+        banner: 'invitation.png',
+      },
     };
 
     try {

@@ -4,7 +4,7 @@ import { NotificationEntity } from 'src/entities/notification.entity';
 import { UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { subDays } from 'date-fns';
-import { ResendService } from 'src/services/resend.service';
+import { ResendEmailData, ResendService } from 'src/services/resend.service';
 
 // Constants
 const SCHEDULER_CONFIG = {
@@ -35,12 +35,6 @@ interface ObsoleteSkill {
 interface EligibleUser {
   user: any;
   obsolete_skills: ObsoleteSkill[];
-}
-
-interface EmailTemplate {
-  subject: string;
-  to: string;
-  html: string;
 }
 
 interface UserWithObsoleteSkillsData {
@@ -314,22 +308,16 @@ export class SchedulerObsoleteSkillsService
     user: any,
     notification: any,
     obsoleteSkills: ObsoleteSkill[],
-  ): EmailTemplate {
+  ): ResendEmailData {
     const profileUrl = `${process.env.APP_FRONTEND_DEVELOPER_URI}/profile?uid=${encodeURIComponent(user.username)}`;
     const skillsListTemplate = this.buildSkillsListTemplate(obsoleteSkills);
 
     return {
       subject: notification.payload.subject,
       to: user.username,
-      html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">Your Skills Are Getting Old!</p>
-        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
+      html: {
+        header: 'Your skills are getting old!',
+        body: `
         <p style="text-align:center;margin-bottom:20px;">${notification.payload.message}</p>
         <p style="text-align:center;font-size:18px;font-weight:600;margin-bottom:10px;">Don't let your skills get rusty!</p>
         ${skillsListTemplate}
@@ -339,8 +327,9 @@ export class SchedulerObsoleteSkillsService
               Update Your Skills Now
             </button>
           </a>
-        </div>
-      `,
+        </div>`,
+        // banner: 'obsolete_skilltest.png',
+      },
     };
   }
 

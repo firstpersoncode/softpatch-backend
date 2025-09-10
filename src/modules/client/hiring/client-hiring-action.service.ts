@@ -286,25 +286,16 @@ export class ClientHiringActionService {
 
     const clientCompany = job.client?.profile?.company_name;
 
-    // const onBoardingLink = `${process.env.APP_FRONTEND_DEVELOPER_URI}/hiring/onboarding/${job.id}/${candidate.id}`;
-    // const body = message.body.replace('[onBoardingLink]', onBoardingLink);
-
     const emailTemplate = {
       subject: `${client.profile.company_name} has hired you as a ${job.title}`,
       to: developer.user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">Congratulations! You have been hired ${
-        job?.title ? `as a ${job?.title}` : ''
-      } ${clientCompany ? `at ${clientCompany}` : ''}</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Opportunity" style="display: block; margin: 0 auto;">
-      <div style="margin-top: 20px; white-space: pre-wrap;">${message.body}</div>
-      `,
+      html: {
+        header: `Congratulations! You have been hired ${
+          job?.title ? `as a ${job?.title}` : ''
+        } ${clientCompany ? `at ${clientCompany}` : ''}`,
+        body: `<div style="white-space: pre-wrap;">${message.body}</div>`,
+        banner: 'hiring_hired.png',
+      },
     };
 
     try {

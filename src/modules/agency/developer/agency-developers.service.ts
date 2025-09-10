@@ -336,7 +336,7 @@ export class AgencyDevelopersService {
         const developerRepository =
           entityManager.getRepository(DeveloperEntity);
 
-        if (!user) {
+        if (isNewUser) {
           password = generatePassword();
           const encryptedPassword = await encodePassword(password);
 
@@ -350,6 +350,16 @@ export class AgencyDevelopersService {
             user,
           });
         } else {
+          if (!user.last_login_at) {
+            isNewUser = true;
+            password = generatePassword();
+            const encryptedPassword = await encodePassword(password);
+            await userRepository.update(
+              { id: user.id },
+              { password: encryptedPassword },
+            );
+          }
+
           if (!developer) {
             developer = await developerRepository.save({
               user,
@@ -382,20 +392,17 @@ export class AgencyDevelopersService {
     const emailTemplate = {
       subject: `${entity.profile.company_name} invited you to be part of their team`,
       to: user.username,
-      html: `
-      <div style="text-align: left;">
-        <span style="vertical-align: middle;">
-          <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-        </span>
-        <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-      </div>
-      <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${entity.profile.company_name}!</p>
-      <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
-      <p style="text-align:center;">Use the following credentials to sign up.</p>
-      <p style="text-align:center;">Email: <strong style="font-size: 18px;">${user.username}</strong></p>
-      <p style="text-align:center;">Password: <strong style="font-size: 18px;">${isNewUser ? password : 'If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.'}</strong></p>
-      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
-      `,
+      html: {
+        header: `You are invited to be a team member of ${entity.profile.company_name}!`,
+        body: `
+        <p style="text-align:center;">Use the following credentials to sign in.</p>
+        <p style="text-align:center;">Email: <strong style="font-size: 18px;">${user.username}</strong></p>
+        ${isNewUser ? `<p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>` : `<p style="text-align:center;"><strong style="font-size: 18px;">If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.</strong></p>`}
+
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign in here</button></a></div>
+        `,
+        banner: 'invitation.png',
+      },
     };
 
     try {
@@ -436,25 +443,32 @@ export class AgencyDevelopersService {
         continue;
       }
 
+      let password: string;
+
+      if (!invitedUser.last_login_at) {
+        password = generatePassword();
+        const encryptedPassword = await encodePassword(password);
+        await this.userRepository.update(
+          { id: invitedUser.id },
+          { password: encryptedPassword },
+        );
+      }
+
       const emailTemplate = {
         subject: `${entity.profile.company_name} invited you to be part of their team`,
         to: invitedUser.username,
-        html: `
-        <div style="text-align: left;">
-          <span style="vertical-align: middle;">
-            <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/logo.png" alt="LOGO" style="display: inline-block; width:34px;">
-          </span>
-          <h1 style="margin-left: 8px; font-size: 24px; font-weight: 600; display: inline-block; vertical-align: middle;">softpatch</h1>
-        </div>
-        <p style="text-align:center;font-size:24px;font-weight:600;">You are invited to be a team member of ${entity.profile.company_name}!</p>
-        <img src="https://${process.env.APP_AWS_S3_NAME}.s3.ap-southeast-1.amazonaws.com/notifications/invited.png" alt="Invited" style="display: block; margin: 0 auto;">
-        <p style="text-align:center;">Use the following credentials to sign up.</p>
-        <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
-        <p style="text-align:center;">Password: <strong style="font-size: 18px;">If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.</strong></p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(
-          invitedUser.username,
-        )}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign up here</button></a></div>
-        `,
+        html: {
+          header: `You are invited to be a team member of ${entity.profile.company_name}!`,
+          body: `
+          <p style="text-align:center;">Use the following credentials to sign in.</p>
+          <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
+          ${password ? `<p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>` : `<p style="text-align:center;"><strong style="font-size: 18px;">If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.</strong></p>`}
+          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(
+            invitedUser.username,
+          )}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign in here</button></a></div>
+          `,
+          banner: 'invitation.png',
+        },
       };
       try {
         await this.resendService.send(emailTemplate);
