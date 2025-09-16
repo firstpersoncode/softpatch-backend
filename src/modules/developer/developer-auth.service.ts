@@ -45,7 +45,7 @@ export class DeveloperAuthService {
             username: body.username,
             password: encryptedPassword,
             entity_role: 'developer',
-            // registered_at: now,
+            registered_at: now,
           })) as UserEntity<DeveloperEntity>;
 
           await developerRepository.save({ user });
@@ -55,7 +55,7 @@ export class DeveloperAuthService {
             {
               password: encryptedPassword,
               // last_login_at: now,
-              // ...(user.registered_at ? {} : { registered_at: now }),
+              ...(user.registered_at ? {} : { registered_at: now }),
             },
           );
         }
