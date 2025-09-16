@@ -31,6 +31,8 @@ import {
   ScheduleSlotEntity,
   ScheduleSlotRepository,
 } from 'src/entities/schedule/schedule_slot.entity';
+import { OrganizationEntity } from 'src/entities/organization/organization.entity';
+import { OrganizationDeveloperProfileRepository } from 'src/entities/organization/organization_developer_profile.entity';
 @Injectable()
 export class AgencyHiringService {
   constructor(
@@ -40,6 +42,7 @@ export class AgencyHiringService {
     private readonly clientJobRepository: ClientJobRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly scheduleSlotRepository: ScheduleSlotRepository,
+    private readonly organizationProfileRepository: OrganizationDeveloperProfileRepository,
   ) {}
 
   async listMatchedJobs(
@@ -160,7 +163,11 @@ export class AgencyHiringService {
     const jobsWithDevelopers = [];
 
     for (const job of allJobs) {
-      const rankedCandidates = this.rankCandidates(job, developers);
+      const rankedCandidates = await this.rankCandidates(
+        job,
+        developers.map((dev) => ({ ...dev, organization })),
+        false,
+      );
 
       if (rankedCandidates.length > 0) {
         jobsWithDevelopers.push({
@@ -996,9 +1003,16 @@ export class AgencyHiringService {
     for (const jobId of Object.keys(groupByJob)) {
       const job = groupByJob[jobId][0].job;
       const developers = groupByJob[jobId].map(
-        (candidate: PipelineCandidateEntity) => candidate.developer,
+        (candidate: PipelineCandidateEntity) => ({
+          ...candidate.developer,
+          organization,
+        }),
       );
-      const rankedDevelopers = this.rankCandidates(job, developers, false);
+      const rankedDevelopers = await this.rankCandidates(
+        job,
+        developers,
+        false,
+      );
 
       // match candidate with ranked developer
       const matchedCandidates = rankedDevelopers.map((developer) => {
@@ -1098,7 +1112,10 @@ export class AgencyHiringService {
             continue;
           }
 
-          const rankedCandidates = this.rankCandidates(job, candidates);
+          const rankedCandidates = await this.rankCandidates(
+            job,
+            candidates.map((dev) => ({ ...dev, organization })),
+          );
 
           if (!rankedCandidates.length) {
             continue;
@@ -1210,11 +1227,13 @@ export class AgencyHiringService {
     return { ...candidate, schedules };
   }
 
-  public rankCandidates(
+  public async rankCandidates(
     job: ClientJobEntity,
-    developers: DeveloperEntity[],
+    developers: Array<
+      DeveloperEntity & { organization?: OrganizationEntity | null | undefined }
+    >,
     filterUnmatched: boolean = true,
-  ): Array<DeveloperEntity & { score: number }> {
+  ): Promise<Array<DeveloperEntity & { score: number }>> {
     const matchingDevelopers = [];
 
     // Check each developer against this job
@@ -1246,7 +1265,9 @@ export class AgencyHiringService {
       // }
 
       // Check if developer has matching frameworks
-      const developerFrameworks = this.getAllDeveloperFrameworks([developer]);
+      const developerFrameworks = await this.getAllDeveloperFrameworks([
+        developer,
+      ]);
 
       const hasMatchingFramework = [
         ...job.frameworks,
@@ -1269,12 +1290,14 @@ export class AgencyHiringService {
     return matchingDevelopers.sort((a, b) => b.score - a.score);
   }
 
-  private getAllDeveloperFrameworks(
-    developers: DeveloperEntity[],
-  ): FrameworkEntity[] {
+  private async getAllDeveloperFrameworks(
+    developers: Array<
+      DeveloperEntity & { organization?: OrganizationEntity | null | undefined }
+    >,
+  ): Promise<FrameworkEntity[]> {
     const allFrameworks: FrameworkEntity[] = [];
 
-    developers.forEach((developer) => {
+    for (const developer of developers) {
       // Get frameworks from current skills
       const currentSkills =
         developer.skills
@@ -1302,6 +1325,29 @@ export class AgencyHiringService {
           ?.map((employment) => employment.job?.frameworks)
           .flat() || [];
 
+      // Get frameworks specified by organization profile if any
+      let orgSkills = [];
+      if (developer.organization) {
+        const organizationProfile =
+          await this.organizationProfileRepository.findOne({
+            where: {
+              organization: { id: developer.organization.id },
+              developer: { id: developer.id },
+            },
+            relations: {
+              skills: {
+                framework: true,
+              },
+            },
+          });
+
+        if (organizationProfile?.skills?.length) {
+          orgSkills = organizationProfile.skills
+            .filter((s) => !!s.framework)
+            .map((s) => s.framework);
+        }
+      }
+
       allFrameworks.push(
         ...currentSkills,
         // ...historyTags,
@@ -1309,16 +1355,19 @@ export class AgencyHiringService {
         ...experienceSkills,
         ...projectSkills,
         ...employmentSkills,
+        ...orgSkills,
       );
-    });
+    }
 
     return allFrameworks;
   }
 
-  public calculateScore(
-    developer: DeveloperEntity,
+  public async calculateScore(
+    developer: DeveloperEntity & {
+      organization?: OrganizationEntity | null | undefined;
+    },
     job: ClientJobEntity,
-  ): number {
+  ): Promise<number> {
     let score =
       (developer.profile?.years_of_experience ?? 0) - job.years_of_experience;
 
@@ -1391,6 +1440,39 @@ export class AgencyHiringService {
 
     // 5. Employments, reduce 25 points for each job
     score -= (developer.employments?.length ?? 0) * 25;
+
+    if (developer.organization) {
+      const orgFrameworkIds = new Set<number>();
+      const organizationProfile =
+        await this.organizationProfileRepository.findOne({
+          where: {
+            organization: { id: developer.organization.id },
+            developer: { id: developer.id },
+          },
+          relations: {
+            skills: {
+              framework: true,
+            },
+          },
+        });
+
+      if (!!organizationProfile) {
+        if (organizationProfile.location === job.location) {
+          score += 25;
+        }
+
+        // 6. Organization profile skills, 25 each
+        if (organizationProfile.skills?.length) {
+          organizationProfile.skills.forEach((s) => {
+            if (s.framework && jobFrameworkIds.has(s.framework.id)) {
+              orgFrameworkIds.add(s.framework.id);
+            }
+          });
+
+          score += orgFrameworkIds.size * 25;
+        }
+      }
+    }
 
     return score;
   }

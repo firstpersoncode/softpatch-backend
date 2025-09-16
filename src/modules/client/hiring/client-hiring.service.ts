@@ -144,6 +144,9 @@ export class ClientHiringService {
         },
       },
       relations: {
+        pipeline: {
+          organization: true,
+        },
         job: {
           frameworks: true,
           optional_frameworks: true,
@@ -228,9 +231,12 @@ export class ClientHiringService {
     for (const jobId of Object.keys(groupByJob)) {
       const job = groupByJob[jobId][0].job;
       const developers = groupByJob[jobId].map(
-        (candidate: PipelineCandidateEntity) => candidate.developer,
+        (candidate: PipelineCandidateEntity) => ({
+          ...candidate.developer,
+          organization: candidate.pipeline.organization,
+        }),
       );
-      const rankedDevelopers = this.agencyHiringService.rankCandidates(
+      const rankedDevelopers = await this.agencyHiringService.rankCandidates(
         job,
         developers,
         false,

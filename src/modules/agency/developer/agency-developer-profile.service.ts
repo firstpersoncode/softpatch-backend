@@ -18,21 +18,38 @@ import { DeveloperEducationEntity } from 'src/entities/developer/developer_educa
 import { DeveloperCertificationEntity } from 'src/entities/developer/developer_certification.entity';
 import { DeveloperExperienceEntity } from 'src/entities/developer/developer_experience.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer/developer_project.entity';
+import { SessionEntity } from 'src/entities/session.entity';
+import { UserEntity } from 'src/entities/user.entity';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import {
+  OrganizationDeveloperProfileEntity,
+  OrganizationDeveloperProfileRepository,
+} from 'src/entities/organization/organization_developer_profile.entity';
+import { OrganizationDeveloperSkillEntity } from 'src/entities/organization/organization_developer_skill.entity';
 
 @Injectable()
 export class AgencyDeveloperProfileService {
   constructor(
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
+    private readonly organizationProfileRepository: OrganizationDeveloperProfileRepository,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
   async saveProfile(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
     id: DeveloperEntity['id'],
     body: DeveloperDto,
   ): Promise<void> {
+    const agency = session.user.entity;
+    const organization = agency.organization;
+    if (!organization)
+      throw new NotFoundException('Organization not found for this agency');
+
     const entity = await this.developerRepository.findOne({
-      where: { id },
+      where: { id, organizations: { id: organization.id } },
       relations: { profile: true },
     });
 
@@ -203,5 +220,77 @@ export class AgencyDeveloperProfileService {
         developer: entity,
       });
     }
+  }
+
+  async saveOrgProfile(
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    id: DeveloperEntity['id'],
+    body: {
+      location?: string;
+      skills?:
+        | {
+            id?: number;
+            name: string;
+            created_at?: Date | string;
+          }[]
+        | null
+        | undefined;
+    },
+  ): Promise<void> {
+    const agency = session.user.entity;
+    const organization = agency.organization;
+    if (!organization)
+      throw new NotFoundException('Organization not found for this agency');
+
+    const developer = await this.developerRepository.findOne({
+      where: { id, organizations: { id: organization.id } },
+    });
+    if (!developer) throw new NotFoundException('Developer not found');
+
+    let orgProfile = await this.organizationProfileRepository.findOne({
+      where: {
+        developer: { id: developer.id },
+        organization: { id: organization.id },
+      },
+    });
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const orgProfileRepo = entityManager.getRepository(
+          OrganizationDeveloperProfileEntity,
+        );
+
+        const orgSkillRepo = entityManager.getRepository(
+          OrganizationDeveloperSkillEntity,
+        );
+
+        if (!orgProfile) {
+          orgProfile = await orgProfileRepo.save({
+            developer,
+            organization,
+            location: body.location,
+          });
+        } else {
+          await orgProfileRepo.update(
+            { id: orgProfile.id },
+            {
+              location: body.location,
+            },
+          );
+        }
+
+        if (body.skills?.length) {
+          await orgSkillRepo.delete({ profile: { id: orgProfile.id } });
+          for (const skill of body.skills) {
+            await orgSkillRepo.save({
+              framework: skill,
+              profile: orgProfile,
+            });
+          }
+        }
+      },
+    );
   }
 }

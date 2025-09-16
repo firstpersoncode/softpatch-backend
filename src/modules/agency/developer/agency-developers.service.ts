@@ -13,6 +13,10 @@ import { EntityTransactionService } from 'src/services/entity-transaction.servic
 import { DevelopersFiltersDto, InvitedDeveloperDto } from '../agency.dtos';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { ResendService } from 'src/services/resend.service';
+import {
+  OrganizationDeveloperProfileEntity,
+  OrganizationDeveloperProfileRepository,
+} from 'src/entities/organization/organization_developer_profile.entity';
 
 @Injectable()
 export class AgencyDevelopersService {
@@ -21,6 +25,7 @@ export class AgencyDevelopersService {
     private readonly developerRepository: DeveloperRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly resendService: ResendService,
+    private readonly organizationProfileRepository: OrganizationDeveloperProfileRepository,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -29,7 +34,11 @@ export class AgencyDevelopersService {
       user: UserEntity<AgencyEntity>;
     },
     id: DeveloperEntity['id'],
-  ): Promise<DeveloperEntity> {
+  ): Promise<
+    DeveloperEntity & {
+      org_profile?: OrganizationDeveloperProfileEntity | null | undefined;
+    }
+  > {
     const entity = session.user.entity;
     const organization = entity.organization;
 
@@ -67,7 +76,20 @@ export class AgencyDevelopersService {
       },
     });
 
-    return developer;
+    let orgProfile = null;
+    if (!!developer) {
+      orgProfile = await this.organizationProfileRepository.findOne({
+        where: {
+          organization: { id: organization.id },
+          developer: { id: developer.id },
+        },
+        relations: {
+          skills: { framework: true },
+        },
+      });
+    }
+
+    return { ...developer, org_profile: orgProfile };
   }
 
   async getDevelopers(

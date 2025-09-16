@@ -117,7 +117,7 @@ export class DeveloperJobService {
     const take = Number(filters.limit);
 
     // Query all jobs directly from database
-    const allJobs = await this.clientJobRepository.find({
+    const allJobs = (await this.clientJobRepository.find({
       where: wheres.length > 0 ? wheres : where,
       relations: {
         frameworks: true,
@@ -128,28 +128,27 @@ export class DeveloperJobService {
       },
       skip,
       take,
-    });
+    })) as (ClientJobEntity & { score: number })[];
 
     if (!allJobs.length) {
       return [];
     }
 
-    // Filter and score jobs based on framework matching
-    const scoredJobs = allJobs
-      .map((job) => {
-        const score = this.agencyHiringService.calculateScore(developer, job);
-        return { job, score };
-      })
-      // .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
-      .sort((a, b) =>
-        filters.sortBy === 'score'
-          ? b.score - a.score
-          : new Date(b.job.updated_at || b.job.created_at).getTime() -
-            new Date(a.job.updated_at || a.job.created_at).getTime(),
-      ) // Sort by score descending
-      .map(({ job }) => job);
+    for (const job of allJobs) {
+      job.score = await this.agencyHiringService.calculateScore(developer, job);
+    }
 
-    return scoredJobs;
+    // Filter and score jobs based on framework matching
+    return (
+      allJobs
+        // .filter(({ score }) => score > 0) // Only return jobs with matching frameworks
+        .sort((a, b) =>
+          filters.sortBy === 'score'
+            ? b.score - a.score
+            : new Date(b.updated_at || b.created_at).getTime() -
+              new Date(a.updated_at || a.created_at).getTime(),
+        )
+    );
   }
 
   async countJobs(

@@ -184,10 +184,56 @@ export class AgencyDeveloperController {
   )
   @Post(':id')
   async saveDeveloperProfile(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
     @Param('id') id: string,
     @Body() body: DeveloperDto,
   ): Promise<MessageDto> {
-    await this.agencyDeveloperProfileService.saveProfile(Number(id), body);
+    await this.agencyDeveloperProfileService.saveProfile(
+      session,
+      Number(id),
+      body,
+    );
     return { message: 'Profile saved successfully' };
+  }
+
+  @Roles(['agency'])
+  @AgencyRoles(['leader', 'manager', 'recruiter', 'member'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    AgencyRolesGuard,
+  )
+  @Post(':id/organization')
+  async saveDeveloperOrgProfile(
+    @Session('agency')
+    session: SessionEntity & {
+      user: UserEntity<AgencyEntity>;
+    },
+    @Param('id') id: string,
+    @Body()
+    body: {
+      location?: string;
+      skills?:
+        | {
+            id?: number;
+            name: string;
+            created_at?: Date | string;
+          }[]
+        | null
+        | undefined;
+    },
+  ): Promise<MessageDto> {
+    await this.agencyDeveloperProfileService.saveOrgProfile(
+      session,
+      Number(id),
+      body,
+    );
+    return { message: 'Org Profile saved successfully' };
   }
 }
