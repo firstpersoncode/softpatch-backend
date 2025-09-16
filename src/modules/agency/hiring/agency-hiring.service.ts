@@ -1279,10 +1279,10 @@ export class AgencyHiringService {
       );
 
       if (hasMatchingFramework) {
-        const score = this.calculateScore(developer, job);
+        const score = await this.calculateScore(developer, job);
         matchingDevelopers.push({ ...developer, score });
       } else if (!filterUnmatched) {
-        const score = this.calculateScore(developer, job);
+        const score = await this.calculateScore(developer, job);
         matchingDevelopers.push({ ...developer, score });
       }
     }
