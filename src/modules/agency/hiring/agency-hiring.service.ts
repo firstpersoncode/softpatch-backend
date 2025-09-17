@@ -148,6 +148,8 @@ export class AgencyHiringService {
         projects: {
           frameworks: true,
         },
+        educations: true,
+        certifications: true,
       },
     });
 
@@ -730,6 +732,8 @@ export class AgencyHiringService {
         projects: {
           frameworks: true,
         },
+        educations: true,
+        certifications: true,
       },
     });
 
@@ -944,6 +948,8 @@ export class AgencyHiringService {
           projects: {
             frameworks: true,
           },
+          educations: true,
+          certifications: true,
         },
       },
       order: {
@@ -1105,6 +1111,8 @@ export class AgencyHiringService {
               projects: {
                 frameworks: true,
               },
+              educations: true,
+              certifications: true,
             },
           });
 

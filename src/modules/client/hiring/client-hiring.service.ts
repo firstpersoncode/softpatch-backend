@@ -172,6 +172,8 @@ export class ClientHiringService {
           projects: {
             frameworks: true,
           },
+          educations: true,
+          certifications: true,
         },
       },
       order: {
