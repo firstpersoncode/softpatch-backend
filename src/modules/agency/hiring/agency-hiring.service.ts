@@ -121,7 +121,7 @@ export class AgencyHiringService {
       where: {
         organizations: { id: organization.id },
         user: { active: true },
-        profile: { id: Not(IsNull()) },
+        // profile: { id: Not(IsNull()) },
       },
       relations: {
         profile: true,
@@ -706,12 +706,12 @@ export class AgencyHiringService {
             {
               ...where,
               user: { ...where.user, username: ILike(`%${term}%`) },
-              profile: { id: Not(IsNull()) },
+              // profile: { id: Not(IsNull()) },
             },
           ]
         : {
             ...where,
-            profile: { id: Not(IsNull()) },
+            // profile: { id: Not(IsNull()) },
           },
       relations: {
         user: true,
@@ -1087,11 +1087,11 @@ export class AgencyHiringService {
                 ? {
                     id: Not(In(currentCandidates.map((c) => c.developer.id))),
                     organizations: { id: organization.id },
-                    profile: { id: Not(IsNull()) },
+                    // profile: { id: Not(IsNull()) },
                   }
                 : {
                     organizations: { id: organization.id },
-                    profile: { id: Not(IsNull()) },
+                    // profile: { id: Not(IsNull()) },
                   },
             relations: {
               profile: true,
