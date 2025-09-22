@@ -168,7 +168,7 @@ export class AgencyHiringService {
       const rankedCandidates = await this.rankCandidates(
         job,
         developers.map((dev) => ({ ...dev, organization })),
-        false,
+        // false,
       );
 
       if (rankedCandidates.length > 0) {
@@ -683,8 +683,6 @@ export class AgencyHiringService {
       throw new NotFoundException('Pipeline not found');
     }
 
-    // const jobs = pipeline.jobs;
-
     const where: any = {
       organizations: { id: organization.id },
       user: { active: true },
@@ -742,31 +740,41 @@ export class AgencyHiringService {
       delete developer.user.password;
     });
 
-    return developers.filter((dev) => {
+    const jobs = pipeline.jobs;
+
+    const rankedDevelopers: DeveloperEntity[] = [];
+    for (const job of jobs) {
+      const rankedCandidates = await this.rankCandidates(
+        job,
+        developers.map((dev) => ({ ...dev, organization })),
+        // false,
+      );
+      if (rankedCandidates.length > 0) {
+        rankedDevelopers.push(...rankedCandidates);
+      }
+    }
+
+    // remove duplicates
+    const uniqueDevelopers = new Map();
+    rankedDevelopers.forEach((dev) => {
+      uniqueDevelopers.set(dev.id, dev);
+    });
+
+    return Array.from(uniqueDevelopers.values()).filter((dev) => {
       const matchedCandidates = pipeline.candidates.filter(
         (c) => c.developer?.id === dev.id,
       );
 
-      const jobs = pipeline.jobs.filter(
+      const _jobs = jobs.filter(
         (j) => !dev.employments?.map((e) => e.job.id).includes(j.id),
       );
 
-      const availableJobs = jobs.filter(
+      const availableJobs = _jobs.filter(
         (j) => !matchedCandidates.map((c) => c.job.id).includes(j.id),
       );
 
       return availableJobs.length > 0;
     });
-
-    // const rankedDevelopers: DeveloperEntity[] = [];
-    // for (const job of jobs) {
-    //   const rankedCandidates = this.rankCandidates(job, developers, false);
-    //   if (rankedCandidates.length > 0) {
-    //     rankedDevelopers.push(...rankedCandidates);
-    //   }
-    // }
-
-    // return rankedDevelopers;
   }
 
   async listAvailableJobsForCandidate(

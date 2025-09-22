@@ -241,7 +241,7 @@ export class ClientHiringService {
       const rankedDevelopers = await this.agencyHiringService.rankCandidates(
         job,
         developers,
-        false,
+        // false,
       );
 
       // match candidate with ranked developer
