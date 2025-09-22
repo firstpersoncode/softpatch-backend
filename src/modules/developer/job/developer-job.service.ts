@@ -234,6 +234,31 @@ export class DeveloperJobService {
         },
         frameworks: true,
         optional_frameworks: true,
+        files: true,
+      },
+    });
+
+    if (!job) throw new BadRequestException('Job is required');
+
+    return job;
+  }
+
+  async fetchJobPublic(jobId: ClientJobEntity['id']): Promise<ClientJobEntity> {
+    const job = await this.clientJobRepository.findOne({
+      where: { id: jobId },
+      relations: {
+        frameworks: true,
+        optional_frameworks: true,
+      },
+      select: {
+        id: true,
+        job_arrangement: true,
+        location: true,
+        timezone: true,
+        title: true,
+        work_setup: true,
+        years_of_experience: true,
+        description: true,
       },
     });
 

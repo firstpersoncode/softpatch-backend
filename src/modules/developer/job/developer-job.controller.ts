@@ -60,4 +60,12 @@ export class DeveloperJobController {
   async fetchJob(@Param('jobId') jobId: string): Promise<ClientJobEntity> {
     return this.developerJobService.fetchJob(Number(jobId));
   }
+
+  @UseGuards(HeaderGuard)
+  @Get(':jobId/public')
+  async fetchJobPublic(
+    @Param('jobId') jobId: string,
+  ): Promise<ClientJobEntity> {
+    return this.developerJobService.fetchJobPublic(Number(jobId));
+  }
 }
