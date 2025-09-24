@@ -119,6 +119,7 @@ export class AdminNotificationAgencyInvitationReminderService {
         key: 'invitation',
         value: encryptedPassword,
         expired_at: addDays(now, 1),
+        ownerRef: organization.id,
       });
 
       const maxAge = 60 * 60 * 24;
