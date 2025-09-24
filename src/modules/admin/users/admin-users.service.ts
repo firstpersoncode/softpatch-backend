@@ -9,7 +9,7 @@ import { generatePassword } from 'src/utils/helper';
 import { encodePassword } from 'src/utils/bcrypt';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
-import { InvitedUserDto, UsersFiltersDto } from './admin.dtos';
+import { InvitedUserDto, UsersFiltersDto } from '../admin.dtos';
 import { AVAILABLE_ROLES } from 'src/utils/const';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { SessionEntity } from 'src/entities/session.entity';

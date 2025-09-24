@@ -5,7 +5,7 @@ import {
   FrameworkEntity,
   FrameworkRepository,
 } from 'src/entities/framework.entity';
-import { FrameworkDto, FrameworksFiltersDto } from './admin.dtos';
+import { FrameworkDto, FrameworksFiltersDto } from '../admin.dtos';
 import { DeveloperExperienceEntity } from 'src/entities/developer/developer_experience.entity';
 import { DeveloperProjectEntity } from 'src/entities/developer/developer_project.entity';
 import { ClientJobEntity } from 'src/entities/client/client_job.entity';

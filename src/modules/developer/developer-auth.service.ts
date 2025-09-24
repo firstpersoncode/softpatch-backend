@@ -8,6 +8,8 @@ import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 // import { ZohoMiddlewareService } from 'src/services/zoho-middleware.service';
 import { AuthEntity } from 'src/entities/auth.entity';
+import { MoreThan } from 'typeorm';
+import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 @Injectable()
 export class DeveloperAuthService {
   constructor(
@@ -15,6 +17,7 @@ export class DeveloperAuthService {
     private readonly userRepository: UserRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
+    private readonly tokenRepository: TokenRepository,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -192,5 +195,112 @@ export class DeveloperAuthService {
     },
   ): Promise<void> {
     await this.sessionRepository.delete({ id: session.id });
+  }
+
+  async acceptInvitation(
+    token: string,
+  ): Promise<TokenDto & { isNew: boolean }> {
+    if (!token) throw new UnauthorizedException('Invalid token.');
+
+    const decoded = this.jwtService.decodeToken<{
+      id: number;
+      user: number;
+      organization?: number;
+      value: string;
+    }>(token);
+
+    const now = new Date();
+    if (!decoded || !decoded.payload || !decoded.payload.id)
+      throw new UnauthorizedException('Invalid token.');
+    const savedToken = await this.tokenRepository.findOne({
+      where: {
+        id: decoded.payload.id,
+        user: { id: decoded.payload.user },
+        key: 'invitation',
+        expired_at: MoreThan(now),
+        ownerRef: decoded.payload.organization,
+      },
+      relations: { user: true },
+    });
+
+    if (!savedToken) throw new UnauthorizedException('Invalid token.');
+
+    const isValidPassword = await comparePassword(
+      decoded.payload.value,
+      savedToken.value,
+    );
+
+    if (!isValidPassword) throw new UnauthorizedException('Invalid token.');
+
+    const user = savedToken.user as UserEntity<DeveloperEntity>;
+    if (!user) throw new UnauthorizedException('Invalid token.');
+
+    const isNew = !user.last_login_at;
+    const authState = isNew ? 'request-password-verified' : 'signin';
+    const maxAge = isNew ? 1 * 60 * 60 : 60 * 60 * 24 * 30;
+
+    return this.entityTransactionService.transaction<
+      TokenDto & { isNew: boolean }
+    >(async (entityManager) => {
+      const sessionRepository = entityManager.getRepository(SessionEntity);
+      const authRepository = entityManager.getRepository(AuthEntity);
+      const tokenRepository = entityManager.getRepository(TokenEntity);
+
+      await tokenRepository.delete({ id: savedToken.id });
+
+      let currSession = await sessionRepository.findOne({
+        where: { user: { id: user.id } },
+        relations: { auth: true },
+      });
+
+      if (!currSession) {
+        currSession = await sessionRepository.save({
+          user,
+          signed_at: now,
+        });
+
+        await authRepository.save({
+          session: currSession,
+          state: authState,
+          requested_at: now,
+        });
+      } else {
+        await sessionRepository.update(
+          {
+            id: currSession.id,
+          },
+          {
+            signed_at: now,
+          },
+        );
+
+        if (currSession.auth) {
+          await authRepository.update(
+            { id: currSession.auth.id },
+            {
+              state: authState,
+              requested_at: now,
+            },
+          );
+        } else {
+          await authRepository.save({
+            session: currSession,
+            state: authState,
+            requested_at: now,
+          });
+        }
+      }
+
+      const token = this.jwtService.createToken(
+        {
+          payload: {
+            id: currSession.id,
+          },
+        },
+        maxAge,
+      );
+
+      return { token, maxAge, isNew };
+    });
   }
 }

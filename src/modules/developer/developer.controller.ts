@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   Post,
-  // Put,
   Query,
   Res,
   UseGuards,
@@ -361,5 +360,29 @@ export class DeveloperController {
   ): Promise<MessageDto> {
     await this.developerProfileService.close(session);
     return { message: 'Close account successfully' };
+  }
+
+  @UseGuards(HeaderGuard)
+  @Post('accept-invitation')
+  async acceptInvitation(
+    @Query('token') _token: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto & { data: any }> {
+    const { token, maxAge, isNew } =
+      await this.developerAuthService.acceptInvitation(_token);
+    res.cookie(getCookieName('developer'), token, {
+      maxAge: maxAge * 1000,
+      httpOnly: false,
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
+      path: '/',
+    });
+    return {
+      message: 'Accept invitation successfully',
+      token,
+      maxAge,
+      data: isNew ? 'NEW_USER' : 'EXISTING_USER',
+    };
   }
 }

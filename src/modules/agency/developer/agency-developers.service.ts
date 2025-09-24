@@ -17,6 +17,9 @@ import {
   OrganizationDeveloperProfileEntity,
   OrganizationDeveloperProfileRepository,
 } from 'src/entities/organization/organization_developer_profile.entity';
+import { JWTService } from 'src/services/jwt.service';
+import { TokenEntity } from 'src/entities/token.entity';
+import { addDays } from 'date-fns';
 
 @Injectable()
 export class AgencyDevelopersService {
@@ -26,6 +29,7 @@ export class AgencyDevelopersService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly resendService: ResendService,
     private readonly organizationProfileRepository: OrganizationDeveloperProfileRepository,
+    private readonly jwtService: JWTService,
     // private readonly zohoMiddlewareService: ZohoMiddlewareService,
   ) {}
 
@@ -327,7 +331,6 @@ export class AgencyDevelopersService {
       where: {
         username: body.username,
         entity_role: 'developer',
-        // agency: Not(IsNull()),
       },
     })) as UserEntity<DeveloperEntity>;
 
@@ -351,20 +354,21 @@ export class AgencyDevelopersService {
       }
     }
 
-    let password: string;
+    let token: string;
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
         const userRepository = entityManager.getRepository(UserEntity);
         const developerRepository =
           entityManager.getRepository(DeveloperEntity);
+        const tokenRepository = entityManager.getRepository(TokenEntity);
 
         if (isNewUser) {
-          password = generatePassword();
-          const encryptedPassword = await encodePassword(password);
+          // password = generatePassword();
+          // const encryptedPassword = await encodePassword(password);
 
           user = (await userRepository.save({
             username: body.username,
-            password: encryptedPassword,
+            password: '',
             entity_role: 'developer',
           })) as UserEntity<DeveloperEntity>;
 
@@ -374,12 +378,12 @@ export class AgencyDevelopersService {
         } else {
           if (!user.last_login_at) {
             isNewUser = true;
-            password = generatePassword();
-            const encryptedPassword = await encodePassword(password);
-            await userRepository.update(
-              { id: user.id },
-              { password: encryptedPassword },
-            );
+            // password = generatePassword();
+            // const encryptedPassword = await encodePassword(password);
+            // await userRepository.update(
+            //   { id: user.id },
+            //   { password: encryptedPassword },
+            // );
           }
 
           if (!developer) {
@@ -396,32 +400,45 @@ export class AgencyDevelopersService {
 
         await developerRepository.save(developer);
 
-        // await organizationRepository.update(
-        //   { id: organization.id },
-        //   { developers: [...(organization.developers || []), developer] },
-        // );
+        const now = new Date();
 
-        // const zoho_ref = await this.zohoMiddlewareService.createContact({
-        //   ...newDeveloper,
-        //   user: invitedUser as UserEntity<DeveloperEntity>,
-        //   agency: session.user.entity,
-        // });
+        const password = generatePassword();
+        const encryptedPassword = await encodePassword(password);
 
-        // await developerRepository.update({ id: newDeveloper.id }, { zoho_ref });
+        const savedToken = await tokenRepository.save({
+          user,
+          key: 'invitation',
+          value: encryptedPassword,
+          expired_at: addDays(now, 1),
+          ownerRef: organization.id,
+        });
+
+        const maxAge = 60 * 60 * 24;
+
+        token = this.jwtService.createToken(
+          {
+            payload: {
+              id: savedToken.id,
+              user: user.id,
+              organization: organization.id,
+              value: password,
+            },
+          },
+          maxAge,
+        );
       },
     );
 
     const emailTemplate = {
-      subject: `${entity.profile.company_name} invited you to be part of their team`,
+      subject: `${organization.name} invited you to be part of their team`,
       to: user.username,
       html: {
-        header: `You are invited to be a team member of ${entity.profile.company_name}!`,
+        header: `You are invited to be a team member of ${organization.name}!`,
         body: `
-        <p style="text-align:center;">Use the following credentials to sign in.</p>
-        <p style="text-align:center;">Email: <strong style="font-size: 18px;">${user.username}</strong></p>
-        ${isNewUser ? `<p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>` : `<p style="text-align:center;"><strong style="font-size: 18px;">If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.</strong></p>`}
+        <p style="text-align:center;">Accept the invitation by clicking the button below:</p>
+        ${isNewUser ? `<p style="text-align:center;">You can set up your new password if you don't have one.</p>` : ''}
 
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(user.username)}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign in here</button></a></div>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/invitation?token=${token}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Accept Invitation</button></a></div>
         `,
         banner: 'invitation.png',
       },
@@ -445,50 +462,92 @@ export class AgencyDevelopersService {
 
     if (!organization) throw new UnauthorizedException('No organization');
 
-    const users = await this.userRepository.find({
-      where: { id: In(userIds), entity_role: 'developer' },
-    });
+    const users = (await this.userRepository.find({
+      where: {
+        id: In(userIds),
+        entity_role: 'developer',
+      },
+    })) as UserEntity<DeveloperEntity>[];
 
     if (!users.length)
       throw new UnauthorizedException('No developer to reinvite');
 
-    for (const user of users) {
-      const invitedUser = user;
-      const developer = await this.developerRepository.findOne({
-        where: {
-          user: { id: invitedUser.id },
-          organizations: { id: organization.id },
-        },
-      });
-
-      if (!developer) {
-        continue;
+    const reinvitedUsers: Array<
+      UserEntity<DeveloperEntity> & {
+        token: string;
+        isNewUser: boolean;
       }
+    > = [];
 
-      let password: string;
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const developerRepository =
+          entityManager.getRepository(DeveloperEntity);
+        const tokenRepository = entityManager.getRepository(TokenEntity);
 
-      if (!invitedUser.last_login_at) {
-        password = generatePassword();
-        const encryptedPassword = await encodePassword(password);
-        await this.userRepository.update(
-          { id: invitedUser.id },
-          { password: encryptedPassword },
-        );
-      }
+        for (const user of users) {
+          let isNewUser = false;
+          const developer = await developerRepository.findOne({
+            where: {
+              user: { id: user.id },
+              organizations: { id: organization.id },
+            },
+          });
 
+          if (!developer) {
+            continue;
+          }
+
+          if (!user.last_login_at) {
+            isNewUser = true;
+          }
+
+          const now = new Date();
+
+          const password = generatePassword();
+          const encryptedPassword = await encodePassword(password);
+
+          const savedToken = await tokenRepository.save({
+            user,
+            key: 'invitation',
+            value: encryptedPassword,
+            expired_at: addDays(now, 1),
+            ownerRef: organization.id,
+          });
+
+          const maxAge = 60 * 60 * 24;
+
+          const token = this.jwtService.createToken(
+            {
+              payload: {
+                id: savedToken.id,
+                user: user.id,
+                organization: organization.id,
+                value: password,
+              },
+            },
+            maxAge,
+          );
+
+          reinvitedUsers.push({ ...user, token, isNewUser });
+        }
+      },
+    );
+
+    if (!reinvitedUsers.length) return;
+
+    for (const reinvitedUser of reinvitedUsers) {
       const emailTemplate = {
-        subject: `${entity.profile.company_name} invited you to be part of their team`,
-        to: invitedUser.username,
+        subject: `${organization.name} invited you to be part of their team`,
+        to: reinvitedUser.username,
         html: {
-          header: `You are invited to be a team member of ${entity.profile.company_name}!`,
+          header: `You are invited to be a team member of ${organization.name}!`,
           body: `
-          <p style="text-align:center;">Use the following credentials to sign in.</p>
-          <p style="text-align:center;">Email: <strong style="font-size: 18px;">${invitedUser.username}</strong></p>
-          ${password ? `<p style="text-align:center;">Password: <strong style="font-size: 18px;">${password}</strong></p>` : `<p style="text-align:center;"><strong style="font-size: 18px;">If you forgot your password, use the "Forgot Password" feature in the sign in page to reset it.</strong></p>`}
-          <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/signin?uid=${encodeURIComponent(
-            invitedUser.username,
-          )}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Sign in here</button></a></div>
-          `,
+        <p style="text-align:center;">Accept the invitation by clicking the button below:</p>
+        ${reinvitedUser.isNewUser ? `<p style="text-align:center;">You can set up your new password if you don't have one.</p>` : ''}
+
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/invitation?token=${reinvitedUser.token}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Accept Invitation</button></a></div>
+        `,
           banner: 'invitation.png',
         },
       };

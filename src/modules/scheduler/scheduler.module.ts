@@ -16,26 +16,35 @@ import {
   skillTestEntities,
   skillTestRepositories,
 } from 'src/entities/skill-test';
-import {
-  NotificationEntity,
-  NotificationRepository,
-} from 'src/entities/notification.entity';
 import { DeveloperProfileService } from '../developer/developer-profile.service';
-import { SchedulerProfileCompletionService } from './scheduler-profile-completion.service';
-import { SchedulerObsoleteSkillsService } from './scheduler-obsolete-skills.service';
-import { SchedulerNewSkillTestsService } from './scheduler-new-skill-tests.service';
 import { ResendService } from 'src/services/resend.service';
+import {
+  organizationEntities,
+  organizationRepositories,
+} from 'src/entities/organization';
+import { JWTService } from 'src/services/jwt.service';
+import { AgencyHiringService } from '../agency/hiring/agency-hiring.service';
+import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
+import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
+import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
+import { AdminNotificationAgencyInvitationReminderService } from '../admin/notification/admin-notification-agency-invitation-reminder.service';
+import { AdminNotificationProfileCompletionService } from '../admin/notification/admin-notification-profile-completion.service';
+import { AdminNotificationSkillTestsRecommendService } from '../admin/notification/admin-notification-skill-tests-recommend.service';
+import { SchedulerService } from './scheduler.service';
 
 const ENTITIES = [
   UserEntity,
   SessionEntity,
   AuthEntity,
-  NotificationEntity,
+  TokenEntity,
   ...adminEntities,
   ...agencyEntities,
   ...developerEntities,
   ...clientEntities,
   ...skillTestEntities,
+  ...organizationEntities,
+  ...pipelineEntities,
+  ...scheduleEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -44,24 +53,29 @@ const REPOSITORIES = [
   UserRepository,
   SessionRepository,
   AuthRepository,
-  NotificationRepository,
+  TokenRepository,
   ...adminRepositories,
   ...agencyRepositories,
   ...developerRepositories,
   ...clientRepositories,
   ...skillTestRepositories,
+  ...organizationRepositories,
+  ...pipelineRepositories,
+  ...scheduleRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
 
 const SERVICES = [
-  SchedulerProfileCompletionService,
-  SchedulerObsoleteSkillsService,
-  SchedulerNewSkillTestsService,
+  AdminNotificationAgencyInvitationReminderService,
+  AdminNotificationProfileCompletionService,
+  AdminNotificationSkillTestsRecommendService,
+  AgencyHiringService,
   DeveloperProfileService,
+  SchedulerService,
 ];
 
-const ADD_ONS = [EntityTransactionService, ResendService];
+const ADD_ONS = [EntityTransactionService, ResendService, JWTService];
 
 @Module({
   imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],

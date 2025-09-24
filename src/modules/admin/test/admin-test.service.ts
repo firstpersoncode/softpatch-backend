@@ -6,7 +6,7 @@ import {
   SkillTestEntity,
   SkillTestRepository,
 } from 'src/entities/skill-test/skill-test.entity';
-import { AdminTestDto, TaskDto, TestsFiltersDto } from './admin.dtos';
+import { AdminTestDto, TaskDto, TestsFiltersDto } from '../admin.dtos';
 import { SkillTestTaskFileEntity } from 'src/entities/skill-test/skill-test_task-file.entity';
 import {
   SkillTestTaskEntity,

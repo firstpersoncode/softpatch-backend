@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class FixDevOrgCascade1758571034106 implements MigrationInterface {
+export class FixDevOrgCascade1758710597253 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `ALTER TABLE "organizations_developers_developers" DROP CONSTRAINT "FK_a8879f0ddec13c4bfc74ff56f9a"`,

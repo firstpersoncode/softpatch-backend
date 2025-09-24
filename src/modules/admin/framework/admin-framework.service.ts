@@ -6,7 +6,7 @@ import {
   FrameworkEntity,
   FrameworkRepository,
 } from 'src/entities/framework.entity';
-import { FrameworkDto, FrameworksFiltersDto } from './admin.dtos';
+import { FrameworkDto, FrameworksFiltersDto } from '../admin.dtos';
 
 @Injectable()
 export class AdminFrameworkService {

@@ -1306,7 +1306,7 @@ export class AgencyHiringService {
     return matchingDevelopers.sort((a, b) => b.score - a.score);
   }
 
-  private async getAllDeveloperFrameworks(
+  public async getAllDeveloperFrameworks(
     developers: Array<
       DeveloperEntity & { organization?: OrganizationEntity | null | undefined }
     >,

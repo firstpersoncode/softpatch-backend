@@ -48,12 +48,14 @@ import { DeveloperScheduleController } from './schedule/developer-schedule.contr
 import { DeveloperTestController } from './test/developer-test.controller';
 import { DeveloperHiringController } from './hiring/developer-hiring.controller';
 import { ResendService } from 'src/services/resend.service';
+import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 
 const ENTITIES = [
   UserEntity,
   SessionEntity,
   AuthEntity,
   FrameworkEntity,
+  TokenEntity,
   ...adminEntities,
   ...agencyEntities,
   ...developerEntities,
@@ -71,6 +73,7 @@ const REPOSITORIES = [
   SessionRepository,
   AuthRepository,
   FrameworkRepository,
+  TokenRepository,
   ...adminRepositories,
   ...agencyRepositories,
   ...developerRepositories,
