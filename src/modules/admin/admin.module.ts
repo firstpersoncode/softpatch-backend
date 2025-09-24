@@ -46,6 +46,7 @@ import {
 } from 'src/entities/organization';
 import { pipelineEntities, pipelineRepositories } from 'src/entities/pipeline';
 import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
+import { AdminNotificationController } from './notification/admin-notification.controller';
 
 const ENTITIES = [
   UserEntity,
@@ -113,6 +114,7 @@ const ADD_ONS = [
     AdminUsersController,
     AdminFrameworkController,
     AdminCustomFrameworkController,
+    AdminNotificationController,
   ],
   imports: [TypeOrmModule.forFeature([...ENTITIES, ...RELATIONAL_ENTITIES])],
   providers: [

@@ -49,7 +49,7 @@ export class AdminNotificationSkillTestsRecommendService {
   private async getEligibleUsers(): Promise<EligibleUser[]> {
     const developers = await this.developerRepository.find({
       where: {
-        profile: Not(IsNull()),
+        profile: { id: Not(IsNull()) },
       },
       relations: {
         organizations: true,
@@ -140,6 +140,7 @@ export class AdminNotificationSkillTestsRecommendService {
   private async sendNotification(eligibleUsers: EligibleUser[]) {
     for (const { developer, matchedSkillTests } of eligibleUsers) {
       await this.notification(developer, matchedSkillTests);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
 
@@ -193,10 +194,12 @@ export class AdminNotificationSkillTestsRecommendService {
         const matchInfo = [];
 
         if (match.frameworks.length > 0) {
-          matchInfo.push(`Frameworks: ${match.frameworks.join(', ')}`);
+          matchInfo.push(
+            `Frameworks: ${match.frameworks.map((f) => f.name).join(', ')}`,
+          );
         }
         if (match.tags.length > 0) {
-          matchInfo.push(`Tags: ${match.tags.join(', ')}`);
+          matchInfo.push(`Tags: ${match.tags.map((t) => t.name).join(', ')}`);
         }
 
         return `

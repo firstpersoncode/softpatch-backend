@@ -18,7 +18,7 @@ export class AgencyService {
 
   async getAgencies(): Promise<AgencyEntity[]> {
     return this.agencyRepository.find({
-      where: { profile: Not(IsNull()) },
+      where: { profile: { id: Not(IsNull()) } },
       relations: { profile: true },
     });
   }

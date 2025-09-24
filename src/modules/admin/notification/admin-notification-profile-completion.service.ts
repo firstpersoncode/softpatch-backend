@@ -49,7 +49,7 @@ export class AdminNotificationProfileCompletionService {
     const developers = await this.developerRepository.find({
       // where: [
       //   {
-      //     profile: Not(IsNull()),
+      //     profile: { id: Not(IsNull()) },
       //   },
       //   {
       //     user: {
@@ -108,6 +108,7 @@ export class AdminNotificationProfileCompletionService {
   private async sendNotification(eligibleUsers: EligibleUser[]) {
     for (const { developer, profile_completion } of eligibleUsers) {
       await this.notification(developer, profile_completion);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
 

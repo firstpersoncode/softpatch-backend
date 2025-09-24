@@ -144,6 +144,7 @@ export class AdminNotificationAgencyInvitationReminderService {
   private async sendNotification(eligibleUsers: EligibleUser[]) {
     for (const { developer, organization, token } of eligibleUsers) {
       await this.notification(developer, organization, token);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
 
