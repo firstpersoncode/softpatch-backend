@@ -40,10 +40,8 @@ import {
 } from 'src/entities/organization';
 import { scheduleEntities, scheduleRepositories } from 'src/entities/schedule';
 import { DeveloperScheduleService } from './schedule/developer-schedule.service';
-import { DeveloperAgencyTestService } from './agency-test/developer-agency-test.service';
 import { DeveloperJobService } from './job/developer-job.service';
 import { DeveloperJobController } from './job/developer-job.controller';
-import { DeveloperAgencyTestController } from './agency-test/developer-agency-test.controller';
 import { DeveloperScheduleController } from './schedule/developer-schedule.controller';
 import { DeveloperTestController } from './test/developer-test.controller';
 import { DeveloperHiringController } from './hiring/developer-hiring.controller';
@@ -98,7 +96,6 @@ const SERVICES = [
   DeveloperHiringActionService,
   AgencyHiringService,
   DeveloperScheduleService,
-  DeveloperAgencyTestService,
   DeveloperJobService,
 ];
 
@@ -113,7 +110,6 @@ const ADD_ONS = [
 @Module({
   controllers: [
     DeveloperController,
-    DeveloperAgencyTestController,
     DeveloperJobController,
     DeveloperScheduleController,
     DeveloperTestController,
