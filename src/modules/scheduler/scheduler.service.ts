@@ -24,16 +24,16 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
 
   private initScheduledTasks() {
     const profileReminderScheduler = schedule.scheduleJob(
-      '0 12 * * *',
+      '0 12 * * 0-3',
       (now: Date) => this.adminNotificationProfileCompletionService.send(now),
     );
     this.schedulers.push(profileReminderScheduler);
     console.log(
-      'Profile completion reminder task scheduler initialized to run daily at 12:00 PM',
+      'Profile completion reminder task scheduler initialized to run every week at sunday 12:00 PM',
     );
 
     const skillTestRecommendation = schedule.scheduleJob(
-      '0 17 */2 * *',
+      '0 17 * * 2-6',
       (now: Date) => this.adminNotificationSkillTestsRecommendService.send(now),
     );
     this.schedulers.push(skillTestRecommendation);
