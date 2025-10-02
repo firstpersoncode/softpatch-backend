@@ -210,10 +210,10 @@ const logGroup = new aws.cloudwatch.LogGroup(`${namespace}-logs`, {
 // Create a task definition
 const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
   family: `${namespace}-task`,
-  cpu: stack === 'production' ? '1024' : '256', // Uncomment this line
-  memory: stack === 'production' ? '2048' : '512', // Uncomment this line
-  // cpu: '256', // Comment out this line
-  // memory: '512', // Comment out this line
+  // cpu: stack === 'production' ? '1024' : '256', // Uncomment this line
+  // memory: stack === 'production' ? '2048' : '512', // Uncomment this line
+  cpu: '256',
+  memory: '512',
   networkMode: 'awsvpc',
   requiresCompatibilities: ['FARGATE'],
   executionRoleArn: taskExecutionRole.arn,
@@ -222,10 +222,10 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
     {
       name: `${namespace}-container`,
       image: image,
-      cpu: stack === 'production' ? 1024 : 256, // Uncomment this line
-      memory: stack === 'production' ? 2048 : 512, // Uncomment this line
-      // cpu: 256, // Comment out this line
-      // memory: 512, // Comment out this line
+      // cpu: stack === 'production' ? 1024 : 256, // Uncomment this line
+      // memory: stack === 'production' ? 2048 : 512, // Uncomment this line
+      cpu: 256,
+      memory: 512,
       essential: true,
       portMappings: [
         {
@@ -356,8 +356,8 @@ const service = new aws.ecs.Service(
     name: `${namespace}-service`,
     cluster: cluster.arn,
     taskDefinition: taskDefinition.arn,
-    // desiredCount: 1,
-    desiredCount: stack === 'production' ? 2 : 1,
+    desiredCount: 1,
+    // desiredCount: stack === 'production' ? 2 : 1,
     launchType: 'FARGATE',
     platformVersion: 'LATEST',
     networkConfiguration: {
@@ -408,56 +408,56 @@ if (stack === 'production') {
   );
 }
 
-if (stack === 'production') {
-  // Add Auto Scaling for ECS service (PRODUCTION ONLY)
-  const autoScalingTarget = new aws.appautoscaling.Target(
-    `${namespace}-scaling-target`,
-    {
-      maxCapacity: 4, // Maximum number of tasks
-      minCapacity: 2, // Minimum number of tasks
-      resourceId: pulumi.interpolate`service/${cluster.name}/${service.name}`,
-      scalableDimension: 'ecs:service:DesiredCount',
-      serviceNamespace: 'ecs',
-    },
-  );
+// if (stack === 'production') {
+//   // Add Auto Scaling for ECS service (PRODUCTION ONLY)
+//   const autoScalingTarget = new aws.appautoscaling.Target(
+//     `${namespace}-scaling-target`,
+//     {
+//       maxCapacity: 4, // Maximum number of tasks
+//       minCapacity: 2, // Minimum number of tasks
+//       resourceId: pulumi.interpolate`service/${cluster.name}/${service.name}`,
+//       scalableDimension: 'ecs:service:DesiredCount',
+//       serviceNamespace: 'ecs',
+//     },
+//   );
 
-  // ✅ FIX: Memory-based scaling (primary) - faster response
-  new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
-    name: `${namespace}-memory-scaling`,
-    policyType: 'TargetTrackingScaling',
-    resourceId: autoScalingTarget.resourceId,
-    scalableDimension: autoScalingTarget.scalableDimension,
-    serviceNamespace: autoScalingTarget.serviceNamespace,
-    targetTrackingScalingPolicyConfiguration: {
-      targetValue: 75.0, // ✅ Lower threshold for faster scaling
-      predefinedMetricSpecification: {
-        predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
-      },
-      scaleOutCooldown: 120, // ✅ 2 minutes - faster response
-      scaleInCooldown: 300, // ✅ 5 minutes - prevent rapid scaling
-    },
-  });
+//   // ✅ FIX: Memory-based scaling (primary) - faster response
+//   new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
+//     name: `${namespace}-memory-scaling`,
+//     policyType: 'TargetTrackingScaling',
+//     resourceId: autoScalingTarget.resourceId,
+//     scalableDimension: autoScalingTarget.scalableDimension,
+//     serviceNamespace: autoScalingTarget.serviceNamespace,
+//     targetTrackingScalingPolicyConfiguration: {
+//       targetValue: 75.0, // ✅ Lower threshold for faster scaling
+//       predefinedMetricSpecification: {
+//         predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
+//       },
+//       scaleOutCooldown: 120, // ✅ 2 minutes - faster response
+//       scaleInCooldown: 300, // ✅ 5 minutes - prevent rapid scaling
+//     },
+//   });
 
-  // ✅ FIX: CPU-based scaling (secondary) - higher threshold
-  new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
-    name: `${namespace}-cpu-scaling`,
-    policyType: 'TargetTrackingScaling',
-    resourceId: autoScalingTarget.resourceId,
-    scalableDimension: autoScalingTarget.scalableDimension,
-    serviceNamespace: autoScalingTarget.serviceNamespace,
-    targetTrackingScalingPolicyConfiguration: {
-      targetValue: 85.0, // ✅ Higher threshold to avoid conflicts
-      predefinedMetricSpecification: {
-        predefinedMetricType: 'ECSServiceAverageCPUUtilization',
-      },
-      scaleOutCooldown: 180, // ✅ 3 minutes
-      scaleInCooldown: 300, // ✅ 5 minutes
-    },
-  });
-} else {
-  // Staging environment - No auto-scaling, fixed task count
-  console.log(`Auto-scaling disabled for ${stack} environment`);
-}
+//   // ✅ FIX: CPU-based scaling (secondary) - higher threshold
+//   new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
+//     name: `${namespace}-cpu-scaling`,
+//     policyType: 'TargetTrackingScaling',
+//     resourceId: autoScalingTarget.resourceId,
+//     scalableDimension: autoScalingTarget.scalableDimension,
+//     serviceNamespace: autoScalingTarget.serviceNamespace,
+//     targetTrackingScalingPolicyConfiguration: {
+//       targetValue: 85.0, // ✅ Higher threshold to avoid conflicts
+//       predefinedMetricSpecification: {
+//         predefinedMetricType: 'ECSServiceAverageCPUUtilization',
+//       },
+//       scaleOutCooldown: 180, // ✅ 3 minutes
+//       scaleInCooldown: 300, // ✅ 5 minutes
+//     },
+//   });
+// } else {
+//   // Staging environment - No auto-scaling, fixed task count
+//   console.log(`Auto-scaling disabled for ${stack} environment`);
+// }
 
 // Create Route 53 record for the subdomain
 new aws.route53.Record(
