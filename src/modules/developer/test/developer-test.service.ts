@@ -5,21 +5,42 @@ import {
   SkillTestWithQuestionsCount,
   TestsFiltersDto,
 } from '../developer.dtos';
-import { DeveloperEntity } from 'src/entities/developer/developer.entity';
+import {
+  DeveloperEntity,
+  DeveloperRepository,
+} from 'src/entities/developer/developer.entity';
 import {
   SkillTestEntity,
   SkillTestRepository,
 } from 'src/entities/skill-test/skill-test.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
+import { In } from 'typeorm';
 
 @Injectable()
 export class DeveloperTestService {
-  constructor(private readonly skillTestRepository: SkillTestRepository) {}
+  constructor(
+    private readonly skillTestRepository: SkillTestRepository,
+    private readonly developerRepository: DeveloperRepository,
+  ) {}
 
   async getTests(
     session: SessionEntity & { user: UserEntity<DeveloperEntity> },
     filters: TestsFiltersDto,
   ): Promise<SkillTestWithQuestionsCount[]> {
+    return this.queryTests(session.user.entity, filters);
+  }
+
+  async countTests(
+    session: SessionEntity & { user: UserEntity<DeveloperEntity> },
+    filters: TestsFiltersDto,
+  ): Promise<number> {
+    return this.queryCountTests(session.user.entity, filters);
+  }
+
+  async queryTests(
+    developer: DeveloperEntity,
+    filters: TestsFiltersDto,
+  ): Promise<SkillTestEntity[]> {
     const query = this.skillTestRepository
       .createQueryBuilder('skill_test')
       .leftJoinAndSelect('skill_test.tasks', 'tasks')
@@ -55,11 +76,11 @@ export class DeveloperTestService {
     }
 
     const page = parseInt(filters.page || '0');
-    const limit = parseInt(filters.limit || '10');
+    const limit = parseInt(filters.limit || '99999');
     const skip = page * limit;
     query.skip(skip).take(limit);
 
-    const suggested = await this.getPrioritizedFrameworks(session.user.entity);
+    const suggested = await this.getPrioritizedFrameworks(developer);
 
     // Count framework occurrences for frequency-based scoring
     const frameworkCounts = new Map<number, number>();
@@ -119,8 +140,8 @@ export class DeveloperTestService {
     return result as SkillTestWithQuestionsCount[];
   }
 
-  async countTests(
-    session: SessionEntity & { user: UserEntity<DeveloperEntity> },
+  async queryCountTests(
+    developer: DeveloperEntity,
     filters: TestsFiltersDto,
   ): Promise<number> {
     // Create a query builder for proper counting with many-to-many relationships
@@ -157,7 +178,7 @@ export class DeveloperTestService {
     }
 
     // Apply the same framework frequency logic as getTests for consistent counting
-    const suggested = await this.getPrioritizedFrameworks(session.user.entity);
+    const suggested = await this.getPrioritizedFrameworks(developer);
 
     // Count framework occurrences for frequency-based scoring
     const frameworkCounts = new Map<number, number>();
@@ -222,6 +243,14 @@ export class DeveloperTestService {
     }
 
     return result as SkillTestWithQuestionsCount;
+  }
+
+  async getTestsByIds(
+    ids: SkillTestEntity['id'][],
+  ): Promise<SkillTestEntity[]> {
+    return this.skillTestRepository.find({
+      where: { id: In(ids) },
+    });
   }
 
   async getSuggestedSkills(

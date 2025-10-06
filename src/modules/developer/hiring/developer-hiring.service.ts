@@ -21,6 +21,8 @@ import {
 } from 'src/entities/schedule/schedule_slot.entity';
 import { AgencyRepository } from 'src/entities/agency/agency.entity';
 import { ClientRepository } from 'src/entities/client/client.entity';
+import { SkillTestRepository } from 'src/entities/skill-test/skill-test.entity';
+import { In } from 'typeorm';
 
 @Injectable()
 export class DeveloperHiringService {
@@ -31,6 +33,7 @@ export class DeveloperHiringService {
     private readonly scheduleSlotRepository: ScheduleSlotRepository,
     private readonly agencyRepository: AgencyRepository,
     private readonly clientRepository: ClientRepository,
+    private readonly skillTestRepository: SkillTestRepository,
   ) {}
 
   async fetchCandidates(
@@ -306,13 +309,29 @@ export class DeveloperHiringService {
 
     delete log.candidate.developer.user.password;
 
-    if (log.feedback?.type === 'test-schedule' && log.feedback?.data?.testId) {
+    if (
+      log.feedback?.type === 'test-schedule' &&
+      log.feedback?.data?.method !== 'system' &&
+      log.feedback?.data?.testId
+    ) {
       const test = await this.organizationTestRepository.findOne({
         where: { id: log.feedback.data.testId },
       });
 
       if (test) {
         log.feedback.data.test = test;
+      }
+    } else if (
+      log.feedback?.type === 'test-schedule' &&
+      log.feedback?.data?.method === 'system' &&
+      log.feedback?.data?.testIds
+    ) {
+      const tests = await this.skillTestRepository.find({
+        where: { id: In(log.feedback.data.testIds) },
+      });
+
+      if (tests) {
+        log.feedback.data.tests = tests;
       }
     }
 

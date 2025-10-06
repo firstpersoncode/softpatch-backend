@@ -22,9 +22,16 @@ import {
   PipelineCandidateStatusEntity,
   PipelineCandidateStatusRepository,
 } from 'src/entities/pipeline/pipeline_candidate-status.entity';
-import { OrganizationTestRepository } from 'src/entities/organization/organization_test.entity';
+import {
+  OrganizationTestEntity,
+  OrganizationTestRepository,
+} from 'src/entities/organization/organization_test.entity';
 import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
 import { ResendService } from 'src/services/resend.service';
+import {
+  SkillTestEntity,
+  SkillTestRepository,
+} from 'src/entities/skill-test/skill-test.entity';
 
 @Injectable()
 export class AgencyScheduleService {
@@ -36,6 +43,7 @@ export class AgencyScheduleService {
     private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
     private readonly organizationTestRepository: OrganizationTestRepository,
     private readonly pipelineRepository: PipelineRepository,
+    private readonly skillTestRepository: SkillTestRepository,
   ) {}
 
   async getSchedules(
@@ -753,9 +761,10 @@ export class AgencyScheduleService {
     scheduleId: ScheduleEntity['id'],
     candidateId: PipelineCandidateEntity['id'],
     test: {
-      method: 'upload' | 'deploy' | 'repository';
+      method: 'upload' | 'deploy' | 'repository' | 'system';
       timezone: string;
-      testId: number;
+      testId?: number;
+      testIds?: number[]; // for system test
     },
   ): Promise<void> {
     const agency = session.user.entity;
@@ -782,14 +791,34 @@ export class AgencyScheduleService {
 
     if (!schedule) throw new BadRequestException('Schedule is required');
 
-    const testEntity = await this.organizationTestRepository.findOne({
-      where: {
-        id: test.testId,
-        organization: { id: agency.organization.id },
-      },
-    });
+    let testEntities: SkillTestEntity[] = [];
+    let testEntity: OrganizationTestEntity = null;
+    if (test.method === 'system') {
+      if (!test.testIds || !test.testIds.length) {
+        throw new BadRequestException('Test IDs are required for system test');
+      }
 
-    if (!testEntity) throw new BadRequestException('Test is required');
+      testEntities = await this.skillTestRepository.find({
+        where: {
+          id: In(test.testIds),
+        },
+      });
+
+      if (testEntities.length !== test.testIds.length) {
+        throw new BadRequestException('Some tests are not found');
+      }
+    } else {
+      if (!test.testId) throw new BadRequestException('Test ID is required');
+
+      testEntity = await this.organizationTestRepository.findOne({
+        where: {
+          id: test.testId,
+          organization: { id: agency.organization.id },
+        },
+      });
+
+      if (!testEntity) throw new BadRequestException('Test is required');
+    }
 
     let testLogId: PipelineCandidateStatusEntity['id'];
 
@@ -800,7 +829,8 @@ export class AgencyScheduleService {
         );
 
         const scheduleData: any = {
-          testId: testEntity.id,
+          testId: testEntity?.id,
+          testIds: testEntities?.length ? testEntities.map((t) => t.id) : null,
           method: test.method,
           job: candidate.job.id,
           schedule_id: schedule.id,
@@ -838,19 +868,27 @@ export class AgencyScheduleService {
       repository: `<p style="font-size:14px;text-align:center;margin-top:20px;">This skill test expect to have a repository link.</p>
         <p style="font-size:14px;text-align:center;">Setup repository and push your code to the repository. You can provide the repository link via the "Submit Test" button in the skill test page.</p>
         `,
+      system: `<p style="font-size:14px;text-align:center;margin-top:20px;">This skill test expect to complete the following tests:</p>
+        <ul style="font-size:14px;">
+          ${testEntities
+            .map((t) => `<li style="margin-bottom:8px;">${t.title}</li>`)
+            .join('')}
+        </ul>
+        <p style="font-size:14px;text-align:center;">Please make sure you complete all the tests before the delivery date.</p>
+        `,
     };
 
     const emailTemplate = {
-      subject: `${agency.profile.company_name} assigned a skill test`,
+      subject: `${agency.profile.company_name} assigned ${testEntities?.length > 1 ? 'skill tests' : 'a skill test'}`,
       to: developer.user.username,
       html: {
-        header: `${agency.profile.company_name} has assigned ${testEntity.title} skill test for you.`,
+        header: `${agency.profile.company_name} has assigned${testEntity ? ` ${testEntity.title}` : ''} skill test for you.`,
         body: `
          ${methodInstructions[test.method]}
-        <p style="font-size:16px;text-align:center;">You can access the skill test via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&log=${testLogId}&job=${candidate.job.id}&method=${test.method}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
+        <p style="font-size:16px;text-align:center;">Schedule your delivery via this link:</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&log=${testLogId}&job=${candidate.job.id}&method=${test.method}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Schedule Skill Test Delivery</button></a></div>
         <p style="font-size:16px;text-align:center;">Please check the details and set the delivery date.</p>
-        <p style="font-size:16px;text-align:center;">Make sure you complete and submit the test before the delivery date.</p>
+        <p style="font-size:16px;text-align:center;">Make sure you complete and submit the test${testEntities?.length > 1 ? 's' : ''} before the delivery date.</p>
         `,
         // banner: 'schedule_skilltest.png',
       },
@@ -871,9 +909,10 @@ export class AgencyScheduleService {
     candidateId: PipelineCandidateEntity['id'],
     testLogId: PipelineCandidateStatusEntity['id'],
     test: {
-      method: 'upload' | 'deploy' | 'repository';
+      method: 'upload' | 'deploy' | 'repository' | 'system';
       timezone: string;
-      testId: number;
+      testId?: number;
+      testIds?: number[]; // for system test
     },
   ): Promise<void> {
     const agency = session.user.entity;
@@ -918,14 +957,34 @@ export class AgencyScheduleService {
 
     if (!schedule) throw new BadRequestException('Schedule is required');
 
-    const testEntity = await this.organizationTestRepository.findOne({
-      where: {
-        id: test.testId,
-        organization: { id: organization.id },
-      },
-    });
+    let testEntities: SkillTestEntity[] = [];
+    let testEntity: OrganizationTestEntity = null;
+    if (test.method === 'system') {
+      if (!test.testIds || !test.testIds.length) {
+        throw new BadRequestException('Test IDs are required for system test');
+      }
 
-    if (!testEntity) throw new BadRequestException('Test is required');
+      testEntities = await this.skillTestRepository.find({
+        where: {
+          id: In(test.testIds),
+        },
+      });
+
+      if (testEntities.length !== test.testIds.length) {
+        throw new BadRequestException('Some tests are not found');
+      }
+    } else {
+      if (!test.testId) throw new BadRequestException('Test ID is required');
+
+      testEntity = await this.organizationTestRepository.findOne({
+        where: {
+          id: test.testId,
+          organization: { id: organization.id },
+        },
+      });
+
+      if (!testEntity) throw new BadRequestException('Test is required');
+    }
 
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
@@ -946,7 +1005,8 @@ export class AgencyScheduleService {
 
         const scheduleData: any = {
           method: test.method,
-          testId: testEntity.id,
+          testId: testEntity?.id,
+          testIds: testEntities?.length ? testEntities.map((t) => t.id) : null,
           job: candidate.job.id,
           timezone: test.timezone,
           schedule_id: schedule.id,
@@ -987,19 +1047,27 @@ export class AgencyScheduleService {
       repository: `<p style="font-size:14px;text-align:center;margin-top:20px;">This skill test expect to have a repository link.</p>
         <p style="font-size:14px;text-align:center;">Setup repository and push your code to the repository. You can provide the repository link via the "Submit Test" button in the skill test page.</p>
         `,
+      system: `<p style="font-size:14px;text-align:center;margin-top:20px;">This skill test expect to complete the following tests:</p>
+        <ul style="font-size:14px;">
+          ${testEntities
+            .map((t) => `<li style="margin-bottom:8px;">${t.title}</li>`)
+            .join('')}
+        </ul>
+        <p style="font-size:14px;text-align:center;">Please make sure you complete all the tests before the delivery date.</p>
+        `,
     };
 
     const emailTemplate = {
-      subject: `${agency.profile.company_name} updated a skill test`,
+      subject: `${agency.profile.company_name} updated ${testEntities?.length > 1 ? 'skill tests' : 'a skill test'}`,
       to: developer.user.username,
       html: {
-        header: `${agency.profile.company_name} has updated ${testEntity.title} skill test for you.`,
+        header: `${agency.profile.company_name} has updated${testEntity ? ` ${testEntity.title}` : ''} skill test for you.`,
         body: `
         ${methodInstructions[test.method]}
-        <p style="font-size:16px;text-align:center;">You can access the skill test via this link:</p>
-        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&log=${log.id}&job=${candidate.job.id}&method=${test.method}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Access Skill Test</button></a></div>
+        <p style="font-size:16px;text-align:center;">Schedule your delivery via this link:</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/schedule/${schedule.id}?candidate=${candidate.id}&log=${testLogId}&job=${candidate.job.id}&method=${test.method}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Schedule Skill Test Delivery</button></a></div>
         <p style="font-size:16px;text-align:center;">Please check the details and set the delivery date.</p>
-        <p style="font-size:16px;text-align:center;">Make sure you complete and submit the test before the delivery date.</p>
+        <p style="font-size:16px;text-align:center;">Make sure you complete and submit the test${testEntities?.length > 1 ? 's' : ''} before the delivery date.</p>
         `,
         // banner: 'schedule_skilltest.png',
       },

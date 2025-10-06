@@ -46,6 +46,12 @@ import { AgencyOrganizationController } from './organization/agency-organization
 import { AgencyScheduleController } from './schedule/agency-schedule.controller';
 import { AgencyTestController } from './test/agency-test.controller';
 import { ResendService } from 'src/services/resend.service';
+import {
+  skillTestEntities,
+  skillTestRepositories,
+} from 'src/entities/skill-test';
+import { DeveloperTestService } from '../developer/test/developer-test.service';
+import { AgencySystemTestService } from './test/agency-system-test.service';
 
 const ENTITIES = [
   UserEntity,
@@ -59,6 +65,7 @@ const ENTITIES = [
   ...pipelineEntities,
   ...organizationEntities,
   ...scheduleEntities,
+  ...skillTestEntities,
 ];
 
 const RELATIONAL_ENTITIES = [];
@@ -75,6 +82,7 @@ const REPOSITORIES = [
   ...pipelineRepositories,
   ...organizationRepositories,
   ...scheduleRepositories,
+  ...skillTestRepositories,
 ];
 
 const RELATIONAL_REPOSITORIES = [];
@@ -89,11 +97,13 @@ const SERVICES = [
   AgencyDevelopersService,
   AgencyDeveloperProfileService,
   AgencyTestService,
+  AgencySystemTestService,
   AgencyHiringService,
   AgencyHiringActionService,
   AgencyOrganizationService,
   AgencyEmployeesService,
   AgencyScheduleService,
+  DeveloperTestService,
 ];
 
 const ADD_ONS = [

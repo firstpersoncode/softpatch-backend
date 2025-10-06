@@ -49,7 +49,12 @@ export class DeveloperTestController {
       user: UserEntity<DeveloperEntity>;
     },
     @Query() filters: TestsFiltersDto,
-  ): Promise<SkillTestWithQuestionsCount[]> {
+    @Query('ids') ids: string,
+  ): Promise<SkillTestWithQuestionsCount[] | SkillTestEntity[]> {
+    if (ids) {
+      const idArray = ids.split(',').map(Number);
+      return this.developerTestService.getTestsByIds(idArray);
+    }
     return this.developerTestService.getTests(session, filters);
   }
 

@@ -104,7 +104,7 @@ export class DeveloperHiringActionService {
     const agencies = await this.agencyRepository.find({
       where: {
         organization: { id: organization.id },
-        roles: { role: In(['admin', 'owner', 'pipeline']) },
+        roles: { role: In(['leader', 'manager', 'recruiter']) },
       },
       relations: {
         user: true,
@@ -233,7 +233,7 @@ export class DeveloperHiringActionService {
     const agencies = await this.agencyRepository.find({
       where: {
         organization: { id: pipeline.organization.id },
-        roles: { role: In(['admin', 'owner', 'pipeline']) },
+        roles: { role: In(['leader', 'manager', 'recruiter']) },
       },
       relations: {
         user: true,

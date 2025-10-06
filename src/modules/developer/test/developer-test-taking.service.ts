@@ -17,12 +17,23 @@ import {
 import { SkillTestTaskQuestionEntity } from 'src/entities/skill-test/skill-test_task-question.entity';
 import { SkillTestTaskEntity } from 'src/entities/skill-test/skill-test_task.entity';
 import { SkillTestResultDto } from '../developer.dtos';
+import {
+  PipelineCandidateEntity,
+  PipelineCandidateRepository,
+} from 'src/entities/pipeline/pipeline_candidate.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import { AgencyRepository } from 'src/entities/agency/agency.entity';
+import { ResendService } from 'src/services/resend.service';
+import * as schedule from 'node-schedule';
 @Injectable()
 export class DeveloperTestTakingService {
   constructor(
     private readonly skillTestRepository: SkillTestRepository,
     private readonly developerSkillHistoryRepository: DeveloperSkillHistoryRepository,
     private readonly entityTransactionService: EntityTransactionService,
+    private readonly pipelineCandidateRepository: PipelineCandidateRepository,
+    private readonly agencyRepository: AgencyRepository,
+    private readonly resendService: ResendService,
   ) {}
 
   async getOnGoingTests(
@@ -708,97 +719,253 @@ export class DeveloperTestTakingService {
       throw new BadRequestException('Skill test taken not found');
     }
 
-    return this.entityTransactionService.transaction<
-      DeveloperSkillHistoryEntity['id'][]
-    >(async (entityManager) => {
-      const developerSkillRepository =
-        entityManager.getRepository(DeveloperSkillEntity);
-      const developerSkillHistoryRepository = entityManager.getRepository(
-        DeveloperSkillHistoryEntity,
-      );
+    const historyIds = [];
+    const candidatesSubmittedTest = [];
 
-      // remove the pending skill test history
-      await developerSkillHistoryRepository.delete({
-        id: skillTaken.id,
-        developer: { id: entity.id },
-        skillTest: { id: skillTest.id },
-        status: 'pending',
-      });
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const developerSkillRepository =
+          entityManager.getRepository(DeveloperSkillEntity);
+        const developerSkillHistoryRepository = entityManager.getRepository(
+          DeveloperSkillHistoryEntity,
+        );
 
-      const totalTasksScore = skillTaken.tasks.reduce(
-        (acc, task) => acc + (task.score ?? 0),
-        0,
-      );
-
-      const score = Math.floor(totalTasksScore / skillTaken.tasks.length);
-      const frameworks = skillTest.frameworks;
-
-      const ids = [];
-      for (const framework of frameworks) {
-        let skill = await developerSkillRepository.findOne({
-          where: {
-            developer: { id: entity.id },
-            framework: { id: framework.id },
-          },
-          relations: { history: true },
+        // remove the pending skill test history
+        await developerSkillHistoryRepository.delete({
+          id: skillTaken.id,
+          developer: { id: entity.id },
+          skillTest: { id: skillTest.id },
+          status: 'pending',
         });
 
-        if (skill) {
-          const historyScore = skill.history.reduce(
-            (acc, curr) => acc + curr.score,
-            0,
-          );
+        const totalTasksScore = skillTaken.tasks.reduce(
+          (acc, task) => acc + (task.score ?? 0),
+          0,
+        );
 
-          const averageScore = Math.floor(
-            (historyScore + score) / (skill.history.length + 1),
-          );
+        const violations = skillTaken.logs.filter(
+          (log) => log.type === 'violation',
+        );
 
-          await developerSkillRepository.update(
-            {
+        const penaltyScore = violations.length * 5; // e.g., 5 points penalty per violation
+
+        const score =
+          Math.floor(totalTasksScore / skillTaken.tasks.length) - penaltyScore;
+
+        const testResult =
+          score >= (skillTest.min_score ?? 50) ? 'pass' : 'fail';
+
+        const frameworks = skillTest.frameworks;
+
+        for (const framework of frameworks) {
+          let skill = await developerSkillRepository.findOne({
+            where: {
               developer: { id: entity.id },
               framework: { id: framework.id },
             },
-            {
-              score: averageScore,
-              updated_at: new Date(),
-            },
-          );
-        } else {
-          skill = await developerSkillRepository.save({
-            developer: entity,
-            name: framework.name,
-            framework,
-            score,
+            relations: { history: true },
           });
+
+          if (skill) {
+            const historyScore = skill.history.reduce(
+              (acc, curr) => acc + curr.score,
+              0,
+            );
+
+            const averageScore = Math.floor(
+              (historyScore + score) / (skill.history.length + 1),
+            );
+
+            await developerSkillRepository.update(
+              {
+                developer: { id: entity.id },
+                framework: { id: framework.id },
+              },
+              {
+                score: averageScore,
+                updated_at: new Date(),
+              },
+            );
+          } else {
+            skill = await developerSkillRepository.save({
+              developer: entity,
+              name: framework.name,
+              framework,
+              score,
+            });
+          }
+
+          skillTaken.logs.push({
+            type: 'test',
+            title: 'Skill Test Completed',
+            message: `User has completed the skill test ${skillTest.title} for ${framework.name} with a score of ${score} at ${new Date().toISOString()}.`,
+            created_at: new Date(),
+          });
+
+          const savedHistory = await developerSkillHistoryRepository.save({
+            title: skillTaken.title,
+            level: skillTaken.level,
+            tasks: skillTaken.tasks,
+            tags: skillTaken.tags,
+            logs: skillTaken.logs,
+            developer: session.user.entity,
+            skillTest,
+
+            score,
+            status: testResult,
+            updated_at: new Date(),
+            skill,
+          });
+
+          historyIds.push(savedHistory.id);
         }
 
-        skillTaken.logs.push({
-          type: 'test',
-          title: 'Skill Test Completed',
-          message: `User has completed the skill test ${skillTest.title} for ${framework.name} with a score of ${score} at ${new Date().toISOString()}.`,
-          created_at: new Date(),
+        // check if there is any pipeline candidate with test_scheduled status for method "system" for this user and test
+        // if yes, update the status to test_completed with the test result
+        // this is to handle the case where the developer is taking the test as part of a pipeline
+        // and we want to update the pipeline candidate status accordingly
+        const pipelineCandidateRepository = entityManager.getRepository(
+          PipelineCandidateEntity,
+        );
+        // find all pipeline candidates for this developer with test_scheduled status and not finished pipeline
+        const candidates = await pipelineCandidateRepository.find({
+          where: {
+            developer: { id: entity.id },
+            pipeline: { finished: false },
+            // logs: {
+            //   status: 'test_scheduled',
+            // },
+          },
+          relations: { logs: true, pipeline: { organization: true } },
+          order: { logs: { created_at: 'ASC' } },
         });
 
-        const savedHistory = await developerSkillHistoryRepository.save({
-          title: skillTaken.title,
-          level: skillTaken.level,
-          tasks: skillTaken.tasks,
-          tags: skillTaken.tags,
-          logs: skillTaken.logs,
-          developer: session.user.entity,
-          skillTest,
+        if (candidates.length) {
+          const skillTestScheduled = candidates.filter((candidate) => {
+            const lastLog = candidate.logs[candidate.logs.length - 1];
+            if (lastLog.status !== 'test_scheduled') {
+              return false;
+            }
 
-          score,
-          status: score >= (skillTest.min_score ?? 50) ? 'pass' : 'fail',
-          updated_at: new Date(),
-          skill,
+            return (
+              lastLog.feedback?.type.includes('test-schedule-slot') &&
+              lastLog.feedback?.data?.method === 'system' &&
+              lastLog.feedback?.data?.testIds
+                ?.map(String)
+                ?.includes(String(skillTest.id))
+            );
+          });
+
+          if (skillTestScheduled.length) {
+            const pipelineCandidateStatusRepository =
+              entityManager.getRepository(PipelineCandidateStatusEntity);
+            for (const candidate of skillTestScheduled) {
+              const lastLog = candidate.logs[candidate.logs.length - 1];
+
+              const submission = {
+                testId: skillTest.id,
+                date: new Date().toISOString(),
+                score,
+                penaltyScore,
+                violations,
+                status: testResult,
+              };
+
+              const submissions = lastLog.feedback.data.submission || [];
+              const existingSubmissionIndex = submissions.findIndex(
+                (s) => s.testId === skillTest.id,
+              );
+              if (existingSubmissionIndex !== -1) {
+                submissions[existingSubmissionIndex] = submission;
+              } else {
+                submissions.push(submission);
+              }
+
+              if (lastLog.feedback.type.includes('submitted')) {
+                await pipelineCandidateStatusRepository.update(
+                  { id: lastLog.id },
+                  {
+                    feedback: {
+                      ...lastLog.feedback,
+                      data: {
+                        ...lastLog.feedback.data,
+                        submission: submissions,
+                      },
+                    },
+                  },
+                );
+              } else {
+                await pipelineCandidateStatusRepository.save({
+                  candidate,
+                  status: 'test_scheduled',
+                  owner: session.user,
+                  feedback: {
+                    type: 'test-schedule-slot-submitted',
+                    data: {
+                      ...lastLog.feedback.data,
+                      submission: submissions,
+                    },
+                  },
+                  message: 'Test Submitted',
+                });
+              }
+
+              candidatesSubmittedTest.push(candidate);
+            }
+          }
+        }
+      },
+    );
+
+    if (candidatesSubmittedTest.length > 0) {
+      const templates = [];
+      for (const candidate of candidatesSubmittedTest) {
+        const pipeline = candidate.pipeline;
+
+        const agencies = await this.agencyRepository.find({
+          where: {
+            organization: { id: pipeline.organization.id },
+            roles: { role: In(['leader', 'manager', 'recruiter']) },
+          },
+          relations: {
+            user: true,
+          },
         });
 
-        ids.push(savedHistory.id);
+        for (const agency of agencies) {
+          const emailTemplate = {
+            subject: `Candidate ${session.user.username} has submitted the skill test`,
+            to: agency.user.username,
+            html: {
+              header: `Candidate ${session.user.username} has submitted the skill test!`,
+              body: `
+                      <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to track the candidate's progress.</p>
+                      <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipeline/${pipeline.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+                      `,
+              // banner: 'hiring_submittedskilltest.png',
+            },
+          };
+
+          templates.push(emailTemplate);
+        }
       }
 
-      return ids;
-    });
+      const executeTime = new Date(Date.now() + 1000);
+      schedule.scheduleJob(executeTime, async () => {
+        for (const template of templates) {
+          try {
+            await this.resendService.send(template);
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          } catch (err) {
+            // throw new InternalServerErrorException(err.message);
+            console.log(err.message);
+            continue;
+          }
+        }
+      });
+    }
+
+    return historyIds;
   }
 
   async getResults(

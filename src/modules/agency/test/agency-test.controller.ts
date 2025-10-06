@@ -25,10 +25,19 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { AgencyTestService } from './agency-test.service';
 import { OrganizationTestEntity } from 'src/entities/organization/organization_test.entity';
 import { AgencyRoles, AgencyRolesGuard } from 'src/guards/agency_roles.guard';
+import {
+  SkillTestWithQuestionsCount,
+  TestsFiltersDto,
+} from 'src/modules/developer/developer.dtos';
+import { AgencySystemTestService } from './agency-system-test.service';
+import { SkillTestEntity } from 'src/entities/skill-test/skill-test.entity';
 
 @Controller('api/agency/tests')
 export class AgencyTestController {
-  constructor(private readonly agencyTestService: AgencyTestService) {}
+  constructor(
+    private readonly agencyTestService: AgencyTestService,
+    private readonly agencySystemTestService: AgencySystemTestService,
+  ) {}
 
   @Roles(['agency'])
   @AgencyRoles(['leader', 'manager', 'recruiter'])
@@ -93,25 +102,66 @@ export class AgencyTestController {
     return { message: 'Test saved successfully' };
   }
 
+  @Roles(['agency', 'client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('system')
+  async getSystemTestsByIds(
+    @Query('ids') ids: string,
+  ): Promise<SkillTestEntity[]> {
+    return this.agencySystemTestService.getTestsByIds(
+      ids.trim().split(',').filter(Boolean).map(Number),
+    );
+  }
+
+  @Roles(['agency', 'client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('system/:id')
+  async getSystemTestById(
+    @Param('id') id: string,
+  ): Promise<SkillTestWithQuestionsCount> {
+    return this.agencySystemTestService.getTestById(Number(id));
+  }
+
+  @Roles(['agency', 'client'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('system/developer/:developerId')
+  async getSystemTests(
+    @Param('developerId') developerId: string,
+    @Query() filters: TestsFiltersDto,
+  ): Promise<SkillTestWithQuestionsCount[]> {
+    return this.agencySystemTestService.getTests(Number(developerId), filters);
+  }
+
   @Roles(['agency'])
-  @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Get('system/developer/:developerId/count')
+  async getSystemTestsCount(
+    @Param('developerId') developerId: string,
+    @Query() filters: TestsFiltersDto,
+  ): Promise<number> {
+    return this.agencySystemTestService.countTests(
+      Number(developerId),
+      filters,
+    );
+  }
+
+  @Roles(['agency', 'client'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
   @AuthStates(['signin'])
   @UseGuards(
     HeaderGuard,
     SessionGuard,
     RolesGuard,
     AuthStateGuard,
-    AgencyRolesGuard,
+    // AgencyRolesGuard,
   )
   @Get(':id')
-  async getTest(
-    @Session('agency')
-    session: SessionEntity & {
-      user: UserEntity<AgencyEntity>;
-    },
-    @Param('id') id: string,
-  ): Promise<OrganizationTestEntity> {
-    return this.agencyTestService.getTest(session, Number(id));
+  async getTest(@Param('id') id: string): Promise<OrganizationTestEntity> {
+    return this.agencyTestService.getTest(Number(id));
   }
 
   @Roles(['agency'])

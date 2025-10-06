@@ -48,17 +48,10 @@ export class AgencyTestService {
   }
 
   async getTest(
-    session: SessionEntity & { user: UserEntity<AgencyEntity> },
     id: OrganizationTestEntity['id'],
   ): Promise<OrganizationTestEntity> {
-    const agency = session.user.entity;
-    const organization = agency.organization;
-
-    if (!organization)
-      throw new BadRequestException('Organization is required');
-
     const test = await this.organizationTestRepository.findOne({
-      where: { id, organization: { id: organization.id } },
+      where: { id },
       relations: {
         organization: true,
         files: true,
