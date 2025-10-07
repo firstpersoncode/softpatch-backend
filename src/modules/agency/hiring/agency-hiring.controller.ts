@@ -29,6 +29,8 @@ import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_ca
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { AgencyHiringActionService } from './agency-hiring-action.service';
 import { AgencyRoles, AgencyRolesGuard } from 'src/guards/agency_roles.guard';
+import { PipelineCandidateNoteEntity } from 'src/entities/pipeline/pipeline_candidate-note.entity';
+import { ScheduleSlotEntity } from 'src/entities/schedule/schedule_slot.entity';
 
 @Controller('api/agency/hiring')
 export class AgencyHiringController {
@@ -363,6 +365,108 @@ export class AgencyHiringController {
       Number(pipelineId),
       Number(candidateId),
     );
+  }
+
+  @Roles(['agency', 'client'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    // AgencyRolesGuard,
+  )
+  @Get('candidates/:candidateId/logs')
+  async getCandidateLogs(
+    @Param('candidateId') candidateId: string,
+  ): Promise<PipelineCandidateStatusEntity[]> {
+    return this.agencyHiringService.getCandidateLogs(Number(candidateId));
+  }
+
+  @Roles(['agency', 'client'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    // AgencyRolesGuard,
+  )
+  @Get('candidates/:candidateId/notes')
+  async getCandidateNotes(
+    @Param('candidateId') candidateId: string,
+  ): Promise<PipelineCandidateNoteEntity[]> {
+    return this.agencyHiringService.getCandidateNotes(Number(candidateId));
+  }
+
+  @Roles(['agency', 'client'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    // AgencyRolesGuard,
+  )
+  @Get('candidates/:candidateId/schedules')
+  async getCandidateSchedules(
+    @Param('candidateId') candidateId: string,
+  ): Promise<ScheduleSlotEntity[]> {
+    return this.agencyHiringService.getCandidateSchedules(Number(candidateId));
+  }
+
+  @Roles(['agency', 'client'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    // AgencyRolesGuard,
+  )
+  @Get('candidates/:candidateId/score')
+  async getCandidateScore(
+    @Param('candidateId') candidateId: string,
+  ): Promise<number> {
+    return this.agencyHiringService.getCandidateScore(Number(candidateId));
+  }
+
+  @Roles(['agency', 'client'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    // AgencyRolesGuard,
+  )
+  @Get('candidates/:candidateId/details')
+  async getCandidateDetails(
+    @Param('candidateId') candidateId: string,
+  ): Promise<DeveloperEntity> {
+    return this.agencyHiringService.getCandidateDetails(Number(candidateId));
+  }
+
+  @Roles(['agency', 'client'])
+  // @AgencyRoles(['leader', 'manager', 'recruiter'])
+  @AuthStates(['signin'])
+  @UseGuards(
+    HeaderGuard,
+    SessionGuard,
+    RolesGuard,
+    AuthStateGuard,
+    // AgencyRolesGuard,
+  )
+  @Get('candidates/:candidateId/job')
+  async getCandidateJobDetails(
+    @Param('candidateId') candidateId: string,
+  ): Promise<ClientJobEntity> {
+    return this.agencyHiringService.getCandidateJobDetails(Number(candidateId));
   }
 
   @Roles(['agency'])

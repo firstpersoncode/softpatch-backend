@@ -25,7 +25,10 @@ import {
   PipelineCandidateRepository,
 } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import {
+  PipelineCandidateStatusEntity,
+  PipelineCandidateStatusRepository,
+} from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { isBefore } from 'date-fns';
 import {
   ScheduleSlotEntity,
@@ -33,6 +36,10 @@ import {
 } from 'src/entities/schedule/schedule_slot.entity';
 import { OrganizationEntity } from 'src/entities/organization/organization.entity';
 import { OrganizationDeveloperProfileRepository } from 'src/entities/organization/organization_developer_profile.entity';
+import {
+  PipelineCandidateNoteEntity,
+  PipelineCandidateNoteRepository,
+} from 'src/entities/pipeline/pipeline_candidate-note.entity';
 @Injectable()
 export class AgencyHiringService {
   constructor(
@@ -43,6 +50,8 @@ export class AgencyHiringService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly scheduleSlotRepository: ScheduleSlotRepository,
     private readonly organizationProfileRepository: OrganizationDeveloperProfileRepository,
+    private readonly pipelineCandidateStatusRepository: PipelineCandidateStatusRepository,
+    private readonly pipelineCandidateNoteRepository: PipelineCandidateNoteRepository,
   ) {}
 
   async listMatchedJobs(
@@ -472,12 +481,18 @@ export class AgencyHiringService {
         candidates: {
           job: true,
           developer: true,
+          // logs: true,
           // status: true,
         },
         owner: {
           profile: true,
         },
       },
+      // order: {
+      //   candidates: {
+      //     logs: { created_at: 'ASC' },
+      //   },
+      // },
     });
 
     // delete developer password
@@ -931,39 +946,8 @@ export class AgencyHiringService {
         },
       },
       relations: {
-        job: {
-          frameworks: true,
-          optional_frameworks: true,
-        },
-        // status: true,
-        logs: true,
-        developer: {
-          profile: true,
-          setting: true,
-          employments: {
-            job: {
-              client: { profile: true },
-              frameworks: true,
-            },
-          },
-          user: true,
-          skills: {
-            framework: true,
-          },
-          experiences: {
-            frameworks: true,
-          },
-          projects: {
-            frameworks: true,
-          },
-          educations: true,
-          certifications: true,
-        },
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
+        job: true,
+        developer: true,
       },
     });
 
@@ -971,75 +955,72 @@ export class AgencyHiringService {
       return [];
     }
 
-    // delete developer password
-    candidates.forEach((candidate) => {
-      delete candidate.developer.user.password;
-    });
+    // const candidatesWithSchedules: Array<
+    //   PipelineCandidateEntity & {
+    //     schedules: ScheduleSlotEntity[];
+    //   }
+    // > = [];
 
-    const candidatesWithSchedules: Array<
-      PipelineCandidateEntity & {
-        schedules: ScheduleSlotEntity[];
-      }
-    > = [];
+    // for (const candidate of candidates) {
+    //   const schedules = await this.scheduleSlotRepository.find({
+    //     where: {
+    //       developer: { id: candidate.developer.id },
+    //     },
+    //     relations: {
+    //       schedule: {
+    //         client: {
+    //           profile: true,
+    //         },
+    //         agency: {
+    //           organization: true,
+    //           profile: true,
+    //         },
+    //       },
+    //     },
+    //   });
 
-    for (const candidate of candidates) {
-      const schedules = await this.scheduleSlotRepository.find({
-        where: {
-          developer: { id: candidate.developer.id },
-        },
-        relations: {
-          schedule: {
-            client: {
-              profile: true,
-            },
-            agency: {
-              organization: true,
-              profile: true,
-            },
-          },
-        },
-      });
+    //   candidatesWithSchedules.push({ ...candidate, schedules });
+    // }
 
-      candidatesWithSchedules.push({ ...candidate, schedules });
-    }
+    // const groupByJob = candidates.reduce((acc, candidate) => {
+    //   const jobId = candidate.job.id;
+    //   if (!acc[jobId]) {
+    //     acc[jobId] = [];
+    //   }
+    //   acc[jobId].push(candidate);
+    //   return acc;
+    // }, {});
 
-    const groupByJob = candidates.reduce((acc, candidate) => {
-      const jobId = candidate.job.id;
-      if (!acc[jobId]) {
-        acc[jobId] = [];
-      }
-      acc[jobId].push(candidate);
-      return acc;
-    }, {});
+    // const rankedCandidates: PipelineCandidateEntity[] = [];
 
-    const rankedCandidates: PipelineCandidateEntity[] = [];
+    // for (const jobId of Object.keys(groupByJob)) {
+    //   const job = groupByJob[jobId][0].job;
+    //   const developers = groupByJob[jobId].map(
+    //     (candidate: PipelineCandidateEntity) => ({
+    //       ...candidate.developer,
+    //       organization,
+    //     }),
+    //   );
+    //   const rankedDevelopers = await this.rankCandidates(
+    //     job,
+    //     developers,
+    //     false,
+    //   );
 
-    for (const jobId of Object.keys(groupByJob)) {
-      const job = groupByJob[jobId][0].job;
-      const developers = groupByJob[jobId].map(
-        (candidate: PipelineCandidateEntity) => ({
-          ...candidate.developer,
-          organization,
-        }),
-      );
-      const rankedDevelopers = await this.rankCandidates(
-        job,
-        developers,
-        false,
-      );
+    //   // match candidate with ranked developer
+    //   const matchedCandidates = rankedDevelopers.map((developer) => {
+    //     const candidate = groupByJob[jobId].find(
+    //       (c: PipelineCandidateEntity) => c.developer.id === developer.id,
+    //     );
+    //     return { ...candidate, developer };
+    //   });
 
-      // match candidate with ranked developer
-      const matchedCandidates = rankedDevelopers.map((developer) => {
-        const candidate = groupByJob[jobId].find(
-          (c: PipelineCandidateEntity) => c.developer.id === developer.id,
-        );
-        return { ...candidate, developer };
-      });
+    //   rankedCandidates.push(...matchedCandidates);
+    // }
 
-      rankedCandidates.push(...matchedCandidates);
-    }
+    // return rankedCandidates.map((c, i) => ({ ...c, rank: i + 1 }));
 
-    return rankedCandidates.map((c, i) => ({ ...c, rank: i + 1 }));
+    return candidates;
   }
 
   async resyncCandidatesInPipeline(
@@ -1160,62 +1141,83 @@ export class AgencyHiringService {
   async getCandidate(
     pipelineId: PipelineEntity['id'],
     candidateId: PipelineCandidateEntity['id'],
-  ): Promise<PipelineCandidateEntity & { schedules: ScheduleSlotEntity[] }> {
+  ): Promise<PipelineCandidateEntity> {
     const candidate = await this.pipelineCandidateRepository.findOne({
       where: { id: candidateId, pipeline: { id: pipelineId } },
       relations: {
-        job: {
-          client: {
-            profile: true,
-          },
-          frameworks: true,
-          optional_frameworks: true,
-        },
-        // status: {
-        //   owner: true,
-        // },
-        logs: {
-          owner: true,
-        },
-        notes: {
-          owner: true,
-          files: true,
-        },
-        developer: {
-          profile: true,
-          setting: true,
-          employments: {
-            job: {
-              client: { profile: true },
-              frameworks: true,
-            },
-          },
-          user: true,
-          educations: true,
-          certifications: true,
-          skills: {
-            framework: true,
-          },
-          experiences: {
-            frameworks: true,
-          },
-          projects: {
-            frameworks: true,
-          },
-        },
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
-        notes: {
-          created_at: 'ASC',
-        },
+        job: true,
+        developer: true,
       },
     });
 
-    // delete developer password
-    delete candidate.developer.user.password;
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    return candidate;
+  }
+
+  async getCandidateLogs(
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<PipelineCandidateStatusEntity[]> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    const logs = await this.pipelineCandidateStatusRepository.find({
+      where: { candidate: { id: candidate.id } },
+      relations: {
+        owner: true,
+      },
+      order: {
+        created_at: 'ASC',
+      },
+    });
+
+    logs.forEach((log) => {
+      if (!!log.owner) delete log.owner.password;
+    });
+
+    return logs;
+  }
+
+  async getCandidateNotes(
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<PipelineCandidateNoteEntity[]> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    const notes = await this.pipelineCandidateNoteRepository.find({
+      where: { candidate: { id: candidate.id } },
+      relations: {
+        owner: true,
+      },
+      order: {
+        created_at: 'ASC',
+      },
+    });
+
+    return notes;
+  }
+
+  async getCandidateSchedules(
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<ScheduleSlotEntity[]> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: {
+        developer: true,
+      },
+    });
 
     if (!candidate) {
       throw new NotFoundException('Candidate not found');
@@ -1240,7 +1242,145 @@ export class AgencyHiringService {
       },
     });
 
-    return { ...candidate, schedules };
+    return schedules;
+  }
+
+  async getCandidateScore(
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<number> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: {
+        developer: true,
+        job: {
+          frameworks: true,
+          optional_frameworks: true,
+        },
+      },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    const developer = await this.developerRepository.findOne({
+      where: { id: candidate.developer.id },
+      relations: {
+        profile: true,
+        setting: true,
+        employments: {
+          job: {
+            client: { profile: true },
+            frameworks: true,
+          },
+        },
+        skills: {
+          framework: true,
+        },
+        experiences: {
+          frameworks: true,
+        },
+        projects: {
+          frameworks: true,
+        },
+        educations: true,
+        certifications: true,
+      },
+    });
+
+    if (!developer) {
+      throw new NotFoundException('Developer not found');
+    }
+
+    const [rankedCandidate] = await this.rankCandidates(
+      candidate.job,
+      [developer],
+      false,
+    );
+
+    return rankedCandidate?.score || 0;
+  }
+
+  async getCandidateDetails(
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<DeveloperEntity> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: {
+        developer: true,
+      },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    const developer = await this.developerRepository.findOne({
+      where: { id: candidate.developer.id },
+      relations: {
+        user: true,
+        profile: true,
+        setting: true,
+        employments: {
+          job: {
+            client: { profile: true },
+            frameworks: true,
+          },
+        },
+        skills: {
+          framework: true,
+        },
+        experiences: {
+          frameworks: true,
+        },
+        projects: {
+          frameworks: true,
+        },
+        educations: true,
+        certifications: true,
+      },
+    });
+
+    if (!developer) {
+      throw new NotFoundException('Developer not found');
+    }
+
+    delete developer.user.password;
+
+    return developer;
+  }
+
+  async getCandidateJobDetails(
+    candidateId: PipelineCandidateEntity['id'],
+  ): Promise<ClientJobEntity> {
+    const candidate = await this.pipelineCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: {
+        job: true,
+      },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found');
+    }
+
+    const job = await this.clientJobRepository.findOne({
+      where: { id: candidate.job.id },
+      relations: {
+        client: {
+          profile: true,
+        },
+        frameworks: true,
+        optional_frameworks: true,
+        files: true,
+      },
+    });
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    return job;
   }
 
   public async rankCandidates(
