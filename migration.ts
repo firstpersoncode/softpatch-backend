@@ -12,4 +12,5 @@ export default new DataSource({
   database: process.env.DB_NAME,
   entities: ['dist/**/*.entity{.ts,.js}'],
   migrations: ['dist/**/migrations/**/*{.ts,.js}'],
+  ssl: { rejectUnauthorized: false },
 });

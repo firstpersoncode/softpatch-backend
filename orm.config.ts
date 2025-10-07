@@ -29,7 +29,7 @@ export const ORMConfig: TypeOrmModuleOptions = {
     keepAliveInitialDelayMillis: 10000,
   },
   // Enable SSL for production
-  ssl: isProduction ? { rejectUnauthorized: false } : false,
+  ssl: { rejectUnauthorized: false },
   // Connection retry configuration
   retryAttempts: isProduction ? 5 : 3,
   retryDelay: isProduction ? 1000 : 3000,
