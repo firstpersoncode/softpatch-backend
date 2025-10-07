@@ -22,8 +22,8 @@ export const ORMConfig: TypeOrmModuleOptions = {
     evict: 1000,
     connectionTimeoutMillis: isProduction ? 5000 : 1000,
     idleTimeoutMillis: isProduction ? 30000 : 15000, // Reduced from 60s to 30s
-    query_timeout: 30000, // Reduced from 60s to 30s
-    statement_timeout: 15000, // Reduced from 30s to 15s
+    query_timeout: 60000 * 5,
+    statement_timeout: 60000 * 5,
 
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
