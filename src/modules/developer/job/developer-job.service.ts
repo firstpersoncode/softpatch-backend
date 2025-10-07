@@ -160,11 +160,38 @@ export class DeveloperJobService {
       search?: string;
     },
   ): Promise<number> {
-    // const developer = session.user.entity;
+    const developer = session.user.entity;
+    const setting = developer.setting;
 
     const pipelines = await this.pipelineRepository.find({
       where: {
         finished: false,
+        ...(setting && Object.keys(setting).length
+          ? {
+              jobs: {
+                ...(setting.work_setups?.length
+                  ? {
+                      work_setup: In(setting.work_setups),
+                    }
+                  : {}),
+                ...(setting.job_arrangements?.length
+                  ? {
+                      job_arrangement: In(setting.job_arrangements),
+                    }
+                  : {}),
+                ...(setting.timezones?.length
+                  ? {
+                      timezone: In(setting.timezones),
+                    }
+                  : {}),
+                ...(setting.locations?.length
+                  ? {
+                      location: In(setting.locations),
+                    }
+                  : {}),
+              },
+            }
+          : {}),
       },
       relations: {
         jobs: true,
