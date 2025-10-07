@@ -947,13 +947,31 @@ export class AgencyHiringService {
       },
       relations: {
         job: true,
-        developer: true,
+        developer: {
+          user: true,
+          profile: true,
+          skills: {
+            framework: true,
+          },
+          experiences: {
+            frameworks: true,
+          },
+          projects: {
+            frameworks: true,
+          },
+        },
+        logs: true,
       },
+      order: { logs: { created_at: 'ASC' } },
     });
 
     if (!candidates.length) {
       return [];
     }
+
+    candidates.forEach((candidate) => {
+      delete candidate.developer.user.password;
+    });
 
     // const candidatesWithSchedules: Array<
     //   PipelineCandidateEntity & {

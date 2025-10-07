@@ -137,19 +137,23 @@ export class ClientHiringService {
         },
       },
       relations: {
-        pipeline: {
-          organization: true,
-        },
         job: true,
-        // status: true,
-        // logs: true,
-        developer: true,
+        developer: {
+          user: true,
+          profile: true,
+          skills: {
+            framework: true,
+          },
+          experiences: {
+            frameworks: true,
+          },
+          projects: {
+            frameworks: true,
+          },
+        },
+        logs: true,
       },
-      // order: {
-      //   logs: {
-      //     created_at: 'ASC',
-      //   },
-      // },
+      order: { logs: { created_at: 'ASC' } },
     });
 
     if (!candidates.length) {
@@ -157,9 +161,9 @@ export class ClientHiringService {
     }
 
     // // delete developer password
-    // candidates.forEach((candidate) => {
-    //   delete candidate.developer.user.password;
-    // });
+    candidates.forEach((candidate) => {
+      delete candidate.developer.user.password;
+    });
 
     // const candidatesWithSchedules: Array<
     //   PipelineCandidateEntity & {

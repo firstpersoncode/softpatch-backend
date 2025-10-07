@@ -26,14 +26,14 @@ import { ThrottlerGuard } from '@nestjs/throttler';
       {
         ttl: 60000, // 1 minute window
         limit: ['prod', 'production'].includes(process.env.BUILD_ENV)
-          ? 100
-          : 1000, // 100 requests per minute in production, 1000 in staging
+          ? 1000
+          : 10000, // 1000 requests per minute in production, 10000 in staging
       },
       {
         ttl: 3600000, // 1 hour window
         limit: ['prod', 'production'].includes(process.env.BUILD_ENV)
-          ? 1000
-          : 10000, // 1000 requests per hour in production, 10000 in staging
+          ? 10000
+          : 100000, // 10000 requests per hour in production, 100000 in staging
       },
     ]),
   ],
