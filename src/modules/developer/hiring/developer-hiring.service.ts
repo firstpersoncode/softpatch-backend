@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SessionEntity } from 'src/entities/session.entity';
 import { UserEntity } from 'src/entities/user.entity';
-import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import {
   PipelineCandidateEntity,
@@ -187,113 +186,6 @@ export class DeveloperHiringService {
     });
 
     return { ...candidate, schedules };
-  }
-
-  async fetchCandidateByJob(
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    jobId: ClientJobEntity['id'],
-  ): Promise<
-    Array<PipelineCandidateEntity & { schedules: ScheduleSlotEntity[] }>
-  > {
-    const res = [];
-
-    const candidates = await this.pipelineCandidateRepository.find({
-      where: {
-        developer: { id: session.user.entity.id },
-        job: { id: jobId },
-        pipeline: { finished: false },
-      },
-      relations: {
-        logs: {
-          owner: true,
-        },
-        developer: {
-          profile: true,
-          user: true,
-        },
-        job: {
-          client: {
-            profile: true,
-          },
-          frameworks: true,
-          optional_frameworks: true,
-        },
-      },
-      order: {
-        logs: {
-          created_at: 'ASC',
-        },
-      },
-    });
-
-    if (!candidates.length)
-      throw new BadRequestException('Candidates not found');
-
-    for (const candidate of candidates) {
-      delete candidate.developer.user.password;
-      const candidateLogs = [];
-
-      candidate.logs
-        .filter((log) => !!log.owner)
-        .forEach((log) => {
-          delete log.owner.password;
-        });
-
-      for (const log of candidate.logs) {
-        if (log.feedback?.data?.agency_id) {
-          const agency = await this.agencyRepository.findOne({
-            where: { id: log.feedback.data.agency_id },
-            relations: {
-              profile: true,
-            },
-          });
-
-          if (agency) {
-            log.feedback.data.agency = agency;
-          }
-        }
-
-        if (log.feedback?.data?.client_id) {
-          const client = await this.clientRepository.findOne({
-            where: { id: log.feedback.data.client_id },
-            relations: {
-              profile: true,
-            },
-          });
-
-          if (client) {
-            log.feedback.data.client = client;
-          }
-        }
-
-        candidateLogs.push(log);
-      }
-
-      candidate.logs = candidateLogs;
-
-      const schedules = await this.scheduleSlotRepository.find({
-        where: {
-          developer: { id: candidate.developer.id },
-        },
-        relations: {
-          schedule: {
-            client: {
-              profile: true,
-            },
-            agency: {
-              organization: true,
-              profile: true,
-            },
-          },
-        },
-      });
-
-      res.push({ ...candidate, schedules });
-    }
-
-    return res;
   }
 
   async fetchCandidateLog(

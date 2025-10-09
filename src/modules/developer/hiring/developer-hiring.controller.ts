@@ -24,7 +24,6 @@ import { OrganizationTestEntity } from 'src/entities/organization/organization_t
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ScheduleSlotEntity } from 'src/entities/schedule/schedule_slot.entity';
 
 @Controller('api/developer/hiring')
 export class DeveloperHiringController {
@@ -60,29 +59,6 @@ export class DeveloperHiringController {
     return this.developerHiringService.fetchCandidate(
       session,
       Number(candidateId),
-    );
-  }
-
-  @Roles(['developer'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('candidates/jobs/:jobId')
-  async fetchCandidateByJob(
-    @Session('developer')
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    @Param('jobId') jobId: string,
-  ): Promise<
-    Array<
-      PipelineCandidateEntity & {
-        schedules: ScheduleSlotEntity[];
-      }
-    >
-  > {
-    return this.developerHiringService.fetchCandidateByJob(
-      session,
-      Number(jobId),
     );
   }
 
