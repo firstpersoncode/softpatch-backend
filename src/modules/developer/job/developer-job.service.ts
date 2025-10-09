@@ -7,8 +7,17 @@ import {
 } from 'src/entities/client/client_job.entity';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { ILike, In } from 'typeorm';
-import { PipelineRepository } from 'src/entities/pipeline/pipeline.entity';
+import {
+  PipelineEntity,
+  PipelineRepository,
+} from 'src/entities/pipeline/pipeline.entity';
 import { AgencyHiringService } from 'src/modules/agency/hiring/agency-hiring.service';
+import { ResendService } from 'src/services/resend.service';
+import { AgencyRepository } from 'src/entities/agency/agency.entity';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
+import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
+import * as schedule from 'node-schedule';
 
 @Injectable()
 export class DeveloperJobService {
@@ -16,6 +25,9 @@ export class DeveloperJobService {
     private readonly pipelineRepository: PipelineRepository,
     private readonly clientJobRepository: ClientJobRepository,
     private readonly agencyHiringService: AgencyHiringService,
+    private readonly entityTransactionService: EntityTransactionService,
+    private readonly agencyRepository: AgencyRepository,
+    private readonly resendService: ResendService,
   ) {}
 
   async fetchJobs(
@@ -292,5 +304,149 @@ export class DeveloperJobService {
     if (!job) throw new BadRequestException('Job is required');
 
     return job;
+  }
+
+  async applyToJob(
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    jobId: ClientJobEntity['id'],
+  ): Promise<void> {
+    // return this.readReachedOutEmail(session, 'NEW', jobId);
+    const job = await this.clientJobRepository.findOne({
+      where: { id: jobId },
+    });
+
+    if (!job) throw new BadRequestException('Job is required');
+
+    const pipelines = await this.pipelineRepository.find({
+      where: {
+        jobs: { id: jobId },
+        finished: false,
+      },
+      relations: {
+        organization: true,
+        candidates: {
+          developer: true,
+          logs: true,
+        },
+      },
+      order: {
+        candidates: {
+          logs: {
+            created_at: 'ASC',
+          },
+        },
+      },
+    });
+
+    if (!pipelines.length) {
+      throw new BadRequestException('Pipeline not found for the job');
+    }
+
+    const joinedPipelines = pipelines.filter((p) => {
+      const candidate = p.candidates.find(
+        (c) => c.developer.id === session.user.entity.id,
+      );
+      if (!candidate) return false;
+      const lastLog = candidate.logs[candidate.logs.length - 1];
+      if (!lastLog) return false;
+      return lastLog.status === 'reached_out'
+        ? lastLog.feedback?.type === 'job-read'
+        : lastLog.status !== 'candidate';
+    });
+
+    const notJoinedPipelines = pipelines.filter(
+      (p) => !joinedPipelines.map((jp) => jp.id).includes(p.id),
+    );
+
+    if (!notJoinedPipelines.length) {
+      throw new BadRequestException('You have already applied to this job');
+    }
+
+    const templates = [];
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const pipelineRepository = entityManager.getRepository(PipelineEntity);
+        const pipelineCandidateRepository = entityManager.getRepository(
+          PipelineCandidateEntity,
+        );
+        const pipelineCandidateStatusRepository = entityManager.getRepository(
+          PipelineCandidateStatusEntity,
+        );
+
+        for (const p of notJoinedPipelines) {
+          let candidate = p.candidates.find(
+            (c) => c.developer.id === session.user.entity.id,
+          );
+
+          if (!candidate) {
+            candidate = await pipelineCandidateRepository.save({
+              developer: session.user.entity,
+              job,
+              pipeline: p,
+              logs: [],
+              notes: [],
+            });
+            p.candidates = [...p.candidates, candidate];
+            await pipelineRepository.save(p);
+          }
+
+          await pipelineCandidateStatusRepository.save({
+            candidate,
+            status: 'reached_out',
+            owner: session.user,
+            feedback: {
+              type: 'job-read',
+              data: {
+                job: job.id,
+                date: new Date(),
+              },
+            },
+            message: 'Candidate has read and applied to the job',
+          });
+
+          const agencies = await this.agencyRepository.find({
+            where: {
+              organization: { id: p.organization.id },
+              roles: { role: In(['leader', 'manager', 'recruiter']) },
+            },
+            relations: {
+              user: true,
+            },
+          });
+
+          for (const agency of agencies) {
+            const emailTemplate = {
+              subject: `Candidate ${session.user.username} has checked the job description`,
+              to: agency.user.username,
+              html: {
+                header: `Candidate ${session.user.username} has read your reach out notification and checked the job description!`,
+                body: `
+            <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to schedule an initial screening with the candidate.</p>
+            <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipeline/${p.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
+            `,
+                // banner: 'hiring_reachedout.png',
+              },
+            };
+            templates.push(emailTemplate);
+          }
+        }
+      },
+    );
+
+    const executeTime = new Date(Date.now() + 1000);
+    schedule.scheduleJob(executeTime, async () => {
+      for (const template of templates) {
+        try {
+          await this.resendService.send(template);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        } catch (err) {
+          // throw new InternalServerErrorException(err.message);
+          console.log(err.message);
+          continue;
+        }
+      }
+    });
   }
 }

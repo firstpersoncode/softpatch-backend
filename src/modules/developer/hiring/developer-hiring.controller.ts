@@ -24,6 +24,7 @@ import { OrganizationTestEntity } from 'src/entities/organization/organization_t
 import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { ScheduleSlotEntity } from 'src/entities/schedule/schedule_slot.entity';
 
 @Controller('api/developer/hiring')
 export class DeveloperHiringController {
@@ -72,7 +73,13 @@ export class DeveloperHiringController {
       user: UserEntity<DeveloperEntity>;
     },
     @Param('jobId') jobId: string,
-  ): Promise<PipelineCandidateEntity> {
+  ): Promise<
+    Array<
+      PipelineCandidateEntity & {
+        schedules: ScheduleSlotEntity[];
+      }
+    >
+  > {
     return this.developerHiringService.fetchCandidateByJob(
       session,
       Number(jobId),
@@ -96,26 +103,6 @@ export class DeveloperHiringController {
       Number(candidateId),
       Number(logId),
     );
-  }
-
-  @Roles(['developer'])
-  @AuthStates(['signin'])
-  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
-  @Get('candidates/:candidateId/jobs/:jobId')
-  async readReachedOutEmail(
-    @Session('developer')
-    session: SessionEntity & {
-      user: UserEntity<DeveloperEntity>;
-    },
-    @Param('candidateId') candidateId: string,
-    @Param('jobId') jobId: string,
-  ): Promise<MessageDto> {
-    await this.developerHiringActionService.readReachedOutEmail(
-      session,
-      candidateId === 'NEW' ? null : Number(candidateId),
-      Number(jobId),
-    );
-    return { message: 'Job read successfully' };
   }
 
   @Roles(['developer'])

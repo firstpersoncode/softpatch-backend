@@ -1,4 +1,11 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import { Session } from 'src/params/session.param';
@@ -9,6 +16,7 @@ import { AuthStateGuard, AuthStates } from 'src/guards/auth-state.guard';
 import { HeaderGuard } from 'src/guards/header.guard';
 import { DeveloperJobService } from './developer-job.service';
 import { ClientJobEntity } from 'src/entities/client/client_job.entity';
+import { MessageDto } from 'src/dtos/response.dtos';
 
 @Controller('api/developer/jobs')
 export class DeveloperJobController {
@@ -67,5 +75,20 @@ export class DeveloperJobController {
     @Param('jobId') jobId: string,
   ): Promise<ClientJobEntity> {
     return this.developerJobService.fetchJobPublic(Number(jobId));
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @Patch(':jobId/apply')
+  async applyToJob(
+    @Session('developer')
+    session: SessionEntity & {
+      user: UserEntity<DeveloperEntity>;
+    },
+    @Param('jobId') jobId: string,
+  ): Promise<MessageDto> {
+    await this.developerJobService.applyToJob(session, Number(jobId));
+    return { message: 'Job applied successfully' };
   }
 }
