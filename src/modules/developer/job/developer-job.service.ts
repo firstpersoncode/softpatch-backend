@@ -612,12 +612,12 @@ export class DeveloperJobService {
         if (notes.length) {
           for (const note of notes) {
             try {
-              const fileLocation =
-                await this.s3UploaderService.uploadFile(file);
-
               const fileExtension = file.originalname.split('.').pop();
               const now = new Date();
               const fileName = `${format(now, 'dd-MMM-yyyy')}_${job.client.profile.company_name.replaceAll(' ', '-').toUpperCase()}_${job.title.replaceAll(' ', '-').toUpperCase()}_${note.candidate.developer.profile.name.replaceAll(' ', '-')}_Resume.${fileExtension}`;
+              file.originalname = fileName;
+              const fileLocation =
+                await this.s3UploaderService.uploadFile(file);
 
               await pipelineCandidateNoteFileRepository.save({
                 name: fileName,
