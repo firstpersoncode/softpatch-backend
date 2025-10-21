@@ -1,4 +1,14 @@
-import { Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UploadedFiles,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { DeveloperEntity } from 'src/entities/developer/developer.entity';
 import { Roles, RolesGuard } from 'src/guards/roles.guard';
 import { Session } from 'src/params/session.param';
@@ -10,6 +20,7 @@ import { HeaderGuard } from 'src/guards/header.guard';
 import { DeveloperJobService } from './developer-job.service';
 import { ClientJobEntity } from 'src/entities/client/client_job.entity';
 import { MessageDto } from 'src/dtos/response.dtos';
+import { FilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/developer/jobs')
 export class DeveloperJobController {
@@ -80,8 +91,43 @@ export class DeveloperJobController {
       user: UserEntity<DeveloperEntity>;
     },
     @Param('jobId') jobId: string,
+    @Body()
+    body: {
+      name: string;
+      phonenumber: string;
+      dob: string;
+      country: string;
+      resumeFileName: string;
+      coverLetter?: string;
+      notice_period_number: string;
+      notice_period_label: string;
+      expected_salary_min: string;
+      expected_salary_max: string;
+    },
   ): Promise<MessageDto> {
-    await this.developerJobService.applyToJob(session, Number(jobId));
-    return { message: 'Job applied successfully' };
+    const resumeNoteIds = await this.developerJobService.applyToJob(
+      session,
+      Number(jobId),
+      body,
+    );
+    return { message: 'Job applied successfully', data: resumeNoteIds };
+  }
+
+  @Roles(['developer'])
+  @AuthStates(['signin'])
+  @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
+  @UseInterceptors(FilesInterceptor('files', 1))
+  @Post(':jobId/apply/resume')
+  async uploadResumeFile(
+    @Query('noteIds') noteIds: string,
+    @Param('jobId') jobId: string,
+    @UploadedFiles() files: Array<any>,
+  ): Promise<MessageDto> {
+    await this.developerJobService.uploadResumeFile(
+      Number(jobId),
+      noteIds.split(',').map((id) => Number(id.trim())),
+      files[0],
+    );
+    return { message: 'Resume file uploaded successfully' };
   }
 }

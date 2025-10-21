@@ -53,6 +53,9 @@ export class DeveloperProfileEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  updated_at: Date;
+
   @OneToOne(() => DeveloperEntity, (developer) => developer.profile, {
     onDelete: 'CASCADE',
   })

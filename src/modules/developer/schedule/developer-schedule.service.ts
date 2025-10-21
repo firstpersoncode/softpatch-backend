@@ -344,6 +344,7 @@ export class DeveloperScheduleService {
         if (feedback.msisdn) {
           await developerProfileRepository.update(developer.profile.id, {
             phonenumber: feedback.msisdn,
+            updated_at: new Date(),
           });
         }
       },

@@ -1218,10 +1218,15 @@ export class AgencyHiringService {
       where: { candidate: { id: candidate.id } },
       relations: {
         owner: true,
+        files: true,
       },
       order: {
         created_at: 'ASC',
       },
+    });
+
+    notes.forEach((note) => {
+      if (!!note.owner) delete note.owner.password;
     });
 
     return notes;

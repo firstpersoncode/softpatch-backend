@@ -63,6 +63,11 @@ export class DeveloperEntity {
   @ManyToMany(
     () => OrganizationEntity,
     (organization) => organization.developers,
+    {
+      // cascade: true,
+      onDelete: 'CASCADE',
+      onUpdate: 'CASCADE',
+    },
   )
   organizations: OrganizationEntity[];
 

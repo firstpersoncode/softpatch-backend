@@ -15,9 +15,20 @@ import { AgencyHiringService } from 'src/modules/agency/hiring/agency-hiring.ser
 import { ResendService } from 'src/services/resend.service';
 import { AgencyRepository } from 'src/entities/agency/agency.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { PipelineCandidateEntity } from 'src/entities/pipeline/pipeline_candidate.entity';
+import {
+  PipelineCandidateEntity,
+  PipelineCandidateRepository,
+} from 'src/entities/pipeline/pipeline_candidate.entity';
 import { PipelineCandidateStatusEntity } from 'src/entities/pipeline/pipeline_candidate-status.entity';
 import * as schedule from 'node-schedule';
+import {
+  PipelineCandidateNoteEntity,
+  PipelineCandidateNoteRepository,
+} from 'src/entities/pipeline/pipeline_candidate-note.entity';
+import { DeveloperProfileEntity } from 'src/entities/developer/developer_profile.entity';
+import { PipelineCandidateNoteFileEntity } from 'src/entities/pipeline/pipeline_candidate-note-files.entity';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
+import { format } from 'date-fns';
 
 @Injectable()
 export class DeveloperJobService {
@@ -28,6 +39,9 @@ export class DeveloperJobService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly agencyRepository: AgencyRepository,
     private readonly resendService: ResendService,
+    private readonly pipelineCandidateRepository: PipelineCandidateRepository,
+    private readonly pipelineCandidateNoteRepository: PipelineCandidateNoteRepository,
+    private readonly s3UploaderService: S3UploaderService,
   ) {}
 
   async fetchJobs(
@@ -311,10 +325,27 @@ export class DeveloperJobService {
       user: UserEntity<DeveloperEntity>;
     },
     jobId: ClientJobEntity['id'],
-  ): Promise<void> {
-    // return this.readReachedOutEmail(session, 'NEW', jobId);
+    application: {
+      name: string;
+      phonenumber: string;
+      dob: string;
+      country: string;
+      resumeFileName: string;
+      coverLetter?: string;
+
+      notice_period_number: string;
+      notice_period_label: string;
+      expected_salary_min: string;
+      expected_salary_max: string;
+    },
+  ): Promise<PipelineCandidateNoteEntity['id'][]> {
     const job = await this.clientJobRepository.findOne({
       where: { id: jobId },
+      relations: {
+        client: {
+          profile: true,
+        },
+      },
     });
 
     if (!job) throw new BadRequestException('Job is required');
@@ -344,26 +375,12 @@ export class DeveloperJobService {
       throw new BadRequestException('Pipeline not found for the job');
     }
 
-    const joinedPipelines = pipelines.filter((p) => {
-      const candidate = p.candidates.find(
-        (c) => c.developer.id === session.user.entity.id,
-      );
-      if (!candidate) return false;
-      const lastLog = candidate.logs[candidate.logs.length - 1];
-      if (!lastLog) return false;
-      return lastLog.status === 'reached_out'
-        ? lastLog.feedback?.type === 'job-read'
-        : lastLog.status !== 'candidate';
-    });
-
-    const notJoinedPipelines = pipelines.filter(
-      (p) => !joinedPipelines.map((jp) => jp.id).includes(p.id),
-    );
-
-    if (!notJoinedPipelines.length) {
-      throw new BadRequestException('You have already applied to this job');
+    const userProfile = session.user.entity.profile;
+    if (!userProfile) {
+      throw new BadRequestException('Developer profile is required');
     }
 
+    const resumeNoteIds = [];
     const templates = [];
     await this.entityTransactionService.transaction<void>(
       async (entityManager) => {
@@ -374,37 +391,122 @@ export class DeveloperJobService {
         const pipelineCandidateStatusRepository = entityManager.getRepository(
           PipelineCandidateStatusEntity,
         );
+        const pipelineCandidateNoteRepository = entityManager.getRepository(
+          PipelineCandidateNoteEntity,
+        );
+        const developerProfileRepository = entityManager.getRepository(
+          DeveloperProfileEntity,
+        );
+        await developerProfileRepository.update(
+          { id: userProfile.id },
+          {
+            name: application.name,
+            phonenumber: application.phonenumber,
+            dob: new Date(application.dob),
+            country: application.country,
+            updated_at: new Date(),
+          },
+        );
 
-        for (const p of notJoinedPipelines) {
+        const candidateLog: any = {
+          status: 'candidate',
+          owner: session.user,
+          feedback: {
+            type: 'job-read',
+            data: {
+              job: job.id,
+              date: new Date(),
+            },
+          },
+          message: 'Candidate has read and applied to the job',
+        };
+
+        for (const p of pipelines) {
           let candidate = p.candidates.find(
             (c) => c.developer.id === session.user.entity.id,
           );
-
           if (!candidate) {
             candidate = await pipelineCandidateRepository.save({
               developer: session.user.entity,
               job,
               pipeline: p,
-              logs: [],
-              notes: [],
             });
             p.candidates = [...p.candidates, candidate];
             await pipelineRepository.save(p);
+            candidate.logs = [];
+          }
+          const lastLog = candidate.logs[candidate.logs.length - 1];
+          if (!lastLog) {
+            await pipelineCandidateStatusRepository.save({
+              candidate,
+              ...candidateLog,
+            });
+          } else {
+            await pipelineCandidateStatusRepository.update(
+              {
+                id: lastLog.id,
+              },
+              {
+                feedback: {
+                  ...lastLog.feedback,
+                  data: {
+                    ...lastLog.feedback?.data,
+                    ...candidateLog.feedback.data,
+                  },
+                },
+                message: candidateLog.message,
+              },
+            );
           }
 
-          await pipelineCandidateStatusRepository.save({
-            candidate,
-            status: 'reached_out',
-            owner: session.user,
-            feedback: {
-              type: 'job-read',
-              data: {
-                job: job.id,
-                date: new Date(),
+          let candidateApplicationMessage = `Application details\n\n`;
+          if (
+            application.notice_period_number &&
+            application.notice_period_label
+          ) {
+            candidateApplicationMessage += `\n- Notice Period: ${application.notice_period_number} ${application.notice_period_label}.`;
+          }
+
+          if (application.expected_salary_min) {
+            candidateApplicationMessage += `\n- Expected Salary Min: ${new Intl.NumberFormat(
+              'en-US',
+              {
+                maximumFractionDigits: 2,
+                style: 'currency',
+                currency: job.salary_currency || 'USD',
               },
-            },
-            message: 'Candidate has read and applied to the job',
+            ).format(Number(application.expected_salary_min))}.`;
+          }
+
+          if (application.expected_salary_max) {
+            candidateApplicationMessage += `\n- Expected Salary Max: ${new Intl.NumberFormat(
+              'en-US',
+              {
+                maximumFractionDigits: 2,
+                style: 'currency',
+                currency: job.salary_currency || 'USD',
+              },
+            ).format(Number(application.expected_salary_max))}.`;
+          }
+
+          if (application.coverLetter)
+            candidateApplicationMessage += `\n\n- Cover Letter:\n[BEGIN COVER LETTER]\n${application.coverLetter}\n[END COVER LETTER]`;
+
+          if (application.resumeFileName) {
+            const fileExtension = application.resumeFileName.split('.').pop();
+            const now = new Date();
+            const fileName = `${format(now, 'dd-MMM-yyyy')}_${job.client.profile.company_name.replaceAll(' ', '-').toUpperCase()}_${job.title.replaceAll(' ', '-').toUpperCase()}_${session.user.entity.profile.name.replaceAll(' ', '-')}_Resume.${fileExtension}`;
+
+            candidateApplicationMessage += `\n\n- Resume: ${fileName}`;
+          }
+
+          const applicationNote = await pipelineCandidateNoteRepository.save({
+            candidate,
+            owner: session.user,
+            message: candidateApplicationMessage,
           });
+
+          resumeNoteIds.push(applicationNote.id);
 
           const agencies = await this.agencyRepository.find({
             where: {
@@ -418,12 +520,12 @@ export class DeveloperJobService {
 
           for (const agency of agencies) {
             const emailTemplate = {
-              subject: `Candidate ${session.user.username} has checked the job description`,
+              subject: `Candidate ${session.user.username} has checked and applied to ${job.title}`,
               to: agency.user.username,
               html: {
-                header: `Candidate ${session.user.username} has read your reach out notification and checked the job description!`,
+                header: `Candidate ${session.user.username} has checked and applied to ${job.title}!`,
                 body: `
-            <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active pipeline to schedule an initial screening with the candidate.</p>
+            <p style="text-align:center;font-size:18px;font-weight:600;">Open up your active ${p.name} to see the candidate.</p>
             <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_AGENCY_URI}/hiring/pipeline/${p.id}?candidate=${candidate.id}" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Open Pipeline</button></a></div>
             `,
                 // banner: 'hiring_reachedout.png',
@@ -437,10 +539,29 @@ export class DeveloperJobService {
 
     const executeTime = new Date(Date.now() + 1000);
     schedule.scheduleJob(executeTime, async () => {
+      try {
+        await this.resendService.send({
+          subject: `You have successfully applied to ${job.title}`,
+          to: session.user.username,
+          html: {
+            header: `You have successfully applied to ${job.title}!`,
+            body: `
+        <p style="text-align:center;font-size:18px;font-weight:600;">We have received your application for ${job.title}.</p>
+        <p style="font-size:16px;">Thank you for your interest in this position. We will review your application and get back to you as soon as possible.</p>
+        <p style="font-size:16px;">In the meantime, feel free to explore more job opportunities on our platform.</p>
+        <div style="text-align:center;margin-top:20px;"><a href="${process.env.APP_FRONTEND_DEVELOPER_URI}/jobs" target="_blank"><button style="min-width: 200px; padding: 12px;background-color: #6E8F59; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">View Opportunities</button></a></div>
+        `,
+            // banner: 'hiring_applied.png',
+          },
+        });
+      } catch (err) {
+        console.log(err.message);
+      }
+
       for (const template of templates) {
         try {
-          await this.resendService.send(template);
           await new Promise((resolve) => setTimeout(resolve, 1000));
+          await this.resendService.send(template);
         } catch (err) {
           // throw new InternalServerErrorException(err.message);
           console.log(err.message);
@@ -448,5 +569,74 @@ export class DeveloperJobService {
         }
       }
     });
+
+    return resumeNoteIds;
+  }
+
+  async uploadResumeFile(
+    jobId: ClientJobEntity['id'],
+    noteIds: number[],
+    file: any,
+  ): Promise<void> {
+    const job = await this.clientJobRepository.findOne({
+      where: { id: jobId },
+      relations: {
+        client: {
+          profile: true,
+        },
+      },
+    });
+
+    if (!job) throw new BadRequestException('Job is required');
+
+    const notes = await this.pipelineCandidateNoteRepository.find({
+      where: { id: In(noteIds), candidate: { job: { id: job.id } } },
+      relations: {
+        candidate: {
+          job: true,
+          developer: {
+            profile: true,
+          },
+        },
+      },
+    });
+
+    if (!notes.length) throw new BadRequestException('Notes are required');
+
+    await this.entityTransactionService.transaction<void>(
+      async (entityManager) => {
+        const pipelineCandidateNoteFileRepository = entityManager.getRepository(
+          PipelineCandidateNoteFileEntity,
+        );
+
+        if (notes.length) {
+          for (const note of notes) {
+            try {
+              const fileLocation =
+                await this.s3UploaderService.uploadFile(file);
+
+              const fileExtension = file.originalname.split('.').pop();
+              const now = new Date();
+              const fileName = `${format(now, 'dd-MMM-yyyy')}_${job.client.profile.company_name.replaceAll(' ', '-').toUpperCase()}_${job.title.replaceAll(' ', '-').toUpperCase()}_${note.candidate.developer.profile.name.replaceAll(' ', '-')}_Resume.${fileExtension}`;
+
+              await pipelineCandidateNoteFileRepository.save({
+                name: fileName,
+                location: fileLocation,
+                note,
+              });
+            } catch (err) {
+              console.error(err);
+            }
+          }
+        }
+      },
+    );
+
+    // const uploader = this.uploader.bind(this);
+
+    // const inTenSeconds = new Date(new Date().getTime() + 10 * 1000);
+    // NodeSchedule.scheduleJob(inTenSeconds, () => {
+    //   uploader(files, test);
+    // });
   }
 }

@@ -124,7 +124,7 @@ export class AgencyDeveloperProfileService {
         if (entity.profile?.id)
           await developerProfileRepository.update(
             { id: entity.profile.id },
-            profile,
+            { ...profile, updated_at: new Date() },
           );
         else
           await developerProfileRepository.save({
