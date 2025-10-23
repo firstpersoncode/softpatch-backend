@@ -24,30 +24,54 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
 
   private initScheduledTasks() {
     const profileReminderScheduler = schedule.scheduleJob(
-      '0 12 * * 0-3-6',
-      (now: Date) => this.adminNotificationProfileCompletionService.send(now),
+      '0 12 * * 1',
+      (now: Date) => {
+        if (this.isBiweeklyWeek(now)) {
+          this.adminNotificationProfileCompletionService.send(now);
+        } else {
+          console.log(
+            'Profile completion reminder skipped this week (biweekly schedule)',
+          );
+        }
+      },
     );
     this.schedulers.push(profileReminderScheduler);
     console.log(
-      'Profile completion reminder task scheduler initialized to run every week on sunday, wednesday, and saturday at 12:00 PM',
+      'Profile completion reminder task scheduler initialized to run every other Monday at 12:00 PM (biweekly parity check)',
     );
 
     const skillTestRecommendation = schedule.scheduleJob(
-      '0 17 * * 1',
-      (now: Date) => this.adminNotificationSkillTestsRecommendService.send(now),
+      '0 17 * * 0',
+      (now: Date) => {
+        if (this.isBiweeklyWeek(now, false)) {
+          this.adminNotificationSkillTestsRecommendService.send(now);
+        } else {
+          console.log(
+            'Skill tests recommendation skipped this week (biweekly schedule)',
+          );
+        }
+      },
     );
     this.schedulers.push(skillTestRecommendation);
     console.log(
-      'Skill tests recommendation task scheduler initialized to run every monday at 5:00 PM',
+      'Skill tests recommendation task scheduler initialized to run every other Sunday at 5:00 PM (biweekly parity check)',
     );
 
     const agencyInvitationReminder = schedule.scheduleJob(
-      '0 13 * * *',
-      (now: Date) => this.adminNotificationAgencyInvitationReminder.send(now),
+      '0 13 * * 1',
+      (now: Date) => {
+        if (this.isBiweeklyWeek(now)) {
+          this.adminNotificationAgencyInvitationReminder.send(now);
+        } else {
+          console.log(
+            'Agency invitation reminder skipped this week (biweekly schedule)',
+          );
+        }
+      },
     );
     this.schedulers.push(agencyInvitationReminder);
     console.log(
-      'Agency invitation reminder task scheduler initialized to run daily at 1:00 PM',
+      'Agency invitation reminder task scheduler initialized to run every other Monday at 1:00 PM (biweekly parity check)',
     );
   }
 
@@ -59,5 +83,24 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
     }
     this.schedulers = [];
     console.log('All task schedulers destroyed');
+  }
+
+  // Determine if the provided date falls on an "on" biweekly week.
+  // We use ISO week number parity: return true for odd weeks (or even, choose whichever you prefer).
+  // This approach survives restarts because it derives parity from the calendar week.
+  private isBiweeklyWeek(date: Date, isOdd = true): boolean {
+    // Compute ISO week number
+    const tmp = new Date(
+      Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
+    );
+    // Set to nearest Thursday: current date + 4 - current day number
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(
+      ((tmp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7,
+    );
+    // Return true for odd weeks (biweekly). If you want even weeks, flip the parity.
+    return weekNo % 2 === (isOdd ? 1 : 0);
   }
 }
