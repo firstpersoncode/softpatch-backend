@@ -15,7 +15,9 @@ export class SchedulerService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    this.initScheduledTasks();
+    if (['production', 'prod'].includes(process.env.BUILD_ENV)) {
+      this.initScheduledTasks();
+    }
   }
 
   onModuleDestroy() {
