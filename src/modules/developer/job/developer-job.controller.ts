@@ -70,7 +70,7 @@ export class DeveloperJobController {
   @UseGuards(HeaderGuard, SessionGuard, RolesGuard, AuthStateGuard)
   @Get(':jobId')
   async fetchJob(@Param('jobId') jobId: string): Promise<ClientJobEntity> {
-    return this.developerJobService.fetchJob(Number(jobId));
+    return this.developerJobService.fetchJob(jobId);
   }
 
   @UseGuards(HeaderGuard)
@@ -78,7 +78,7 @@ export class DeveloperJobController {
   async fetchJobPublic(
     @Param('jobId') jobId: string,
   ): Promise<ClientJobEntity> {
-    return this.developerJobService.fetchJobPublic(Number(jobId));
+    return this.developerJobService.fetchJobPublic(jobId);
   }
 
   @Roles(['developer'])

@@ -190,10 +190,13 @@ export class ClientJobService {
 
     return this.clientJobRepository.save({
       title: job.title,
-      slug: job.title
-        .toLowerCase()
-        .replace(/ /g, '-')
-        .replace(/[^\w-]+/g, ''),
+      slug:
+        Date.now() +
+        '-' +
+        job.title
+          .toLowerCase()
+          .replace(/ /g, '-')
+          .replace(/[^\w-]+/g, ''),
       description: job.description,
       work_setup: job.work_setup,
       location: job.location,
@@ -306,10 +309,13 @@ export class ClientJobService {
         await clientJobRepository.save({
           id,
           title: job.title,
-          slug: job.title
-            .toLowerCase()
-            .replace(/ /g, '-')
-            .replace(/[^\w-]+/g, ''),
+          slug:
+            Date.now() +
+            '-' +
+            job.title
+              .toLowerCase()
+              .replace(/ /g, '-')
+              .replace(/[^\w-]+/g, ''),
           description: job.description,
           work_setup: job.work_setup,
           location: job.location,
