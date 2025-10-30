@@ -27,6 +27,9 @@ export class ClientJobEntity {
   title: string;
 
   @Column()
+  slug: string;
+
+  @Column()
   description: string;
 
   @Column()

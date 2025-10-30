@@ -6,14 +6,10 @@ import {
   ManyToOne,
 } from 'typeorm';
 import { UserEntity } from './user.entity';
-import { AdminEntity } from './admin/admin.entity';
-import { AgencyEntity } from './agency/agency.entity';
-import { DeveloperEntity } from './developer/developer.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { ClientEntity } from './client/client.entity';
 
 @Entity({ name: 'tokens' })
 export class TokenEntity {
@@ -38,7 +34,7 @@ export class TokenEntity {
   @ManyToOne(() => UserEntity, {
     onDelete: 'CASCADE',
   })
-  user: UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>;
+  user: UserEntity;
 }
 
 @Injectable()

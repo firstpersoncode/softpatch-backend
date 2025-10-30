@@ -18,21 +18,33 @@ import { ClientEntity } from './client/client.entity';
 import { NotificationEntity } from './notification.entity';
 
 @Entity({ name: 'users' })
-export class UserEntity<EntityType> {
+export class UserEntity<EntityType = any> {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column()
+  @Column({ nullable: true })
   username: string;
 
-  @Column()
+  @Column({ nullable: true, unique: true })
+  email: string;
+
+  @Column({ nullable: true })
   password: string;
+
+  @Column({ nullable: true })
+  phonenumber: string;
 
   @Column({ default: true })
   active: boolean;
 
   @Column()
-  entity_role: 'admin' | 'agency' | 'developer' | 'client';
+  entity_role:
+    | 'admin'
+    | 'agency'
+    | 'developer'
+    | 'talent'
+    | 'recruiter'
+    | 'client';
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
