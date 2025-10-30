@@ -278,9 +278,10 @@ export class DeveloperJobService {
     return allJobs.length;
   }
 
-  async fetchJob(jobId: ClientJobEntity['id']): Promise<ClientJobEntity> {
+  async fetchJob(jobId: any): Promise<ClientJobEntity> {
+    const field = isNaN(jobId) ? 'slug' : 'id';
     const job = await this.clientJobRepository.findOne({
-      where: { id: jobId },
+      where: { [field]: jobId },
       relations: {
         client: {
           profile: true,
@@ -296,9 +297,10 @@ export class DeveloperJobService {
     return job;
   }
 
-  async fetchJobPublic(jobId: ClientJobEntity['id']): Promise<ClientJobEntity> {
+  async fetchJobPublic(jobId: any): Promise<ClientJobEntity> {
+    const field = isNaN(jobId) ? 'slug' : 'id';
     const job = await this.clientJobRepository.findOne({
-      where: { id: jobId },
+      where: { [field]: jobId },
       relations: {
         frameworks: true,
         optional_frameworks: true,
