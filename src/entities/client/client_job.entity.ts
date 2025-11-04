@@ -26,7 +26,7 @@ export class ClientJobEntity {
   @Column()
   title: string;
 
-  @Column({ unique: true })
+  @Column({ nullable: false, unique: true })
   slug: string;
 
   @Column()
