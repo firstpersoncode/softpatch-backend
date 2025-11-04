@@ -14,15 +14,28 @@ import {
   FrameworkEntity,
   FrameworkRepository,
 } from 'src/entities/framework.entity';
+import {
+  assessmentEntities,
+  assessmentRepositories,
+} from 'src/entities/assessment';
+import { TalentAssessmentController } from './assessment/talent-assessment.controller';
+import { TalentAssessmentService } from './assessment/talent-assessment.service';
 
-const ENTITIES = [UserEntity, TokenEntity, FrameworkEntity, ...talentEntities];
+const ENTITIES = [
+  UserEntity,
+  TokenEntity,
+  FrameworkEntity,
+  ...talentEntities,
+  ...assessmentEntities,
+];
 const REPOSITORIES = [
   UserRepository,
   TokenRepository,
   FrameworkRepository,
   ...talentRepositories,
+  ...assessmentRepositories,
 ];
-const SERVICES = [TalentService, TalentProfileService];
+const SERVICES = [TalentService, TalentProfileService, TalentAssessmentService];
 const ADD_ONS = [
   EntityTransactionService,
   ResendService,
@@ -31,7 +44,7 @@ const ADD_ONS = [
 ];
 
 @Module({
-  controllers: [TalentController],
+  controllers: [TalentController, TalentAssessmentController],
   imports: [TypeOrmModule.forFeature(ENTITIES)],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
 })

@@ -8,13 +8,13 @@ import {
   AssessmentTaskRepository,
 } from './assessment_task.entity';
 
-export const skillAssessmentEntities = [
+export const assessmentEntities = [
   AssessmentEntity,
   AssessmentTaskEntity,
   AssessmentQuestionEntity,
 ];
 
-export const skillAssessmentRepositories = [
+export const assessmentRepositories = [
   AssessmentRepository,
   AssessmentTaskRepository,
   AssessmentQuestionRepository,

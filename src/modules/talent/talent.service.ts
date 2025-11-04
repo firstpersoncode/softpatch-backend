@@ -16,7 +16,12 @@ export class TalentService {
         profile: true,
         experiences: { frameworks: true },
         projects: { frameworks: true },
-        skills: { frameworks: true },
+        skills: {
+          frameworks: true,
+          assessments: {
+            assessment: true,
+          },
+        },
         resumes: true,
         job_preference: true,
       },
