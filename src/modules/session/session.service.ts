@@ -1,0 +1,164 @@
+import { UnauthorizedException, Injectable } from '@nestjs/common';
+import { comparePassword, encodePassword } from 'src/utils/bcrypt';
+import { JWTService } from 'src/services/jwt.service';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { TalentEntity } from 'src/entities/talent/talent.entity';
+import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
+@Injectable()
+export class SessionService {
+  constructor(
+    private readonly tokenRepository: TokenRepository,
+    private readonly userRepository: UserRepository,
+    private readonly entityTransactionService: EntityTransactionService,
+    private readonly jwtService: JWTService,
+  ) {}
+
+  async signUp(body: {
+    email: string;
+    password: string;
+    role: 'talent' | 'recruiter';
+  }): Promise<{
+    token: string;
+    maxAge: number;
+  }> {
+    const currUser = await this.userRepository.findOne({
+      where: { email: body.email, entity_role: body.role as any },
+    });
+
+    if (currUser && !!currUser.last_login_at)
+      throw new UnauthorizedException('User already exists.');
+
+    const now = new Date();
+
+    const encryptedPassword = await encodePassword(body.password);
+
+    return this.entityTransactionService.transaction<{
+      token: string;
+      maxAge: number;
+    }>(async (entityManager) => {
+      const userRepository = entityManager.getRepository(UserEntity);
+      const tokenRepository = entityManager.getRepository(TokenEntity);
+
+      let user: UserEntity = currUser as UserEntity;
+      if (!user) {
+        user = (await userRepository.save({
+          email: body.email,
+          password: encryptedPassword,
+          entity_role: body.role as any,
+          registered_at: now,
+        })) as UserEntity;
+
+        if (body.role === 'talent') {
+          const talentRepository = entityManager.getRepository(TalentEntity);
+          await talentRepository.save({ user });
+        } else if (body.role === 'recruiter') {
+          const recruiterRepository =
+            entityManager.getRepository('RecruiterEntity');
+          await recruiterRepository.save({ user });
+        }
+      } else {
+        await userRepository.update(
+          { id: user.id },
+          {
+            password: encryptedPassword,
+            last_login_at: now,
+            ...(user.registered_at ? {} : { registered_at: now }),
+          },
+        );
+      }
+
+      const maxAge = 60 * 60 * 24 * 30;
+
+      // in case there are any existing session tokens, delete them
+      await tokenRepository.delete({ user: { id: user.id }, key: 'session' });
+
+      const _token = await tokenRepository.save({
+        user,
+        key: 'session',
+        created_at: now,
+        expired_at: new Date(now.getTime() + maxAge * 1000),
+      });
+
+      const token = this.jwtService.createToken(
+        {
+          payload: {
+            sub: _token.id,
+            role: user.entity_role,
+          },
+        },
+        maxAge,
+      );
+
+      return { token, maxAge };
+    });
+  }
+
+  async signIn(body: { email: string; password: string }): Promise<{
+    token: string;
+    maxAge: number;
+  }> {
+    const currUser = await this.userRepository.findOne({
+      where: { email: body.email },
+    });
+
+    if (!currUser)
+      throw new UnauthorizedException(
+        'Invalid email and/or password, please try again.',
+      );
+
+    const isValidPassword = await comparePassword(
+      body.password,
+      currUser.password,
+    );
+
+    if (!isValidPassword)
+      throw new UnauthorizedException(
+        'Invalid email and/or password, please try again.',
+      );
+
+    const now = new Date();
+    const maxAge = 60 * 60 * 24 * 30;
+
+    return this.entityTransactionService.transaction<{
+      token: string;
+      maxAge: number;
+    }>(async (entityManager) => {
+      const userRepository = entityManager.getRepository(UserEntity);
+      const tokenRepository = entityManager.getRepository(TokenEntity);
+
+      await userRepository.update(
+        { id: currUser.id },
+        {
+          last_login_at: now,
+          ...(currUser.registered_at ? {} : { registered_at: now }),
+        },
+      );
+
+      // in case there are any existing session tokens, delete them
+      await tokenRepository.delete({
+        user: { id: currUser.id },
+        key: 'session',
+      });
+
+      const _token = await tokenRepository.save({
+        user: currUser,
+        key: 'session',
+        created_at: now,
+        expired_at: new Date(now.getTime() + maxAge * 1000),
+      });
+
+      const token = this.jwtService.createToken(
+        {
+          payload: {
+            sub: _token.id,
+            role: currUser.entity_role,
+          },
+        },
+        maxAge,
+      );
+
+      return { token, maxAge };
+    });
+  }
+}

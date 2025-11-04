@@ -4,9 +4,10 @@ import {
   Column,
   ManyToOne,
   CreateDateColumn,
-  OneToOne,
-  JoinColumn,
   UpdateDateColumn,
+  ManyToMany,
+  JoinTable,
+  OneToMany,
 } from 'typeorm';
 import { TalentEntity } from './talent.entity';
 import { Injectable } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { FrameworkEntity } from '../framework.entity';
+import { TalentSkillAssessmentEntity } from './talent_skill_assessment.entity';
 
 @Entity({ name: 'talent_skills' })
 export class TalentSkillEntity {
@@ -21,13 +23,7 @@ export class TalentSkillEntity {
   id: number;
 
   @Column({ default: 0 })
-  score: number;
-
-  @Column({ default: 0 })
   self_score: number;
-
-  @Column({ default: false })
-  verified: boolean;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
@@ -35,16 +31,31 @@ export class TalentSkillEntity {
   @UpdateDateColumn({ type: 'timestamp with time zone', nullable: true })
   updated_at: Date;
 
-  @OneToOne(() => FrameworkEntity, {
-    onDelete: 'CASCADE',
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  verified_at: Date;
+
+  @ManyToMany(() => FrameworkEntity)
+  @JoinTable()
+  frameworks: FrameworkEntity[];
+
+  @Column({
+    type: 'jsonb',
+    array: false,
+    default: () => "'[]'",
+    nullable: false,
   })
-  @JoinColumn()
-  framework: FrameworkEntity;
+  custom_frameworks: { name: string }[];
 
   @ManyToOne(() => TalentEntity, (talent) => talent.skills, {
     onDelete: 'CASCADE',
   })
   talent: TalentEntity;
+
+  @OneToMany(
+    () => TalentSkillAssessmentEntity,
+    (assessment) => assessment.skill,
+  )
+  assessments: TalentSkillAssessmentEntity[];
 }
 
 @Injectable()

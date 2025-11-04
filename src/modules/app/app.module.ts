@@ -11,10 +11,16 @@ import { SchedulerModule } from '../scheduler/scheduler.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { SessionModule } from '../session/session.module';
+import { TalentModule } from '../talent/talent.module';
+import { UserModule } from '../user/user.module';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot(ORMConfig),
+    UserModule,
+    SessionModule,
+    TalentModule,
     ClientModule,
     AdminModule,
     AgencyModule,
