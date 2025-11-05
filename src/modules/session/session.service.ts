@@ -161,4 +161,8 @@ export class SessionService {
       return { token, maxAge };
     });
   }
+
+  async signOut(session: TokenEntity): Promise<void> {
+    await this.tokenRepository.delete({ id: session.id });
+  }
 }

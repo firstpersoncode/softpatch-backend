@@ -86,8 +86,10 @@ export class SessionController {
   @UseGuards(SessionGuard)
   @Get('signout')
   async signOut(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
+    await this.sessionService.signOut(session);
     res.clearCookie(USER_COOKIE_NAME);
     return { message: 'Logged out successfully' };
   }
