@@ -84,7 +84,7 @@ export class UserController {
     res.clearCookie(REQUEST_CHANGE_PASSWORD_COOKIE_NAME);
     res.cookie(REQUEST_CHANGE_PASSWORD_VERIFIED_COOKIE_NAME, token, {
       maxAge: maxAge * 1000,
-      httpOnly: false,
+      httpOnly: true,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'lax',
       domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,

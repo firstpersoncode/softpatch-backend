@@ -50,7 +50,7 @@ export class SessionController {
 
     res.cookie(USER_COOKIE_NAME, token, {
       maxAge: maxAge * 1000,
-      httpOnly: false,
+      httpOnly: true,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'lax',
       domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
@@ -73,7 +73,7 @@ export class SessionController {
 
     res.cookie(USER_COOKIE_NAME, token, {
       maxAge: maxAge * 1000,
-      httpOnly: false,
+      httpOnly: true,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'lax',
       domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
@@ -128,7 +128,7 @@ export class SessionController {
 
     res.cookie(USER_COOKIE_NAME, validatedToken, {
       maxAge: this.sessionGoogleService.maxAge * 1000, // 30 days
-      httpOnly: false,
+      httpOnly: true,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'lax',
       domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
@@ -175,7 +175,7 @@ export class SessionController {
 
     res.cookie(USER_COOKIE_NAME, validatedToken, {
       maxAge: this.sessionLinkedInService.maxAge * 1000,
-      httpOnly: false,
+      httpOnly: true,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'lax',
       domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
