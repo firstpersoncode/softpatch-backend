@@ -5,6 +5,9 @@ import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
+import { MoreThan } from 'typeorm';
+import { generateOTP } from 'src/utils/helper';
+import { ResendService } from 'src/services/resend.service';
 @Injectable()
 export class SessionService {
   constructor(
@@ -12,7 +15,79 @@ export class SessionService {
     private readonly userRepository: UserRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
+    private readonly resendService: ResendService,
   ) {}
+
+  async getAndVerifyUser(session: TokenEntity) {
+    const user = session.user;
+    delete user.password;
+
+    const now = new Date();
+
+    if (!user.email_verified) {
+      // check if email verification token already exists
+      const existingToken = await this.tokenRepository.findOne({
+        where: {
+          user: {
+            id: user.id,
+            active: true,
+            entity_role: user.entity_role as any,
+          },
+          key: 'email_verification',
+          expired_at: MoreThan(now),
+        },
+      });
+
+      if (existingToken) {
+        // if token exists, do not resend email
+        // throw new UnauthorizedException('Email not verified.');
+        return user;
+      }
+
+      // generate new token for email verification
+      const otp = generateOTP();
+      const maxAge = 60 * 15; // 15 minutes
+      const _token = await this.tokenRepository.save({
+        user: user,
+        key: 'email_verification',
+        value: otp.join(''),
+        created_at: now,
+        expired_at: new Date(now.getTime() + maxAge * 1000),
+      });
+
+      const token = this.jwtService.createToken(
+        {
+          payload: {
+            sub: _token.id,
+            role: user.entity_role,
+          },
+        },
+        maxAge,
+      );
+
+      const emailTemplate = {
+        subject: 'Verify your email address',
+        to: user.email,
+        html: {
+          header: 'Verify your email address using this OTP.',
+          body: `<p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join(
+            '',
+          )}</p>`,
+          banner: 'request_password.png',
+        },
+      };
+
+      try {
+        await this.resendService.send(emailTemplate);
+      } catch (err) {
+        console.error(err.message);
+      }
+
+      return { ...user, token, maxAge };
+    }
+
+    return user;
+  }
 
   async signUp(body: {
     email: string;

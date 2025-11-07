@@ -37,6 +37,9 @@ export class UserEntity<EntityType = any> {
   @Column({ default: true })
   active: boolean;
 
+  @Column({ default: false })
+  email_verified: boolean;
+
   @Column()
   entity_role:
     | 'admin'

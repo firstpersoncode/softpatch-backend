@@ -34,7 +34,7 @@ class ParseSessionTokenPipe implements PipeTransform {
       relations: { user: true },
     });
 
-    if (!session) {
+    if (!session?.user) {
       return null;
     }
 

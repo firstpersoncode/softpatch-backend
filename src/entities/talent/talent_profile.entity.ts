@@ -28,10 +28,7 @@ export class TalentProfileEntity {
   country: string;
 
   @Column({ nullable: true })
-  job_title: string;
-
-  @Column({ nullable: true })
-  years_of_experience: number;
+  title: string;
 
   @Column({ nullable: true })
   nationality: string;

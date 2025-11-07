@@ -164,4 +164,93 @@ export class UserService {
       );
     });
   }
+
+  async emailVerification(session: TokenEntity, otp: string): Promise<void> {
+    if (!otp) throw new UnauthorizedException('OTP required');
+    if (!session?.value) throw new UnauthorizedException('Code expired');
+    if (otp !== session.value) throw new UnauthorizedException('Invalid OTP');
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const tokenRepository = entityManager.getRepository(TokenEntity);
+      const userRepository = entityManager.getRepository(UserEntity);
+      await tokenRepository.delete({
+        id: session.id,
+      });
+
+      await userRepository.update(
+        { id: session.user.id },
+        { email_verified: true },
+      );
+    });
+  }
+
+  async requestEmailVerification(
+    email: string,
+  ): Promise<{ token: string; maxAge: number }> {
+    const user = await this.userRepository.findOne({ where: { email } });
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid email.');
+    }
+
+    if (user.email_verified) {
+      throw new UnauthorizedException('Email already verified.');
+    }
+
+    const now = new Date();
+
+    const otp = generateOTP();
+
+    let token: string;
+    const maxAge = 60 * 15; // 15 minutes
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const tokenRepository = entityManager.getRepository(TokenEntity);
+
+      await tokenRepository.delete({
+        user: { id: user.id },
+        key: 'email_verification',
+      });
+
+      const _token = await tokenRepository.save({
+        user: user,
+        key: 'email_verification',
+        value: otp.join(''),
+        created_at: now,
+        expired_at: new Date(now.getTime() + maxAge * 1000),
+      });
+
+      token = this.jwtService.createToken(
+        {
+          payload: {
+            sub: _token.id,
+            role: user.entity_role,
+          },
+        },
+        maxAge,
+      );
+    });
+
+    const emailTemplate = {
+      subject: 'Verify your email address',
+      to: user.email,
+      html: {
+        header: 'Verify your email address using this OTP.',
+        body: `<p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join(
+          '',
+        )}</p>`,
+        banner: 'request_password.png',
+      },
+    };
+
+    try {
+      await this.resendService.send(emailTemplate);
+    } catch (err) {
+      throw new InternalServerErrorException(
+        'Failed to send verification code email.',
+      );
+    }
+
+    return { token, maxAge };
+  }
 }

@@ -3,6 +3,7 @@ import { MessageDto } from 'src/dtos/response.dtos';
 import { Response } from 'express';
 import { isNotDev } from 'src/utils/helper';
 import {
+  EMAIL_VERIFICATION_COOKIE_NAME,
   REQUEST_CHANGE_PASSWORD_COOKIE_NAME,
   REQUEST_CHANGE_PASSWORD_VERIFIED_COOKIE_NAME,
 } from 'src/utils/const';
@@ -94,5 +95,50 @@ export class UserController {
     return {
       message: 'Request password verification successfully',
     };
+  }
+
+  @SessionGuardKey({
+    key: EMAIL_VERIFICATION_COOKIE_NAME,
+    onError: 'Code Expired',
+  })
+  @UseGuards(SessionGuard)
+  @Post('email/verification')
+  async emailVerification(
+    @SessionToken(EMAIL_VERIFICATION_COOKIE_NAME)
+    session: TokenEntity,
+    @Body()
+    body: {
+      otp: string;
+    },
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    await this.userService.emailVerification(session, body.otp);
+
+    res.clearCookie(EMAIL_VERIFICATION_COOKIE_NAME);
+
+    return {
+      message: 'Email verification successfully',
+    };
+  }
+
+  @Post('email/verification/request')
+  async requestEmailVerification(
+    @Body() body: { email: string },
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    const { token, maxAge } = await this.userService.requestEmailVerification(
+      body.email,
+    );
+
+    res.cookie(EMAIL_VERIFICATION_COOKIE_NAME, token, {
+      maxAge: maxAge * 1000,
+      httpOnly: false,
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
+      path: '/',
+    });
+
+    return { message: 'Email verification request successful' };
   }
 }

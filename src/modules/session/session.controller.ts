@@ -13,7 +13,10 @@ import { Response } from 'express';
 import { isNotDev } from 'src/utils/helper';
 import { SessionToken } from './session-token.param';
 import { SessionGuard } from './session.guard';
-import { USER_COOKIE_NAME } from 'src/utils/const';
+import {
+  EMAIL_VERIFICATION_COOKIE_NAME,
+  USER_COOKIE_NAME,
+} from 'src/utils/const';
 import { SessionService } from './session.service';
 import { SessionGoogleService } from './session-google.service';
 import { SessionLinkedInService } from './session-linkedin.service';
@@ -29,11 +32,26 @@ export class SessionController {
 
   @UseGuards(SessionGuard)
   @Get()
-  async getSession(
+  async getAndVerifyUser(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<UserEntity> {
-    delete session.user.password;
-    return session.user;
+    const user = await this.sessionService.getAndVerifyUser(session);
+
+    if ((user as any).token) {
+      res.cookie(EMAIL_VERIFICATION_COOKIE_NAME, (user as any).token, {
+        maxAge: (user as any).maxAge * 1000,
+        httpOnly: true,
+        secure: isNotDev(),
+        sameSite: isNotDev() ? 'none' : 'lax',
+        domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
+        path: '/',
+      });
+      delete (user as any).token;
+      delete (user as any).maxAge;
+    }
+
+    return user;
   }
 
   @Post('signup')

@@ -54,7 +54,7 @@ export class ProfileDto {
   name: string;
   dob: string;
   country: string;
-  job_title: string;
+  title: string;
   years_of_experience: number;
   nationality: string;
   about: string;
@@ -84,8 +84,7 @@ export class TalentProfileService {
       name: profile.name,
       dob: profile.dob,
       country: profile.country,
-      job_title: profile.job_title,
-      years_of_experience: profile.years_of_experience,
+      title: profile.title,
       nationality: profile.nationality,
       about: profile.about,
     };

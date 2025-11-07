@@ -6,6 +6,7 @@ import {
   ManyToMany,
   OneToMany,
   JoinTable,
+  ManyToOne,
 } from 'typeorm';
 import { FrameworkEntity } from '../framework.entity';
 import { Injectable } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { AssessmentTaskEntity } from './assessment_task.entity';
+import { CompanyEntity } from '../company/company.entity';
 
 @Entity({ name: 'assessments' })
 export class AssessmentEntity {
@@ -59,6 +61,9 @@ export class AssessmentEntity {
 
   @OneToMany(() => AssessmentTaskEntity, (task) => task.assessment)
   tasks: AssessmentTaskEntity[];
+
+  @ManyToOne(() => CompanyEntity, { nullable: true, onDelete: 'CASCADE' })
+  company: CompanyEntity;
 }
 
 @Injectable()

@@ -61,7 +61,7 @@ export class SessionGuard implements CanActivate {
       },
     });
 
-    if (!session)
+    if (!session?.user)
       throw new UnauthorizedException(
         sessionKey.onError || 'Session not found.',
       );
