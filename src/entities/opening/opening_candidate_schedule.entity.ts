@@ -21,6 +21,9 @@ export class OpeningCandidateScheduleEntity {
   @Column()
   type: string;
 
+  @Column({ default: 'pending' })
+  status: string;
+
   @Column({ type: 'timestamp with time zone', nullable: true })
   start_date: Date;
 
