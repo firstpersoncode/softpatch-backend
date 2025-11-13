@@ -6,6 +6,8 @@ import axios from 'axios';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { TalentProfileEntity } from 'src/entities/talent/talent_profile.entity';
+import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
+import { RecruiterProfileEntity } from 'src/entities/recruiter/recruiter_profile.entity';
 
 interface LinkedInUserInfo {
   sub: string;
@@ -214,11 +216,11 @@ export class SessionLinkedInService {
           });
         } else if (authState.role === 'recruiter') {
           const recruiterRepository =
-            entityManager.getRepository('RecruiterEntity');
+            entityManager.getRepository(RecruiterEntity);
           await recruiterRepository.save({ user });
 
           const recruiterProfileRepository = entityManager.getRepository(
-            'RecruiterProfileEntity',
+            RecruiterProfileEntity,
           );
 
           await recruiterProfileRepository.save({

@@ -8,6 +8,7 @@ import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { MoreThan } from 'typeorm';
 import { generateOTP } from 'src/utils/helper';
 import { ResendService } from 'src/services/resend.service';
+import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
 @Injectable()
 export class SessionService {
   constructor(
@@ -129,7 +130,7 @@ export class SessionService {
           await talentRepository.save({ user });
         } else if (body.role === 'recruiter') {
           const recruiterRepository =
-            entityManager.getRepository('RecruiterEntity');
+            entityManager.getRepository(RecruiterEntity);
           await recruiterRepository.save({ user });
         }
       } else {

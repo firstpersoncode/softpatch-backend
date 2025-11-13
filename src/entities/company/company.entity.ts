@@ -18,9 +18,6 @@ export class CompanyEntity {
   id: number;
 
   @Column({ nullable: true })
-  type: string;
-
-  @Column({ nullable: true })
   name: string;
 
   @Column({ nullable: true })

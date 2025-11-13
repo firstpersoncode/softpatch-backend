@@ -37,13 +37,7 @@ export class AssessmentEntity {
   min_score?: number;
 
   @Column({ nullable: true })
-  duration_minutes?: number;
-
-  @Column({ nullable: true })
-  duration_hours?: number;
-
-  @Column({ nullable: true })
-  duration_days?: number;
+  duration?: number; // in minutes
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
@@ -54,10 +48,6 @@ export class AssessmentEntity {
   @ManyToMany(() => FrameworkEntity)
   @JoinTable()
   frameworks: FrameworkEntity[];
-
-  @ManyToMany(() => FrameworkEntity)
-  @JoinTable()
-  tags: FrameworkEntity[];
 
   @OneToMany(() => AssessmentTaskEntity, (task) => task.assessment)
   tasks: AssessmentTaskEntity[];

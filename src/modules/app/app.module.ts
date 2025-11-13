@@ -14,6 +14,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import { SessionModule } from '../session/session.module';
 import { TalentModule } from '../talent/talent.module';
 import { UserModule } from '../user/user.module';
+import { RecruiterModule } from '../recruiter/recruiter.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { UserModule } from '../user/user.module';
     UserModule,
     SessionModule,
     TalentModule,
+    RecruiterModule,
     ClientModule,
     AdminModule,
     AgencyModule,

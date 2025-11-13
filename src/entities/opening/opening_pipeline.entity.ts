@@ -3,8 +3,6 @@ import {
   PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
-  ManyToMany,
-  JoinTable,
   ManyToOne,
   OneToMany,
   UpdateDateColumn,
@@ -13,7 +11,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { FrameworkEntity } from '../framework.entity';
 import { OpeningEntity } from './opening.entity';
 import { OpeningCandidateEntity } from './opening_candidate.entity';
 
@@ -21,12 +18,6 @@ import { OpeningCandidateEntity } from './opening_candidate.entity';
 export class OpeningPipelineEntity {
   @PrimaryGeneratedColumn()
   id: number;
-
-  @Column()
-  name: string;
-
-  @Column({ nullable: true })
-  description: string;
 
   @Column({ type: 'timestamp with time zone' })
   start_date: Date;
@@ -45,26 +36,6 @@ export class OpeningPipelineEntity {
 
   @OneToMany(() => OpeningCandidateEntity, (candidate) => candidate.pipeline)
   candidates: OpeningCandidateEntity[];
-
-  @Column({
-    type: 'jsonb',
-    array: false,
-    default: () => "'[]'",
-    nullable: false,
-  })
-  custom_frameworks: { name: string }[];
-
-  @ManyToMany(() => FrameworkEntity)
-  @JoinTable()
-  optional_frameworks: FrameworkEntity[];
-
-  @Column({
-    type: 'jsonb',
-    array: false,
-    default: () => "'[]'",
-    nullable: false,
-  })
-  optional_custom_frameworks: { name: string }[];
 
   @ManyToOne(() => OpeningEntity, (opening) => opening.pipelines)
   opening: OpeningEntity;

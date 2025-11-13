@@ -55,7 +55,6 @@ export class ProfileDto {
   dob: string;
   country: string;
   title: string;
-  years_of_experience: number;
   nationality: string;
   about: string;
   experiences?: ExperienceDto[];

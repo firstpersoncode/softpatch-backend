@@ -32,7 +32,7 @@ export class CompanyMemberEntity {
   })
   company: CompanyEntity;
 
-  @ManyToOne(() => RecruiterEntity, {
+  @ManyToOne(() => RecruiterEntity, (recruiter) => recruiter.companies, {
     onDelete: 'CASCADE',
   })
   recruiter: RecruiterEntity;

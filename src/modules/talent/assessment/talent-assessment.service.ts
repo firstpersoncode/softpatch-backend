@@ -40,20 +40,12 @@ export class TalentAssessmentService {
       .map((a) => a.assessment.id);
 
     const assessments = await this.assessmentRepository.find({
-      where: [
-        {
-          ...(completedAssessments.length > 0
-            ? { id: Not(In(completedAssessments)) }
-            : {}),
-          frameworks: { id: selectedFramework.id },
-        },
-        {
-          ...(completedAssessments.length > 0
-            ? { id: Not(In(completedAssessments)) }
-            : {}),
-          tags: { id: selectedFramework.id },
-        },
-      ],
+      where: {
+        ...(completedAssessments.length > 0
+          ? { id: Not(In(completedAssessments)) }
+          : {}),
+        frameworks: { id: selectedFramework.id },
+      },
     });
 
     if (assessments.length === 0) return null;
