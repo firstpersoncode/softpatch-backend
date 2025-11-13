@@ -20,6 +20,9 @@ import {
 import { RecruiterCompanyService } from './company/recruiter-company.service';
 import { companyEntities, companyRepositories } from 'src/entities/company';
 import { RecruiterCompanyController } from './company/recruiter-company.controller';
+import { RecruiterOpeningController } from './opening/recruiter-opening.controller';
+import { openingEntities, openingRepositories } from 'src/entities/opening';
+import { RecruiterOpeningService } from './opening/recruiter-opening.service';
 
 const ENTITIES = [
   UserEntity,
@@ -27,6 +30,7 @@ const ENTITIES = [
   FrameworkEntity,
   ...recruiterEntities,
   ...companyEntities,
+  ...openingEntities,
 ];
 const REPOSITORIES = [
   UserRepository,
@@ -34,11 +38,13 @@ const REPOSITORIES = [
   FrameworkRepository,
   ...recruiterRepositories,
   ...companyRepositories,
+  ...openingRepositories,
 ];
 const SERVICES = [
   RecruiterService,
   RecruiterProfileService,
   RecruiterCompanyService,
+  RecruiterOpeningService,
 ];
 const ADD_ONS = [
   EntityTransactionService,
@@ -48,7 +54,11 @@ const ADD_ONS = [
 ];
 
 @Module({
-  controllers: [RecruiterController, RecruiterCompanyController],
+  controllers: [
+    RecruiterController,
+    RecruiterCompanyController,
+    RecruiterOpeningController,
+  ],
   imports: [TypeOrmModule.forFeature(ENTITIES)],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
 })

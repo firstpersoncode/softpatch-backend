@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { RecruiterService } from './recruiter.service';
 import { CompanyEntity } from 'src/entities/company/company.entity';
@@ -27,9 +27,6 @@ export class RecruiterProfileService {
 
   async saveProfile(session: TokenEntity, profile: ProfileDto): Promise<void> {
     const recruiter = await this.recruiterService.getEntity(session);
-    if (!recruiter) {
-      throw new NotFoundException('Recruiter entity not found.');
-    }
 
     const currentProfile = recruiter.profile;
     const _profile = {

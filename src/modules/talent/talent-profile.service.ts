@@ -1,8 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import {
@@ -74,9 +70,6 @@ export class TalentProfileService {
 
   async saveProfile(user: UserEntity, profile: ProfileDto): Promise<void> {
     const talent = await this.talentService.getEntity(user);
-    if (!talent) {
-      throw new NotFoundException('Talent entity not found.');
-    }
 
     const currentProfile = talent.profile;
     const _profile = {
@@ -182,9 +175,6 @@ export class TalentProfileService {
     }
 
     const talent = await this.talentService.getEntity(user);
-    if (!talent) {
-      throw new NotFoundException('Talent entity not found.');
-    }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
       const talentResumeRepository =
@@ -219,9 +209,6 @@ export class TalentProfileService {
     }
 
     const talent = await this.talentService.getEntity(user);
-    if (!talent) {
-      throw new NotFoundException('Talent entity not found.');
-    }
 
     const newExperiences = experiences.filter((exp) => !exp.id);
     const updatedExperiences = experiences.filter((exp) => exp.id);
@@ -253,9 +240,6 @@ export class TalentProfileService {
     }
 
     const talent = await this.talentService.getEntity(user);
-    if (!talent) {
-      throw new NotFoundException('Talent entity not found.');
-    }
 
     const newProjects = projects.filter((proj) => !proj.id);
     const updatedProjects = projects.filter((proj) => proj.id);
@@ -286,9 +270,6 @@ export class TalentProfileService {
     }
 
     const talent = await this.talentService.getEntity(user);
-    if (!talent) {
-      throw new NotFoundException('Talent entity not found.');
-    }
 
     const newSkills = skills.filter((skill) => !skill.id);
     const updatedSkills = skills.filter((skill) => skill.id);
