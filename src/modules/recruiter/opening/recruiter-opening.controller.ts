@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -41,9 +42,9 @@ export class RecruiterOpeningController {
   @Get('count')
   async countOpenings(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-    // @Query() filters: OpeningFiltersDto,
+    @Query() filters: OpeningFiltersDto,
   ): Promise<number> {
-    return this.recruiterOpeningService.countOpenings(session);
+    return this.recruiterOpeningService.countOpenings(session, filters);
   }
 
   @UserRole('recruiter')
@@ -53,6 +54,18 @@ export class RecruiterOpeningController {
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
   ): Promise<OpeningEntity[]> {
     return this.recruiterOpeningService.getInactiveOpenings(session);
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @Put('update')
+  async updateOpening(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+    @Body()
+    opening: OpeningDto,
+  ): Promise<MessageDto> {
+    await this.recruiterOpeningService.updateOpening(session, opening);
+    return { message: 'Opening updated successfully.' };
   }
 
   @UserRole('recruiter')
@@ -92,6 +105,13 @@ export class RecruiterOpeningController {
   ): Promise<MessageDto> {
     await this.recruiterOpeningService.createOpeningPipeline(opening);
     return { message: 'Opening Pipeline created successfully.' };
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @Get(':id')
+  async getOpeningById(@Param('id') openingId: string): Promise<OpeningEntity> {
+    return this.recruiterOpeningService.getOpeningById(Number(openingId));
   }
 
   // @UserRole('recruiter')

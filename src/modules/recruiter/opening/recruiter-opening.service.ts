@@ -15,7 +15,7 @@ import {
   OpeningPipelineRepository,
 } from 'src/entities/opening/opening_pipeline.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
-import { IsNull } from 'typeorm';
+import { ILike, In, IsNull } from 'typeorm';
 
 export class OpeningDto {
   id?: number;
@@ -41,6 +41,12 @@ export class OpeningFiltersDto {
   limit?: number;
   sort?: 'asc' | 'desc' | 'ASC' | 'DESC';
   sortBy?: string;
+
+  search?: string;
+  frameworks?: string;
+  work_setup?: string;
+  job_arrangement?: string;
+  location?: string;
 }
 
 @Injectable()
@@ -64,32 +70,113 @@ export class RecruiterOpeningService {
 
     if (!selectedCompany) return [];
 
-    const openings = await this.openingRepository.find({
-      where: {
-        company: { id: selectedCompany.id },
-      },
-      relations: {
-        frameworks: true,
-        optional_frameworks: true,
-        company: true,
-        pipelines: {
-          candidates: true,
+    const queryBuilder = this.openingRepository
+      .createQueryBuilder('opening')
+      .leftJoinAndSelect('opening.frameworks', 'frameworks')
+      .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
+      .leftJoinAndSelect('opening.company', 'company')
+      .leftJoinAndSelect('opening.pipelines', 'pipelines')
+      .leftJoinAndSelect('pipelines.candidates', 'candidates')
+      .where('opening.company.id = :companyId', {
+        companyId: selectedCompany.id,
+      });
+
+    if (filters.frameworks) {
+      queryBuilder.andWhere('frameworks.id IN (:...frameworks)', {
+        frameworks: filters.frameworks.split(',').map(Number),
+      });
+    }
+
+    if (filters.work_setup) {
+      queryBuilder.andWhere('opening.work_setup IN (:...work_setup)', {
+        work_setup: filters.work_setup.split(','),
+      });
+    }
+
+    if (filters.job_arrangement) {
+      queryBuilder.andWhere(
+        'opening.job_arrangement IN (:...job_arrangement)',
+        {
+          job_arrangement: filters.job_arrangement.split(','),
         },
-      },
-      skip: (page - 1) * limit,
-      take: limit,
-      order: {
-        [sortBy]: sort.toUpperCase(),
-        pipelines: {
-          created_at: 'DESC',
+      );
+    }
+
+    if (filters.location) {
+      queryBuilder.andWhere('opening.location IN (:...location)', {
+        location: filters.location.split(','),
+      });
+    }
+
+    if (filters.search) {
+      queryBuilder.andWhere(
+        '(opening.title ILIKE :search OR opening.description ILIKE :search)',
+        {
+          search: `%${filters.search}%`,
         },
-      },
-    });
+      );
+    }
+
+    queryBuilder.addOrderBy('pipelines.created_at', 'DESC');
+
+    if (sortBy === 'candidates') {
+      queryBuilder
+        .addSelect((subQuery) => {
+          return subQuery
+            .select('COUNT(DISTINCT oc.id)', 'count')
+            .from('opening_candidates', 'oc')
+            .innerJoin('opening_pipelines', 'op', 'oc.pipelineId = op.id')
+            .where('op.openingId = opening.id');
+        }, 'candidate_count')
+        .addOrderBy('candidate_count', sort.toUpperCase() as 'ASC' | 'DESC');
+    } else if (sortBy === 'start_date') {
+      queryBuilder
+        .addSelect((subQuery) => {
+          return subQuery
+            .select('op.start_date')
+            .from('opening_pipelines', 'op')
+            .where('op.openingId = opening.id')
+            .orderBy('op.start_date', 'DESC')
+            .limit(1);
+        }, 'latest_start_date')
+        .addOrderBy('latest_start_date', sort.toUpperCase() as 'ASC' | 'DESC');
+    } else if (sortBy === 'end_date') {
+      queryBuilder
+        .addSelect((subQuery) => {
+          return subQuery
+            .select('op.end_date')
+            .from('opening_pipelines', 'op')
+            .where('op.openingId = opening.id')
+            .orderBy('op.end_date', 'DESC')
+            .limit(1);
+        }, 'latest_end_date')
+        .addOrderBy('latest_end_date', sort.toUpperCase() as 'ASC' | 'DESC');
+    } else if (sortBy === 'status') {
+      queryBuilder
+        .addSelect((subQuery) => {
+          return subQuery
+            .select('op.finished_at')
+            .from('opening_pipelines', 'op')
+            .where('op.openingId = opening.id')
+            .orderBy('op.finished_at', 'DESC')
+            .limit(1);
+        }, 'latest_finished_at')
+        .addOrderBy('latest_finished_at', sort.toUpperCase() as 'ASC' | 'DESC');
+    } else {
+      queryBuilder.orderBy(
+        `opening.${sortBy}`,
+        sort.toUpperCase() as 'ASC' | 'DESC',
+      );
+    }
+
+    queryBuilder.skip((page - 1) * limit).take(limit);
+
+    const { entities: openings } = await queryBuilder.getRawAndEntities();
 
     return openings;
   }
 
-  async countOpenings(session: TokenEntity) {
+  async countOpenings(session: TokenEntity, filters: OpeningFiltersDto) {
     // const page = filters.page || 1;
     // const limit = filters.limit || 10;
     // const sort = filters.sort || 'desc';
@@ -101,10 +188,39 @@ export class RecruiterOpeningService {
 
     if (!selectedCompany) return 0;
 
+    const where = {
+      company: { id: selectedCompany.id },
+    };
+
+    if (filters.frameworks) {
+      where['frameworks'] = {
+        id: In(filters.frameworks.split(',').map(Number)),
+      };
+    }
+
+    if (filters.work_setup) {
+      where['work_setup'] = In(filters.work_setup.split(','));
+    }
+
+    if (filters.job_arrangement) {
+      where['job_arrangement'] = In(filters.job_arrangement.split(','));
+    }
+
+    if (filters.location) {
+      where['location'] = In(filters.location.split(','));
+    }
+
+    const wheres = [];
+
+    if (filters.search) {
+      wheres.push([
+        { ...where, title: ILike(`%${filters.search}%`) },
+        { ...where, description: ILike(`%${filters.search}%`) },
+      ]);
+    }
+
     const openings = await this.openingRepository.count({
-      where: {
-        company: { id: selectedCompany.id },
-      },
+      where: wheres.length > 0 ? wheres : where,
       relations: {
         frameworks: true,
         optional_frameworks: true,
@@ -142,6 +258,110 @@ export class RecruiterOpeningService {
       );
 
       return !hasActivePipeline;
+    });
+  }
+
+  async getOpeningById(openingId: number): Promise<OpeningEntity> {
+    const opening = await this.openingRepository.findOne({
+      where: { id: openingId },
+      relations: {
+        frameworks: true,
+        optional_frameworks: true,
+        pipelines: {
+          candidates: true,
+        },
+      },
+    });
+
+    if (!opening) {
+      throw new NotFoundException('Opening not found.');
+    }
+
+    return opening;
+  }
+
+  async updateOpening(session: TokenEntity, openingData: OpeningDto) {
+    const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedCompany = recruiter.company;
+
+    if (!selectedCompany) {
+      throw new ForbiddenException(
+        'You must select a company before updating an opening.',
+      );
+    }
+
+    if (!openingData.id) {
+      throw new NotFoundException('Opening ID is required for update.');
+    }
+
+    const opening = await this.openingRepository.findOne({
+      where: {
+        id: openingData.id,
+        company: { id: selectedCompany.id },
+      },
+    });
+
+    if (!opening) {
+      throw new NotFoundException('Opening not found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingRepository = entityManager.getRepository(OpeningEntity);
+      const openingPipelineRepository = entityManager.getRepository(
+        OpeningPipelineEntity,
+      );
+
+      const savedOpening = await openingRepository.save({
+        id: opening.id,
+        title: openingData.title || opening.title,
+        slug: `${(openingData.title || opening.title).replace(/\s+/g, '-').toLowerCase()}_${Date.now()}`,
+        description: openingData.description || opening.description,
+        salary_min: openingData.salary_min || opening.salary_min,
+        salary_max: openingData.salary_max || opening.salary_max,
+        salary_currency: openingData.salary_currency || opening.salary_currency,
+        salary_frequency:
+          openingData.salary_frequency || opening.salary_frequency,
+        location: openingData.location || opening.location,
+        timezone: openingData.timezone || opening.timezone,
+        work_setup: openingData.work_setup || opening.work_setup,
+        job_arrangement: openingData.job_arrangement || opening.job_arrangement,
+        frameworks: openingData.frameworks || opening.frameworks,
+        optional_frameworks:
+          openingData.optional_frameworks || opening.optional_frameworks,
+        years_of_experience:
+          openingData.years_of_experience || opening.years_of_experience,
+        // company: selectedCompany,
+      });
+
+      const activePipeline = await openingPipelineRepository.findOne({
+        where: {
+          opening: { id: savedOpening.id },
+          finished_at: IsNull(),
+        },
+      });
+
+      if (activePipeline) {
+        if (openingData.start_date) {
+          await openingPipelineRepository.save({
+            id: activePipeline.id,
+            start_date: openingData.start_date
+              ? new Date(openingData.start_date)
+              : activePipeline.start_date,
+          });
+        }
+
+        if (openingData.end_date || openingData.end_date === null) {
+          await openingPipelineRepository.save({
+            id: activePipeline.id,
+            end_date: openingData.end_date
+              ? new Date(openingData.end_date)
+              : activePipeline.end_date
+                ? null
+                : activePipeline.end_date,
+          });
+        }
+      }
     });
   }
 
