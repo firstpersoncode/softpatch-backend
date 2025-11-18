@@ -128,7 +128,7 @@ export class RecruiterOpeningService {
             .innerJoin('opening_pipelines', 'op', 'oc.pipelineId = op.id')
             .where('op.openingId = opening.id');
         }, 'candidate_count')
-        .addOrderBy('candidate_count', sort.toUpperCase() as 'ASC' | 'DESC');
+        .orderBy('candidate_count', sort.toUpperCase() as 'ASC' | 'DESC');
     } else if (sortBy === 'start_date') {
       queryBuilder
         .addSelect((subQuery) => {
@@ -136,21 +136,9 @@ export class RecruiterOpeningService {
             .select('op.start_date')
             .from('opening_pipelines', 'op')
             .where('op.openingId = opening.id')
-            .orderBy('op.start_date', 'DESC')
             .limit(1);
         }, 'latest_start_date')
-        .addOrderBy('latest_start_date', sort.toUpperCase() as 'ASC' | 'DESC');
-    } else if (sortBy === 'end_date') {
-      queryBuilder
-        .addSelect((subQuery) => {
-          return subQuery
-            .select('op.end_date')
-            .from('opening_pipelines', 'op')
-            .where('op.openingId = opening.id')
-            .orderBy('op.end_date', 'DESC')
-            .limit(1);
-        }, 'latest_end_date')
-        .addOrderBy('latest_end_date', sort.toUpperCase() as 'ASC' | 'DESC');
+        .orderBy('latest_start_date', sort.toUpperCase() as 'ASC' | 'DESC');
     } else if (sortBy === 'status') {
       queryBuilder
         .addSelect((subQuery) => {
@@ -158,10 +146,9 @@ export class RecruiterOpeningService {
             .select('op.finished_at')
             .from('opening_pipelines', 'op')
             .where('op.openingId = opening.id')
-            .orderBy('op.finished_at', 'DESC')
             .limit(1);
         }, 'latest_finished_at')
-        .addOrderBy('latest_finished_at', sort.toUpperCase() as 'ASC' | 'DESC');
+        .orderBy('latest_finished_at', sort.toUpperCase() as 'ASC' | 'DESC');
     } else {
       queryBuilder.orderBy(
         `opening.${sortBy}`,
