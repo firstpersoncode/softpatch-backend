@@ -329,23 +329,23 @@ export class RecruiterOpeningService {
       });
 
       if (activePipeline) {
+        const dates: any = {};
         if (openingData.start_date) {
-          await openingPipelineRepository.save({
-            id: activePipeline.id,
-            start_date: openingData.start_date
-              ? new Date(openingData.start_date)
-              : activePipeline.start_date,
-          });
+          dates.start_date = new Date(openingData.start_date);
         }
 
         if (openingData.end_date || openingData.end_date === null) {
+          dates.end_date = openingData.end_date
+            ? new Date(openingData.end_date)
+            : activePipeline.end_date
+              ? null
+              : activePipeline.end_date;
+        }
+
+        if (Object.keys(dates).length > 0) {
           await openingPipelineRepository.save({
             id: activePipeline.id,
-            end_date: openingData.end_date
-              ? new Date(openingData.end_date)
-              : activePipeline.end_date
-                ? null
-                : activePipeline.end_date,
+            ...dates,
           });
         }
       }
@@ -466,6 +466,44 @@ export class RecruiterOpeningService {
       end_date: openingData.end_date ? new Date(openingData.end_date) : null,
       opening,
     });
+  }
+
+  async deleteOpening(session: TokenEntity, openingId: number) {
+    const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedCompany = recruiter.company;
+
+    if (!selectedCompany) {
+      throw new ForbiddenException(
+        'You must select a company before deleting an opening.',
+      );
+    }
+
+    const opening = await this.openingRepository.findOne({
+      where: {
+        id: openingId,
+        company: { id: selectedCompany.id },
+      },
+    });
+
+    if (!opening) {
+      throw new NotFoundException('Opening not found.');
+    }
+
+    const hasActivePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        opening: { id: opening.id },
+        finished_at: IsNull(),
+      },
+    });
+
+    if (hasActivePipeline) {
+      throw new ForbiddenException(
+        'Cannot delete opening with active pipelines.',
+      );
+    }
+
+    await this.openingRepository.delete({ id: opening.id });
   }
 
   // async saveData(

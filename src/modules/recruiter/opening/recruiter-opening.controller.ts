@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -112,6 +113,17 @@ export class RecruiterOpeningController {
   @Get(':id')
   async getOpeningById(@Param('id') openingId: string): Promise<OpeningEntity> {
     return this.recruiterOpeningService.getOpeningById(Number(openingId));
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @Delete(':id')
+  async deleteOpening(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+    @Param('id') id: string,
+  ): Promise<MessageDto> {
+    await this.recruiterOpeningService.deleteOpening(session, Number(id));
+    return { message: 'Opening deleted successfully.' };
   }
 
   // @UserRole('recruiter')

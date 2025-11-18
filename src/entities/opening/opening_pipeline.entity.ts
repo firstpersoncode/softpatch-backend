@@ -37,7 +37,9 @@ export class OpeningPipelineEntity {
   @OneToMany(() => OpeningCandidateEntity, (candidate) => candidate.pipeline)
   candidates: OpeningCandidateEntity[];
 
-  @ManyToOne(() => OpeningEntity, (opening) => opening.pipelines)
+  @ManyToOne(() => OpeningEntity, (opening) => opening.pipelines, {
+    onDelete: 'CASCADE',
+  })
   opening: OpeningEntity;
 }
 
