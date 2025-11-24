@@ -6,6 +6,8 @@ import {
   UpdateDateColumn,
   OneToMany,
   ManyToOne,
+  JoinTable,
+  ManyToMany,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,6 +15,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { CompanyTalentEntity } from './company_talent.entity';
 import { CompanyEntity } from './company.entity';
+import { CompanyTalentGroupLabelEntity } from './company_talent_group_label.entity';
 
 @Entity({ name: 'company_talent_groups' })
 export class CompanyTalentGroupEntity {
@@ -33,6 +36,10 @@ export class CompanyTalentGroupEntity {
 
   @ManyToOne(() => CompanyEntity, { onDelete: 'CASCADE' })
   company: CompanyEntity;
+
+  @ManyToMany(() => CompanyTalentGroupLabelEntity, (label) => label.groups)
+  @JoinTable()
+  labels: CompanyTalentGroupLabelEntity[];
 }
 
 @Injectable()

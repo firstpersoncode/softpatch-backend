@@ -111,13 +111,7 @@ export class RecruiterCompanyService {
       throw new NotFoundException('No company selected.');
     }
 
-    const isOwner = await this.companyMemberRepository.findOne({
-      where: {
-        recruiter: { id: recruiter.id },
-        company: { id: selectedCompany.id },
-        role: 'owner',
-      },
-    });
+    const isOwner = (selectedCompany as any).member.role === 'owner';
 
     if (!isOwner) {
       throw new ForbiddenException(
@@ -197,20 +191,7 @@ export class RecruiterCompanyService {
 
     const user = session.user;
 
-    const isOwner = await this.companyMemberRepository.findOne({
-      where: [
-        {
-          recruiter: { id: recruiter.id },
-          company: { id: selectedCompany.id },
-          role: 'owner',
-        },
-        {
-          recruiter: { id: recruiter.id },
-          company: { id: selectedCompany.id },
-          role: 'manager',
-        },
-      ],
-    });
+    const isOwner = (selectedCompany as any).member.role === 'owner';
 
     if (!isOwner) {
       throw new ForbiddenException(
@@ -257,7 +238,6 @@ export class RecruiterCompanyService {
           },
           {
             sender: user,
-            company: selectedCompany,
             role: recipient.role,
           },
         );

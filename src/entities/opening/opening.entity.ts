@@ -16,6 +16,7 @@ import { TransactionalRepository } from 'src/services/transactional-repository.s
 import { FrameworkEntity } from '../framework.entity';
 import { OpeningPipelineEntity } from './opening_pipeline.entity';
 import { CompanyEntity } from '../company/company.entity';
+import { OpeningLabelEntity } from './opening_label.entity';
 
 @Entity({ name: 'openings' })
 export class OpeningEntity {
@@ -87,6 +88,10 @@ export class OpeningEntity {
     nullable: false,
   })
   optional_custom_frameworks: { name: string }[];
+
+  @ManyToMany(() => OpeningLabelEntity, (label) => label.openings)
+  @JoinTable()
+  labels: OpeningLabelEntity[];
 
   @OneToMany(() => OpeningPipelineEntity, (pipeline) => pipeline.opening)
   pipelines: OpeningPipelineEntity[];

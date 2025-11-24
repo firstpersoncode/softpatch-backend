@@ -16,6 +16,10 @@ import {
 } from 'src/entities/opening/opening_pipeline.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { ILike, In, IsNull } from 'typeorm';
+import {
+  OpeningLabelEntity,
+  OpeningLabelRepository,
+} from 'src/entities/opening/opening_label.entity';
 
 export class OpeningDto {
   id?: number;
@@ -34,6 +38,7 @@ export class OpeningDto {
   years_of_experience: number;
   start_date: Date;
   end_date?: Date;
+  labels?: OpeningLabelEntity[];
 }
 
 export class OpeningFiltersDto {
@@ -44,6 +49,7 @@ export class OpeningFiltersDto {
 
   search?: string;
   frameworks?: string;
+  labels?: string;
   work_setup?: string;
   job_arrangement?: string;
   location?: string;
@@ -56,6 +62,7 @@ export class RecruiterOpeningService {
     private readonly openingRepository: OpeningRepository,
     private readonly openingPipelineRepository: OpeningPipelineRepository,
     private readonly entityTransactionService: EntityTransactionService,
+    private readonly openingLabelRepository: OpeningLabelRepository,
   ) {}
 
   async getOpenings(session: TokenEntity, filters: OpeningFiltersDto) {
@@ -74,12 +81,20 @@ export class RecruiterOpeningService {
       .createQueryBuilder('opening')
       .leftJoinAndSelect('opening.frameworks', 'frameworks')
       .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
+      .leftJoinAndSelect('opening.labels', 'labels')
       .leftJoinAndSelect('opening.company', 'company')
       .leftJoinAndSelect('opening.pipelines', 'pipelines')
       .leftJoinAndSelect('pipelines.candidates', 'candidates')
       .where('opening.company.id = :companyId', {
         companyId: selectedCompany.id,
       });
+
+    if (filters.labels) {
+      const labels = filters.labels.split(',').map(Number);
+      queryBuilder.andWhere('labels.id IN (:...labelIds)', {
+        labelIds: labels,
+      });
+    }
 
     if (filters.frameworks) {
       queryBuilder.andWhere('frameworks.id IN (:...frameworks)', {
@@ -179,6 +194,12 @@ export class RecruiterOpeningService {
       company: { id: selectedCompany.id },
     };
 
+    if (filters.labels) {
+      where['labels'] = {
+        id: In(filters.labels.split(',').map(Number)),
+      };
+    }
+
     if (filters.frameworks) {
       where['frameworks'] = {
         id: In(filters.frameworks.split(',').map(Number)),
@@ -215,6 +236,7 @@ export class RecruiterOpeningService {
         pipelines: {
           candidates: true,
         },
+        labels: true,
       },
     });
 
@@ -257,6 +279,7 @@ export class RecruiterOpeningService {
         pipelines: {
           candidates: true,
         },
+        labels: true,
       },
     });
 
@@ -267,6 +290,86 @@ export class RecruiterOpeningService {
     return opening;
   }
 
+  async getOpeningLabels(session: TokenEntity) {
+    const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedCompany = recruiter.company;
+
+    if (!selectedCompany) return [];
+
+    const labels = await this.openingLabelRepository.find({
+      where: { company: { id: selectedCompany.id } },
+    });
+
+    return labels;
+  }
+
+  async createOpening(session: TokenEntity, openingData: OpeningDto) {
+    const recruiter = await this.recruiterService.getEntity(session);
+    const selectedCompany = recruiter.company;
+    if (!selectedCompany) {
+      throw new ForbiddenException(
+        'You must select a company before creating an opening.',
+      );
+    }
+
+    if ((selectedCompany as any).member.role !== 'owner') {
+      throw new ForbiddenException(
+        'You do not have permission to create an opening.',
+      );
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingRepository = entityManager.getRepository(OpeningEntity);
+      const openingPipelineRepository = entityManager.getRepository(
+        OpeningPipelineEntity,
+      );
+      const openingLabelRepository =
+        entityManager.getRepository(OpeningLabelEntity);
+
+      const labels: OpeningLabelEntity[] =
+        openingData.labels?.filter((l) => l.id) ?? [];
+
+      let newLabels = openingData.labels?.filter((l) => !l.id) ?? [];
+
+      if (newLabels.length > 0) {
+        newLabels = await openingLabelRepository.save(
+          newLabels.map((l) => ({
+            name: l.name,
+            company: selectedCompany,
+          })),
+        );
+        labels.push(...newLabels);
+      }
+
+      const savedOpening = await openingRepository.save({
+        title: openingData.title,
+        slug: `${openingData.title.replace(/\s+/g, '-').toLowerCase()}_${Date.now()}`,
+        description: openingData.description,
+        salary_min: openingData.salary_min,
+        salary_max: openingData.salary_max,
+        salary_currency: openingData.salary_currency,
+        salary_frequency: openingData.salary_frequency,
+        location: openingData.location,
+        timezone: openingData.timezone,
+        work_setup: openingData.work_setup,
+        job_arrangement: openingData.job_arrangement,
+        frameworks: openingData.frameworks,
+        optional_frameworks: openingData.optional_frameworks,
+        years_of_experience: openingData.years_of_experience,
+        labels,
+        company: selectedCompany,
+      });
+
+      // Create default pipeline for the opening
+      await openingPipelineRepository.save({
+        start_date: new Date(openingData.start_date),
+        end_date: openingData.end_date ? new Date(openingData.end_date) : null,
+        opening: savedOpening,
+      });
+    });
+  }
+
   async updateOpening(session: TokenEntity, openingData: OpeningDto) {
     const recruiter = await this.recruiterService.getEntity(session);
 
@@ -275,6 +378,12 @@ export class RecruiterOpeningService {
     if (!selectedCompany) {
       throw new ForbiddenException(
         'You must select a company before updating an opening.',
+      );
+    }
+
+    if ((selectedCompany as any).member.role !== 'owner') {
+      throw new ForbiddenException(
+        'You do not have permission to update this opening.',
       );
     }
 
@@ -298,6 +407,23 @@ export class RecruiterOpeningService {
       const openingPipelineRepository = entityManager.getRepository(
         OpeningPipelineEntity,
       );
+      const openingLabelRepository =
+        entityManager.getRepository(OpeningLabelEntity);
+
+      const labels: OpeningLabelEntity[] =
+        openingData.labels?.filter((l) => l.id) ?? [];
+
+      let newLabels = openingData.labels?.filter((l) => !l.id) ?? [];
+
+      if (newLabels.length > 0) {
+        newLabels = await openingLabelRepository.save(
+          newLabels.map((l) => ({
+            name: l.name,
+            company: selectedCompany,
+          })),
+        );
+        labels.push(...newLabels);
+      }
 
       const savedOpening = await openingRepository.save({
         id: opening.id,
@@ -319,6 +445,7 @@ export class RecruiterOpeningService {
         years_of_experience:
           openingData.years_of_experience || opening.years_of_experience,
         // company: selectedCompany,
+        labels,
       });
 
       const activePipeline = await openingPipelineRepository.findOne({
@@ -352,7 +479,36 @@ export class RecruiterOpeningService {
     });
   }
 
-  async finishOpening(session: TokenEntity, openingId: number) {
+  async createOpeningPipeline(openingData: OpeningDto) {
+    const opening = await this.openingRepository.findOne({
+      where: { id: openingData.id },
+    });
+
+    if (!opening) {
+      throw new NotFoundException('Opening not found.');
+    }
+
+    const hasActivePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        opening: { id: opening.id },
+        finished_at: IsNull(),
+      },
+    });
+
+    if (hasActivePipeline) {
+      throw new ForbiddenException(
+        'An active pipeline already exists for this opening.',
+      );
+    }
+
+    await this.openingPipelineRepository.save({
+      start_date: new Date(openingData.start_date),
+      end_date: openingData.end_date ? new Date(openingData.end_date) : null,
+      opening,
+    });
+  }
+
+  async finishOpeningPipeline(session: TokenEntity, openingId: number) {
     const recruiter = await this.recruiterService.getEntity(session);
 
     const selectedCompany = recruiter.company;
@@ -362,6 +518,12 @@ export class RecruiterOpeningService {
         'You must select a company before finishing an opening.',
       );
     }
+
+    // if ((selectedCompany as any).member.role !== 'owner') {
+    //   throw new ForbiddenException(
+    //     'You do not have permission to finish this opening.',
+    //   );
+    // }
 
     const opening = await this.openingRepository.findOne({
       where: {
@@ -397,77 +559,6 @@ export class RecruiterOpeningService {
     );
   }
 
-  async createOpening(session: TokenEntity, openingData: OpeningDto) {
-    const recruiter = await this.recruiterService.getEntity(session);
-    const selectedCompany = recruiter.company;
-    if (!selectedCompany) {
-      throw new ForbiddenException(
-        'You must select a company before creating an opening.',
-      );
-    }
-
-    await this.entityTransactionService.transaction(async (entityManager) => {
-      const openingRepository = entityManager.getRepository(OpeningEntity);
-      const openingPipelineRepository = entityManager.getRepository(
-        OpeningPipelineEntity,
-      );
-
-      const savedOpening = await openingRepository.save({
-        title: openingData.title,
-        slug: `${openingData.title.replace(/\s+/g, '-').toLowerCase()}_${Date.now()}`,
-        description: openingData.description,
-        salary_min: openingData.salary_min,
-        salary_max: openingData.salary_max,
-        salary_currency: openingData.salary_currency,
-        salary_frequency: openingData.salary_frequency,
-        location: openingData.location,
-        timezone: openingData.timezone,
-        work_setup: openingData.work_setup,
-        job_arrangement: openingData.job_arrangement,
-        frameworks: openingData.frameworks,
-        optional_frameworks: openingData.optional_frameworks,
-        years_of_experience: openingData.years_of_experience,
-        company: selectedCompany,
-      });
-
-      // Create default pipeline for the opening
-      await openingPipelineRepository.save({
-        start_date: new Date(openingData.start_date),
-        end_date: openingData.end_date ? new Date(openingData.end_date) : null,
-        opening: savedOpening,
-      });
-    });
-  }
-
-  async createOpeningPipeline(openingData: OpeningDto) {
-    const opening = await this.openingRepository.findOne({
-      where: { id: openingData.id },
-    });
-
-    if (!opening) {
-      throw new NotFoundException('Opening not found.');
-    }
-
-    const hasActivePipeline = await this.openingPipelineRepository.findOne({
-      where: {
-        opening: { id: opening.id },
-        finished_at: IsNull(),
-      },
-    });
-
-    if (hasActivePipeline) {
-      throw new ForbiddenException(
-        'An active pipeline already exists for this opening.',
-      );
-    }
-
-    await this.openingPipelineRepository.save({
-      start_date: new Date(openingData.start_date),
-      end_date: openingData.end_date ? new Date(openingData.end_date) : null,
-      opening,
-    });
-  }
-
   async deleteOpening(session: TokenEntity, openingId: number) {
     const recruiter = await this.recruiterService.getEntity(session);
 
@@ -476,6 +567,12 @@ export class RecruiterOpeningService {
     if (!selectedCompany) {
       throw new ForbiddenException(
         'You must select a company before deleting an opening.',
+      );
+    }
+
+    if ((selectedCompany as any).member.role !== 'owner') {
+      throw new ForbiddenException(
+        'You do not have permission to delete this opening.',
       );
     }
 
@@ -505,82 +602,4 @@ export class RecruiterOpeningService {
 
     await this.openingRepository.delete({ id: opening.id });
   }
-
-  // async saveData(
-  //   data: {
-  //     recruiter: RecruiterEntity;
-  //     company: OpeningDto;
-  //   },
-  //   repository: any,
-  //   memberRepository: any,
-  // ) {
-  //   const { recruiter, company } = data;
-
-  //   const savedOpening = await repository.save({
-  //     ...(company.id ? { id: company.id } : {}),
-  //     name: company.name,
-  //     website: company.website,
-  //     email: company.email,
-  //     address: company.address,
-  //     country: company.country,
-  //   });
-
-  //   if (!company.id) {
-  //     await memberRepository.save({
-  //       recruiter,
-  //       company: savedOpening,
-  //       role: 'owner',
-  //     });
-  //   }
-  // }
-
-  // async updateOpening(
-  //   session: TokenEntity,
-  //   companyId: number,
-  //   companyData: OpeningDto,
-  // ) {
-  //   const recruiter = await this.recruiterService.getEntity(session);
-  //   if (!recruiter) {
-  //     throw new NotFoundException('Recruiter entity not found.');
-  //   }
-
-  //   const isOwner = await this.companyMemberRepository.findOne({
-  //     where: {
-  //       recruiter: { id: recruiter.id },
-  //       company: { id: companyId },
-  //       role: 'owner',
-  //     },
-  //   });
-
-  //   if (!isOwner) {
-  //     throw new ForbiddenException(
-  //       'You do not have permission to update this company.',
-  //     );
-  //   }
-
-  //   await this.companyRepository.update({ id: companyId }, companyData);
-  // }
-
-  // async deleteOpening(session: TokenEntity, companyId: number) {
-  //   const recruiter = await this.recruiterService.getEntity(session);
-  //   if (!recruiter) {
-  //     throw new NotFoundException('Recruiter entity not found.');
-  //   }
-
-  //   const isOwner = await this.companyMemberRepository.findOne({
-  //     where: {
-  //       recruiter: { id: recruiter.id },
-  //       company: { id: companyId },
-  //       role: 'owner',
-  //     },
-  //   });
-
-  //   if (!isOwner) {
-  //     throw new ForbiddenException(
-  //       'You do not have permission to delete this company.',
-  //     );
-  //   }
-
-  //   await this.companyRepository.delete({ id: companyId });
-  // }
 }

@@ -102,7 +102,7 @@ export class SessionService {
       where: { email: body.email, entity_role: body.role as any },
     });
 
-    if (currUser && !!currUser.last_login_at)
+    if (currUser && !!currUser.registered_at)
       throw new UnauthorizedException('User already exists.');
 
     const now = new Date();
@@ -122,6 +122,7 @@ export class SessionService {
           email: body.email,
           password: encryptedPassword,
           entity_role: body.role as any,
+          last_login_at: now,
           registered_at: now,
         })) as UserEntity;
 
@@ -139,7 +140,7 @@ export class SessionService {
           {
             password: encryptedPassword,
             last_login_at: now,
-            ...(user.registered_at ? {} : { registered_at: now }),
+            registered_at: now,
           },
         );
       }

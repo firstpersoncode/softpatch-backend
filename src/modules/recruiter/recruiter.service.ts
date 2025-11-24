@@ -48,10 +48,7 @@ export class RecruiterService {
     return { ...entity, company };
   }
 
-  async getSelectedCompany(
-    session: TokenEntity,
-    recruiter?: RecruiterEntity,
-  ): Promise<CompanyEntity> {
+  async getSelectedCompany(session: TokenEntity, recruiter?: RecruiterEntity) {
     const companyId = Number(session.value);
 
     if (!recruiter) {
@@ -70,7 +67,14 @@ export class RecruiterService {
       return this._selectDefaultCompany(session, recruiter);
     }
 
-    return company;
+    const membership = await this.companyMemberRepository.findOne({
+      where: {
+        company: { id: company.id },
+        recruiter: { id: recruiter.id },
+      },
+    });
+
+    return { ...company, member: membership };
   }
 
   private async _selectDefaultCompany(
@@ -89,7 +93,7 @@ export class RecruiterService {
         { id: session.id },
         { value: String(firstCompany.id) },
       );
-      return firstCompany;
+      return { ...firstCompany, member: firstCompanyMember };
     }
 
     return null;

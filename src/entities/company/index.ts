@@ -15,11 +15,16 @@ import {
   CompanyTalentGroupEntity,
   CompanyTalentGroupRepository,
 } from './company_talent_group.entity';
+import {
+  CompanyTalentGroupLabelEntity,
+  CompanyTalentGroupLabelRepository,
+} from './company_talent_group_label.entity';
 
 export const companyEntities = [
   CompanyEntity,
   CompanyMemberEntity,
   CompanyTalentGroupEntity,
+  CompanyTalentGroupLabelEntity,
   CompanyTalentEntity,
   CompanyInvitationEntity,
 ];
@@ -28,6 +33,7 @@ export const companyRepositories = [
   CompanyRepository,
   CompanyMemberRepository,
   CompanyTalentGroupRepository,
+  CompanyTalentGroupLabelRepository,
   CompanyTalentRepository,
   CompanyInvitationRepository,
 ];

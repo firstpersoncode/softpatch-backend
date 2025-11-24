@@ -21,6 +21,7 @@ import {
   OpeningFiltersDto,
   RecruiterOpeningService,
 } from './recruiter-opening.service';
+import { OpeningLabelEntity } from 'src/entities/opening/opening_label.entity';
 
 @Controller('api/recruiter/opening')
 export class RecruiterOpeningController {
@@ -50,6 +51,15 @@ export class RecruiterOpeningController {
 
   @UserRole('recruiter')
   @UseGuards(SessionGuard, UserRoleGuard)
+  @Get('labels')
+  async getOpeningLabels(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+  ): Promise<OpeningLabelEntity[]> {
+    return this.recruiterOpeningService.getOpeningLabels(session);
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
   @Get('inactive')
   async getInactiveOpenings(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
@@ -67,21 +77,6 @@ export class RecruiterOpeningController {
   ): Promise<MessageDto> {
     await this.recruiterOpeningService.updateOpening(session, opening);
     return { message: 'Opening updated successfully.' };
-  }
-
-  @UserRole('recruiter')
-  @UseGuards(SessionGuard, UserRoleGuard)
-  @Get('finish/:id')
-  async finishOpening(
-    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-    @Param('id') openingId: string,
-  ): Promise<MessageDto> {
-    await this.recruiterOpeningService.finishOpening(
-      session,
-      Number(openingId),
-    );
-
-    return { message: 'Opening finished successfully.' };
   }
 
   @UserRole('recruiter')
@@ -106,6 +101,21 @@ export class RecruiterOpeningController {
   ): Promise<MessageDto> {
     await this.recruiterOpeningService.createOpeningPipeline(opening);
     return { message: 'Opening Pipeline created successfully.' };
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @Get('pipeline/:id/finish')
+  async finishOpeningPipeline(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+    @Param('id') openingId: string,
+  ): Promise<MessageDto> {
+    await this.recruiterOpeningService.finishOpeningPipeline(
+      session,
+      Number(openingId),
+    );
+
+    return { message: 'Opening finished successfully.' };
   }
 
   @UserRole('recruiter')
