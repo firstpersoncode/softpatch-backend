@@ -26,6 +26,12 @@ import { RecruiterOpeningService } from './opening/recruiter-opening.service';
 import { RecruiterTalentGroupController } from './talent-group/recruiter-talent-group.controller';
 import { RecruiterTalentGroupService } from './talent-group/recruiter-talent-group.service';
 import { talentEntities, talentRepositories } from 'src/entities/talent';
+import { RecruiterAssessmentController } from './assessment/recruiter-assessment.controller';
+import { RecruiterAssessmentService } from './assessment/recruiter-assessment.service';
+import {
+  assessmentEntities,
+  assessmentRepositories,
+} from 'src/entities/assessment';
 
 const ENTITIES = [
   UserEntity,
@@ -35,6 +41,7 @@ const ENTITIES = [
   ...recruiterEntities,
   ...companyEntities,
   ...openingEntities,
+  ...assessmentEntities,
 ];
 const REPOSITORIES = [
   UserRepository,
@@ -44,6 +51,7 @@ const REPOSITORIES = [
   ...recruiterRepositories,
   ...companyRepositories,
   ...openingRepositories,
+  ...assessmentRepositories,
 ];
 const SERVICES = [
   RecruiterService,
@@ -51,6 +59,7 @@ const SERVICES = [
   RecruiterCompanyService,
   RecruiterOpeningService,
   RecruiterTalentGroupService,
+  RecruiterAssessmentService,
 ];
 const ADD_ONS = [
   EntityTransactionService,
@@ -65,6 +74,7 @@ const ADD_ONS = [
     RecruiterCompanyController,
     RecruiterOpeningController,
     RecruiterTalentGroupController,
+    RecruiterAssessmentController,
   ],
   imports: [TypeOrmModule.forFeature(ENTITIES)],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],

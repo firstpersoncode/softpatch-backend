@@ -14,15 +14,17 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { AssessmentTaskEntity } from './assessment_task.entity';
-import { CompanyEntity } from '../company/company.entity';
+import { AssessmentLabelEntity } from './assessment_label.entity';
+import { AssessmentFileEntity } from './assessment_file.entity';
+import { RecruiterEntity } from '../recruiter/recruiter.entity';
 
 @Entity({ name: 'assessments' })
 export class AssessmentEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ default: false })
-  published: boolean;
+  @Column({ default: 'default' })
+  type: string;
 
   @Column()
   title: string;
@@ -52,8 +54,15 @@ export class AssessmentEntity {
   @OneToMany(() => AssessmentTaskEntity, (task) => task.assessment)
   tasks: AssessmentTaskEntity[];
 
-  @ManyToOne(() => CompanyEntity, { nullable: true, onDelete: 'CASCADE' })
-  company: CompanyEntity;
+  @OneToMany(() => AssessmentFileEntity, (file) => file.assessment)
+  files: AssessmentFileEntity[];
+
+  @ManyToMany(() => AssessmentLabelEntity, (label) => label.assessments)
+  @JoinTable()
+  labels: AssessmentLabelEntity[];
+
+  @ManyToOne(() => RecruiterEntity, { nullable: true, onDelete: 'CASCADE' })
+  recruiter: RecruiterEntity;
 }
 
 @Injectable()

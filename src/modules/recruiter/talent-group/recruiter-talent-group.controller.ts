@@ -10,7 +10,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { MessageDto } from 'src/dtos/response.dtos';
-import { CompanyTalentGroupEntity } from 'src/entities/company/company_talent_group.entity';
 import { TokenEntity } from 'src/entities/token.entity';
 import { SessionToken } from 'src/modules/session/session-token.param';
 import { SessionGuard } from 'src/modules/session/session.guard';
@@ -23,8 +22,8 @@ import {
   TalentGroupFiltersDto,
 } from './recruiter-talent-group.service';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
-import { CompanyTalentGroupLabelEntity } from 'src/entities/company/company_talent_group_label.entity';
-
+import { RecruiterTalentGroupEntity } from 'src/entities/recruiter/recruiter_talent_group.entity';
+import { RecruiterTalentGroupLabelEntity } from 'src/entities/recruiter/recruiter_talent_group_label.entity';
 @Controller('api/recruiter/talent-group')
 export class RecruiterTalentGroupController {
   constructor(
@@ -37,7 +36,7 @@ export class RecruiterTalentGroupController {
   async getTalentGroups(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Query() filters: TalentGroupFiltersDto,
-  ): Promise<CompanyTalentGroupEntity[]> {
+  ): Promise<RecruiterTalentGroupEntity[]> {
     return this.recruiterTalentGroupService.getTalentGroups(session, filters);
   }
 
@@ -56,7 +55,7 @@ export class RecruiterTalentGroupController {
   @Get('labels')
   async getTalentGroupLabels(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-  ): Promise<CompanyTalentGroupLabelEntity[]> {
+  ): Promise<RecruiterTalentGroupLabelEntity[]> {
     return this.recruiterTalentGroupService.getTalentGroupLabels(session);
   }
 
