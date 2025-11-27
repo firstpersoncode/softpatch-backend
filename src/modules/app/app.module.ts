@@ -15,12 +15,14 @@ import { SessionModule } from '../session/session.module';
 import { TalentModule } from '../talent/talent.module';
 import { UserModule } from '../user/user.module';
 import { RecruiterModule } from '../recruiter/recruiter.module';
+import { OpeningModule } from '../opening/opening.module';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot(ORMConfig),
     UserModule,
     SessionModule,
+    OpeningModule,
     TalentModule,
     RecruiterModule,
     ClientModule,
