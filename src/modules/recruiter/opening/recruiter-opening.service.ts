@@ -175,6 +175,13 @@ export class RecruiterOpeningService {
 
     const { entities: openings } = await queryBuilder.getRawAndEntities();
 
+    openings.forEach((opening) => {
+      const currentPipeline = opening.pipelines.find(
+        (pipeline) => !pipeline.finished_at,
+      );
+      opening.pipelines = currentPipeline ? [currentPipeline] : [];
+    });
+
     return openings;
   }
 
@@ -287,7 +294,11 @@ export class RecruiterOpeningService {
       throw new NotFoundException('Opening not found.');
     }
 
-    return opening;
+    const currentPipeline = opening.pipelines.find(
+      (pipeline) => !pipeline.finished_at,
+    );
+
+    return { ...opening, pipelines: currentPipeline ? [currentPipeline] : [] };
   }
 
   async getOpeningLabels(session: TokenEntity) {

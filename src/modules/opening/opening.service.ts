@@ -1,5 +1,22 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { OpeningRepository } from 'src/entities/opening/opening.entity';
+import {
+  OpeningCandidateEntity,
+  OpeningCandidateRepository,
+} from 'src/entities/opening/opening_candidate.entity';
+import { OpeningCandidateNoteEntity } from 'src/entities/opening/opening_candidate_note.entity';
+import { OpeningPipelineRepository } from 'src/entities/opening/opening_pipeline.entity';
+import { TalentEntity } from 'src/entities/talent/talent.entity';
+import { TalentProfileEntity } from 'src/entities/talent/talent_profile.entity';
+import { TokenEntity } from 'src/entities/token.entity';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { JWTService } from 'src/services/jwt.service';
+import { formatCurrencyAmount } from 'src/utils/helper';
+import { IsNull } from 'typeorm';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
+import { OpeningCandidateNoteFileEntity } from 'src/entities/opening/opening_candidate_note_file.entity';
+import { TalentResumeEntity } from 'src/entities/talent/talent_resume.entity';
 
 export class OpeningFiltersDto {
   page?: number;
@@ -14,9 +31,31 @@ export class OpeningFiltersDto {
   location?: string;
 }
 
+export class ApplicationDto {
+  pipeline_id: number;
+  name: string;
+  email: string;
+  dob: string;
+  phonenumber: string;
+  country: string;
+  notice_period_number: string;
+  notice_period_label: string;
+  expected_salary_min: string;
+  expected_salary_max: string;
+  coverLetter: string;
+  resume: string;
+}
 @Injectable()
 export class OpeningService {
-  constructor(private readonly openingRepository: OpeningRepository) {}
+  constructor(
+    private readonly openingRepository: OpeningRepository,
+    private readonly userRepository: UserRepository,
+    private readonly openingPipelineRepository: OpeningPipelineRepository,
+    private readonly openingPipelineCandidateRepository: OpeningCandidateRepository,
+    private readonly entityTransactionService: EntityTransactionService,
+    private readonly jwtService: JWTService,
+    private readonly s3UploaderService: S3UploaderService,
+  ) {}
 
   async getOpenings(filters: OpeningFiltersDto) {
     const page = filters.page || 1;
@@ -27,7 +66,9 @@ export class OpeningService {
       .leftJoinAndSelect('opening.frameworks', 'frameworks')
       .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
       .leftJoinAndSelect('opening.company', 'company')
-      .leftJoinAndSelect('opening.pipelines', 'pipelines');
+      .leftJoinAndSelect('opening.pipelines', 'pipelines')
+      .where('pipelines.id IS NOT NULL')
+      .andWhere('pipelines.finished_at IS NULL');
 
     if (filters.frameworks) {
       queryBuilder.andWhere(
@@ -98,7 +139,10 @@ export class OpeningService {
       .createQueryBuilder('opening')
       .leftJoinAndSelect('opening.frameworks', 'frameworks')
       .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
-      .leftJoinAndSelect('opening.company', 'company');
+      .leftJoinAndSelect('opening.company', 'company')
+      .leftJoin('opening.pipelines', 'pipelines')
+      .where('pipelines.id IS NOT NULL')
+      .andWhere('pipelines.finished_at IS NULL');
 
     if (filters.frameworks) {
       queryBuilder.andWhere(
@@ -146,7 +190,7 @@ export class OpeningService {
 
   async getOpeningBySlug(slug: string) {
     const opening = await this.openingRepository.findOne({
-      where: { slug },
+      where: { slug, pipelines: { finished_at: IsNull() } },
       relations: {
         frameworks: true,
         optional_frameworks: true,
@@ -169,5 +213,216 @@ export class OpeningService {
     );
 
     return { ...opening, pipelines: currentPipeline ? [currentPipeline] : [] };
+  }
+
+  async applyToOpening(application: ApplicationDto) {
+    let user = await this.userRepository.findOne({
+      where: { email: application.email },
+    });
+
+    const pipeline = await this.openingPipelineRepository.findOne({
+      where: { id: application.pipeline_id },
+      relations: {
+        opening: true,
+        candidates: {
+          talent: true,
+        },
+      },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException('Pipeline not found.');
+    }
+
+    return this.entityTransactionService.transaction(async (entityManager) => {
+      const userRepository = entityManager.getRepository(UserEntity);
+      const talentRepository = entityManager.getRepository(TalentEntity);
+      const talentProfileRepository =
+        entityManager.getRepository(TalentProfileEntity);
+      const openingPipelineCandidateRepository = entityManager.getRepository(
+        OpeningCandidateEntity,
+      );
+      const openingPipelineCandidateNoteRepository =
+        entityManager.getRepository(OpeningCandidateNoteEntity);
+      const tokenRepository = entityManager.getRepository(TokenEntity);
+
+      let talent: TalentEntity;
+      if (!user) {
+        user = await userRepository.save({
+          email: application.email,
+          phonenumber: application.phonenumber,
+          entity_role: 'talent',
+        });
+        talent = await talentRepository.save({
+          user,
+        });
+        await talentProfileRepository.save({
+          talent,
+          name: application.name,
+          dob: new Date(application.dob),
+          country: application.country,
+        });
+      } else {
+        await userRepository.update(
+          {
+            id: user.id,
+          },
+          {
+            phonenumber: application.phonenumber,
+          },
+        );
+
+        talent = await talentRepository.findOne({
+          where: { user: { id: user.id } },
+        });
+
+        await talentProfileRepository.update(
+          {
+            talent: { id: talent.id },
+          },
+          {
+            name: application.name,
+            dob: new Date(application.dob),
+            country: application.country,
+          },
+        );
+      }
+
+      const existingCandidate = pipeline.candidates.find(
+        (candidate) => candidate.talent.id === talent.id,
+      );
+
+      if (existingCandidate) {
+        throw new Error('Already applied to this opening.');
+      }
+
+      const candidate = await openingPipelineCandidateRepository.save({
+        pipeline,
+        talent,
+      });
+
+      const candidateNote = await openingPipelineCandidateNoteRepository.save({
+        candidate,
+        data: {
+          message: `
+          Application Details
+
+          - Notice Period: ${application.notice_period_number} ${application.notice_period_label}
+          - Expected Salary: ${pipeline.opening.salary_currency} ${formatCurrencyAmount(application.expected_salary_min)}${application.expected_salary_max ? ` - ${formatCurrencyAmount(application.expected_salary_max)}` : 'Not specified'}
+
+          ${
+            application.coverLetter
+              ? `
+           - Cover Letter:
+          ${application.coverLetter} 
+          `
+              : ''
+          }
+          ${
+            application.resume
+              ? `
+           - Resume: Attached
+          `
+              : ''
+          }
+          `,
+        },
+      });
+
+      if (application.resume === 'CURRENT_RESUME') {
+        const talentResumeRepository =
+          entityManager.getRepository(TalentResumeEntity);
+        const openingPipelineCandidateNoteFileRepository =
+          entityManager.getRepository(OpeningCandidateNoteFileEntity);
+        const resume = await talentResumeRepository.findOne({
+          where: { talent: { id: talent.id } },
+          order: { created_at: 'DESC' },
+        });
+
+        await openingPipelineCandidateNoteFileRepository.save({
+          name: resume.name,
+          location: resume.location,
+          note: candidateNote,
+        });
+      }
+
+      const maxAge = 60 * 60 * 24 * 30;
+      const now = new Date();
+
+      // in case there are any existing session tokens, delete them
+      await tokenRepository.delete({ user: { id: user.id }, key: 'session' });
+
+      const _token = await tokenRepository.save({
+        user,
+        key: 'session',
+        created_at: now,
+        expired_at: new Date(now.getTime() + maxAge * 1000),
+      });
+
+      const token = this.jwtService.createToken(
+        {
+          payload: {
+            sub: _token.id,
+            role: user.entity_role,
+          },
+        },
+        maxAge,
+      );
+
+      return {
+        token,
+        maxAge,
+        candidate: candidate.id,
+      };
+    });
+  }
+
+  async uploadApplicationResumeFile(
+    session: TokenEntity,
+    resume: any,
+    candidateId: number,
+  ) {
+    const candidate = await this.openingPipelineCandidateRepository.findOne({
+      where: {
+        id: candidateId,
+        talent: { user: { id: session.user.id } },
+      },
+      relations: {
+        notes: true,
+      },
+      order: {
+        notes: {
+          created_at: 'DESC',
+        },
+      },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found.');
+    }
+
+    const latestNote = candidate.notes[0];
+
+    if (!latestNote) {
+      throw new NotFoundException('Candidate note not found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const candidateNoteFileRepository = entityManager.getRepository(
+        OpeningCandidateNoteFileEntity,
+      );
+
+      try {
+        const fileLocation = await this.s3UploaderService.uploadFile(resume);
+
+        await candidateNoteFileRepository.save({
+          name: resume.originalname,
+          location: fileLocation,
+          note: latestNote,
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    });
   }
 }

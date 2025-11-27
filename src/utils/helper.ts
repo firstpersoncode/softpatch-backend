@@ -71,3 +71,7 @@ export function isNotDev(): boolean {
 export function getCookieName(userRole: string): string {
   return `${process.env.BUILD_ENV}.${userRole}.token`;
 }
+
+export function formatCurrencyAmount(amount: string | number): string {
+  return amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}

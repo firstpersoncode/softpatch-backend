@@ -11,10 +11,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { AdminEntity } from './admin/admin.entity';
-import { AgencyEntity } from './agency/agency.entity';
-import { DeveloperEntity } from './developer/developer.entity';
-import { ClientEntity } from './client/client.entity';
 import { NotificationEntity } from './notification.entity';
 
 @Entity({ name: 'users' })
@@ -69,14 +65,12 @@ export class UserEntity<EntityType = any> {
 
 @Injectable()
 export class UserRepository extends TransactionalRepository<
-  UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>,
+  UserEntity<any>,
   UserRepository
 > {
   constructor(
     @InjectRepository(UserEntity)
-    repository: Repository<
-      UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>
-    >,
+    repository: Repository<UserEntity<any>>,
   ) {
     super(UserEntity, repository);
   }
