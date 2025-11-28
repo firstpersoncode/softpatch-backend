@@ -1,0 +1,102 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  OpeningEntity,
+  OpeningRepository,
+} from 'src/entities/opening/opening.entity';
+import { TokenEntity } from 'src/entities/token.entity';
+import { IsNull } from 'typeorm';
+import { TalentService } from '../talent.service';
+import { OpeningCandidateRepository } from 'src/entities/opening/opening_candidate.entity';
+
+export class OpeningFiltersDto {
+  page?: number;
+  limit?: number;
+}
+
+@Injectable()
+export class TalentOpeningService {
+  constructor(
+    private readonly talentService: TalentService,
+    private readonly openingRepository: OpeningRepository,
+    private readonly openingCandidateRepository: OpeningCandidateRepository,
+  ) {}
+
+  async getOpenings(session: TokenEntity, filters: OpeningFiltersDto) {
+    const page = filters.page || 1;
+    const limit = filters.limit || 10;
+
+    const talent = await this.talentService.getEntity(session.user);
+
+    const candidates = await this.openingCandidateRepository.find({
+      where: {
+        talent: {
+          id: talent.id,
+        },
+        pipeline: {
+          finished_at: IsNull(),
+        },
+      },
+      relations: {
+        pipeline: {
+          opening: {
+            company: true,
+          },
+        },
+        notes: true,
+      },
+      order: {
+        created_at: 'DESC',
+        notes: { created_at: 'DESC' },
+      },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    candidates.forEach((candidate) => {
+      const logs = candidate.notes.filter((note) => note.type === 'log');
+      const latestLog = logs[0];
+      candidate.notes = latestLog ? [latestLog] : [];
+    });
+
+    return candidates;
+  }
+
+  async countOpenings(session: TokenEntity) {
+    const talent = await this.talentService.getEntity(session.user);
+
+    const count = await this.openingCandidateRepository.count({
+      where: {
+        talent: {
+          id: talent.id,
+        },
+        pipeline: {
+          finished_at: IsNull(),
+        },
+      },
+    });
+
+    return count;
+  }
+
+  async getOpeningById(openingId: number): Promise<OpeningEntity> {
+    const opening = await this.openingRepository.findOne({
+      where: { id: openingId },
+      relations: {
+        frameworks: true,
+        optional_frameworks: true,
+        pipelines: true,
+        company: true,
+      },
+    });
+
+    if (!opening) {
+      throw new NotFoundException('Opening not found.');
+    }
+
+    const currentPipeline = opening.pipelines.find(
+      (pipeline) => !pipeline.finished_at,
+    );
+
+    return { ...opening, pipelines: currentPipeline ? [currentPipeline] : [] };
+  }
+}

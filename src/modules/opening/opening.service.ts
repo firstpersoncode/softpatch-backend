@@ -301,6 +301,17 @@ export class OpeningService {
         talent,
       });
 
+      // create initial log
+      await openingPipelineCandidateNoteRepository.save({
+        type: 'log',
+        candidate,
+        data: {
+          status: 'pending',
+          message: 'Application submitted.',
+        },
+        owner: user,
+      });
+
       const candidateNote = await openingPipelineCandidateNoteRepository.save({
         candidate,
         data: {
