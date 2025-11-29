@@ -60,15 +60,6 @@ export class RecruiterOpeningController {
 
   @UserRole('recruiter')
   @UseGuards(SessionGuard, UserRoleGuard)
-  @Get('inactive')
-  async getInactiveOpenings(
-    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-  ): Promise<OpeningEntity[]> {
-    return this.recruiterOpeningService.getInactiveOpenings(session);
-  }
-
-  @UserRole('recruiter')
-  @UseGuards(SessionGuard, UserRoleGuard)
   @Put('update')
   async updateOpening(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,

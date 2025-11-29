@@ -299,6 +299,7 @@ export class OpeningService {
       const candidate = await openingPipelineCandidateRepository.save({
         pipeline,
         talent,
+        self_apply: true,
       });
 
       // create initial log
@@ -314,6 +315,7 @@ export class OpeningService {
 
       const candidateNote = await openingPipelineCandidateNoteRepository.save({
         candidate,
+        owner: user,
         data: {
           message: `
           Application Details
@@ -379,6 +381,8 @@ export class OpeningService {
         },
         maxAge,
       );
+
+      // TODO: send email to talent about successful application
 
       return {
         token,

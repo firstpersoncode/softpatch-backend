@@ -4,6 +4,14 @@ import {
   OpeningCandidateRepository,
 } from './opening_candidate.entity';
 import {
+  OpeningCandidateAssessmentEntity,
+  OpeningCandidateAssessmentRepository,
+} from './opening_candidate_assessment.entity';
+import {
+  OpeningCandidateLabelEntity,
+  OpeningCandidateLabelRepository,
+} from './opening_candidate_label.entity';
+import {
   OpeningCandidateNoteEntity,
   OpeningCandidateNoteRepository,
 } from './opening_candidate_note.entity';
@@ -32,6 +40,8 @@ export const openingEntities = [
   OpeningCandidateNoteFileEntity,
   OpeningCandidateScheduleEntity,
   OpeningLabelEntity,
+  OpeningCandidateAssessmentEntity,
+  OpeningCandidateLabelEntity,
 ];
 
 export const openingRepositories = [
@@ -42,4 +52,6 @@ export const openingRepositories = [
   OpeningCandidateNoteFileRepository,
   OpeningCandidateScheduleRepository,
   OpeningLabelRepository,
+  OpeningCandidateAssessmentRepository,
+  OpeningCandidateLabelRepository,
 ];

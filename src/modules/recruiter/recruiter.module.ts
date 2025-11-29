@@ -32,6 +32,8 @@ import {
   assessmentEntities,
   assessmentRepositories,
 } from 'src/entities/assessment';
+import { RecruiterOpeningPipelineController } from './opening-pipeline/recruiter-opening-pipeline.controller';
+import { RecruiterOpeningPipelineService } from './opening-pipeline/recruiter-opening-pipeline.service';
 
 const ENTITIES = [
   UserEntity,
@@ -60,6 +62,7 @@ const SERVICES = [
   RecruiterOpeningService,
   RecruiterTalentGroupService,
   RecruiterAssessmentService,
+  RecruiterOpeningPipelineService,
 ];
 const ADD_ONS = [
   EntityTransactionService,
@@ -75,6 +78,7 @@ const ADD_ONS = [
     RecruiterOpeningController,
     RecruiterTalentGroupController,
     RecruiterAssessmentController,
+    RecruiterOpeningPipelineController,
   ],
   imports: [TypeOrmModule.forFeature(ENTITIES)],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],

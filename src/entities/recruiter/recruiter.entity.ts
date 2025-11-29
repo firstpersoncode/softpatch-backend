@@ -30,7 +30,7 @@ export class RecruiterEntity {
   @OneToMany(() => CompanyMemberEntity, (member) => member.recruiter)
   companies: CompanyMemberEntity[];
 
-  @OneToOne(() => UserEntity, {
+  @OneToOne(() => UserEntity, (user) => user.recruiter, {
     onDelete: 'CASCADE',
   })
   @JoinColumn()

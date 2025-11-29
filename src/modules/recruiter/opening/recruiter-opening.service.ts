@@ -250,33 +250,6 @@ export class RecruiterOpeningService {
     return openings;
   }
 
-  async getInactiveOpenings(session: TokenEntity) {
-    const recruiter = await this.recruiterService.getEntity(session);
-
-    const selectedCompany = recruiter.company;
-
-    if (!selectedCompany) return [];
-
-    const openings = await this.openingRepository.find({
-      where: {
-        company: { id: selectedCompany.id },
-      },
-      relations: {
-        pipelines: true,
-      },
-    });
-
-    return openings.filter((opening) => {
-      if (opening.pipelines.length === 0) return true;
-
-      const hasActivePipeline = opening.pipelines.some(
-        (pipeline) => !pipeline.finished_at,
-      );
-
-      return !hasActivePipeline;
-    });
-  }
-
   async getOpeningById(openingId: number): Promise<OpeningEntity> {
     const opening = await this.openingRepository.findOne({
       where: { id: openingId },
@@ -436,32 +409,84 @@ export class RecruiterOpeningService {
         labels.push(...newLabels);
       }
 
-      const savedOpening = await openingRepository.save({
-        id: opening.id,
-        title: openingData.title || opening.title,
-        slug: `${(openingData.title || opening.title).replace(/\s+/g, '-').toLowerCase()}_${Date.now()}`,
-        description: openingData.description || opening.description,
-        salary_min: openingData.salary_min || opening.salary_min,
-        salary_max: openingData.salary_max || opening.salary_max,
-        salary_currency: openingData.salary_currency || opening.salary_currency,
-        salary_frequency:
-          openingData.salary_frequency || opening.salary_frequency,
-        location: openingData.location || opening.location,
-        timezone: openingData.timezone || opening.timezone,
-        work_setup: openingData.work_setup || opening.work_setup,
-        job_arrangement: openingData.job_arrangement || opening.job_arrangement,
-        frameworks: openingData.frameworks || opening.frameworks,
-        optional_frameworks:
-          openingData.optional_frameworks || opening.optional_frameworks,
-        years_of_experience:
-          openingData.years_of_experience || opening.years_of_experience,
-        // company: selectedCompany,
-        labels,
-      });
+      let shouldUpdate = false;
+
+      if (openingData.title) {
+        shouldUpdate = true;
+        opening.title = openingData.title;
+        opening.slug = `${openingData.title.replace(/\s+/g, '-').toLowerCase()}_${Date.now()}`;
+      }
+
+      if (openingData.description) {
+        shouldUpdate = true;
+        opening.description = openingData.description;
+      }
+
+      if (openingData.salary_min) {
+        shouldUpdate = true;
+        opening.salary_min = openingData.salary_min;
+      }
+
+      if (openingData.salary_max) {
+        shouldUpdate = true;
+        opening.salary_max = openingData.salary_max;
+      }
+
+      if (openingData.salary_currency) {
+        shouldUpdate = true;
+        opening.salary_currency = openingData.salary_currency;
+      }
+
+      if (openingData.salary_frequency) {
+        shouldUpdate = true;
+        opening.salary_frequency = openingData.salary_frequency;
+      }
+
+      if (openingData.location) {
+        shouldUpdate = true;
+        opening.location = openingData.location;
+      }
+
+      if (openingData.timezone) {
+        shouldUpdate = true;
+        opening.timezone = openingData.timezone;
+      }
+
+      if (openingData.work_setup) {
+        shouldUpdate = true;
+        opening.work_setup = openingData.work_setup;
+      }
+
+      if (openingData.job_arrangement) {
+        shouldUpdate = true;
+        opening.job_arrangement = openingData.job_arrangement;
+      }
+
+      if (openingData.frameworks) {
+        shouldUpdate = true;
+        opening.frameworks = openingData.frameworks;
+      }
+
+      if (openingData.optional_frameworks) {
+        shouldUpdate = true;
+        opening.optional_frameworks = openingData.optional_frameworks;
+      }
+
+      if (openingData.years_of_experience) {
+        shouldUpdate = true;
+        opening.years_of_experience = openingData.years_of_experience;
+      }
+
+      if (labels.length > 0) {
+        shouldUpdate = true;
+        opening.labels = labels;
+      }
+
+      if (shouldUpdate) await openingRepository.save(opening);
 
       const activePipeline = await openingPipelineRepository.findOne({
         where: {
-          opening: { id: savedOpening.id },
+          opening: { id: opening.id },
           finished_at: IsNull(),
         },
       });
@@ -481,10 +506,12 @@ export class RecruiterOpeningService {
         }
 
         if (Object.keys(dates).length > 0) {
-          await openingPipelineRepository.save({
-            id: activePipeline.id,
-            ...dates,
-          });
+          await openingPipelineRepository.update(
+            { id: activePipeline.id },
+            {
+              ...dates,
+            },
+          );
         }
       }
     });

@@ -5,6 +5,7 @@ import {
   ManyToOne,
   Column,
   UpdateDateColumn,
+  OneToOne,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,6 +13,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { OpeningCandidateEntity } from './opening_candidate.entity';
 import { RecruiterScheduleEntity } from '../recruiter/recruiter_schedule.entity';
+import { OpeningCandidateAssessmentEntity } from './opening_candidate_assessment.entity';
 
 @Entity({ name: 'opening_candidate_schedules' })
 export class OpeningCandidateScheduleEntity {
@@ -36,8 +38,17 @@ export class OpeningCandidateScheduleEntity {
   })
   recruiter_schedule: RecruiterScheduleEntity;
 
-  @ManyToOne(() => OpeningCandidateEntity, { onDelete: 'CASCADE' })
+  @ManyToOne(() => OpeningCandidateEntity, (candidate) => candidate.schedules, {
+    onDelete: 'CASCADE',
+  })
   candidate: OpeningCandidateEntity;
+
+  @OneToOne(
+    () => OpeningCandidateAssessmentEntity,
+    (assessment) => assessment.schedule,
+    { nullable: true },
+  )
+  assessment: OpeningCandidateAssessmentEntity;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

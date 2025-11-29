@@ -279,6 +279,7 @@ export class RecruiterCompanyService {
       );
     });
 
+    // TODO: Move email sending to a queue worker
     const emailTemplate = {
       subject: `You are invited to be part of ${selectedCompany.name}`,
       to: recipientUser.email,

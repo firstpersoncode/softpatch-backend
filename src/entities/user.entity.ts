@@ -12,6 +12,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { NotificationEntity } from './notification.entity';
+import { TalentEntity } from './talent/talent.entity';
+import { RecruiterEntity } from './recruiter/recruiter.entity';
 
 @Entity({ name: 'users' })
 export class UserEntity<EntityType = any> {
@@ -59,6 +61,14 @@ export class UserEntity<EntityType = any> {
 
   @OneToMany(() => NotificationEntity, (notification) => notification.user)
   notifications: NotificationEntity[];
+
+  @OneToOne(() => TalentEntity, (talent) => talent.user, { nullable: true })
+  talent: TalentEntity;
+
+  @OneToOne(() => RecruiterEntity, (recruiter) => recruiter.user, {
+    nullable: true,
+  })
+  recruiter: RecruiterEntity;
 
   entity: EntityType;
 }

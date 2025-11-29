@@ -6,6 +6,8 @@ import {
   Column,
   OneToMany,
   UpdateDateColumn,
+  ManyToMany,
+  JoinTable,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -14,6 +16,8 @@ import { TransactionalRepository } from 'src/services/transactional-repository.s
 import { TalentEntity } from '../talent/talent.entity';
 import { OpeningPipelineEntity } from './opening_pipeline.entity';
 import { OpeningCandidateNoteEntity } from './opening_candidate_note.entity';
+import { OpeningCandidateLabelEntity } from './opening_candidate_label.entity';
+import { OpeningCandidateScheduleEntity } from './opening_candidate_schedule.entity';
 
 @Entity({ name: 'opening_candidates' })
 export class OpeningCandidateEntity {
@@ -22,6 +26,9 @@ export class OpeningCandidateEntity {
 
   @Column({ default: 'candidate' })
   status: string;
+
+  @Column({ default: false })
+  self_apply: boolean;
 
   @ManyToOne(() => TalentEntity, { onDelete: 'CASCADE' })
   talent: TalentEntity;
@@ -33,6 +40,16 @@ export class OpeningCandidateEntity {
 
   @OneToMany(() => OpeningCandidateNoteEntity, (note) => note.candidate)
   notes: OpeningCandidateNoteEntity[];
+
+  @OneToMany(
+    () => OpeningCandidateScheduleEntity,
+    (schedule) => schedule.candidate,
+  )
+  schedules: OpeningCandidateScheduleEntity[];
+
+  @ManyToMany(() => OpeningCandidateLabelEntity, (label) => label.candidates)
+  @JoinTable()
+  labels: OpeningCandidateLabelEntity[];
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

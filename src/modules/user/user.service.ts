@@ -27,8 +27,6 @@ export class UserService {
       throw new UnauthorizedException('Invalid email.');
     }
 
-    console.log(email);
-
     const user = await this.userRepository.findOne({ where: { email } });
 
     if (!user) {
@@ -69,6 +67,7 @@ export class UserService {
       );
     });
 
+    // TODO: Move email sending to a queue worker
     try {
       await this.resendService.send({
         subject: 'Request new password',
@@ -165,6 +164,8 @@ export class UserService {
     });
   }
 
+  // TODO: Add email verification checker
+
   async emailVerification(session: TokenEntity, otp: string): Promise<void> {
     if (!otp) throw new UnauthorizedException('OTP required');
     if (!session?.value) throw new UnauthorizedException('Code expired');
@@ -231,6 +232,7 @@ export class UserService {
       );
     });
 
+    // TODO: Move email sending to a queue worker
     const emailTemplate = {
       subject: 'Verify your email address',
       to: user.email,

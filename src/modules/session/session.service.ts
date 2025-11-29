@@ -25,6 +25,7 @@ export class SessionService {
 
     const now = new Date();
 
+    // TODO: Remove this once email verification checker endpoint is added
     if (!user.email_verified) {
       // check if email verification token already exists
       const existingToken = await this.tokenRepository.findOne({
@@ -66,6 +67,7 @@ export class SessionService {
         maxAge,
       );
 
+      // TODO: Move email sending to a queue worker
       const emailTemplate = {
         subject: 'Verify your email address',
         to: user.email,
