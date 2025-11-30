@@ -38,6 +38,7 @@ import { OpeningCandidateNoteFileEntity } from 'src/entities/opening/opening_can
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { OpeningCandidateAssessmentEntity } from 'src/entities/opening/opening_candidate_assessment.entity';
 import { AssessmentEntity } from 'src/entities/assessment/assessment.entity';
+import { isBefore } from 'date-fns';
 
 export class OpeningPipelineDto {
   id?: number;
@@ -303,6 +304,53 @@ export class RecruiterOpeningPipelineService {
     );
 
     // TODO: Notify talents about pipeline completion, those who were not selected, send rejection email.
+  }
+
+  async updateOpeningPipelineDates(
+    session: TokenEntity,
+    pipelineId: number,
+    data: { start_date?: string; end_date?: string },
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    if (!data.start_date) {
+      throw new ForbiddenException('No start date provided to update.');
+    }
+
+    if (
+      data.end_date &&
+      data.end_date !== null &&
+      isBefore(new Date(data.end_date), new Date(data.start_date))
+    ) {
+      throw new ForbiddenException('End date cannot be before start date.');
+    }
+
+    const dates: any = {};
+    dates.start_date = new Date(data.start_date);
+
+    if (data.end_date || data.end_date === null) {
+      dates.end_date = data.end_date
+        ? new Date(data.end_date)
+        : activePipeline.end_date
+          ? null
+          : activePipeline.end_date;
+    }
+
+    await this.openingPipelineRepository.update(
+      { id: activePipeline.id },
+      {
+        ...dates,
+      },
+    );
   }
 
   async addTalentsAsCandidatePipeline(

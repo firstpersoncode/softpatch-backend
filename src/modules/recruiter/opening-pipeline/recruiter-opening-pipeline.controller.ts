@@ -132,6 +132,26 @@ export class RecruiterOpeningPipelineController {
 
   @UserRole('recruiter')
   @UseGuards(SessionGuard, UserRoleGuard)
+  @Put(':id/dates')
+  async updateOpeningPipelineDates(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+    @Param('id') pipelineId: string,
+    @Body()
+    data: {
+      start_date: string;
+      end_date?: string;
+    },
+  ): Promise<MessageDto> {
+    await this.recruiterOpeningPipelineService.updateOpeningPipelineDates(
+      session,
+      Number(pipelineId),
+      data,
+    );
+    return { message: 'Opening Pipeline updated successfully.' };
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
   @Post(':id/candidate/add')
   async addTalentsAsCandidatePipeline(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
