@@ -151,6 +151,8 @@ export class RecruiterOpeningPipelineService {
           skills: true,
           experiences: true,
           projects: true,
+          user: true,
+          resumes: true,
         },
         notes: {
           owner: {
@@ -175,6 +177,13 @@ export class RecruiterOpeningPipelineService {
 
       candidates.push({
         ...candidate,
+        talent: {
+          ...candidate.talent,
+          user: {
+            ...candidate.talent.user,
+            password: undefined,
+          },
+        },
         groups,
       });
     }
