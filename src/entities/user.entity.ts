@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   OneToOne,
   OneToMany,
+  UpdateDateColumn,
 } from 'typeorm';
 import { SessionEntity } from './session.entity';
 import { Injectable } from '@nestjs/common';
@@ -49,6 +50,9 @@ export class UserEntity<EntityType = any> {
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
+
+  @UpdateDateColumn({ type: 'timestamp with time zone', nullable: true })
+  updated_at: Date;
 
   @Column({ type: 'timestamp with time zone', nullable: true })
   registered_at: Date;
