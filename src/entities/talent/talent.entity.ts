@@ -49,7 +49,7 @@ export class TalentEntity {
   )
   job_preference: TalentJobPreferenceEntity;
 
-  @OneToOne(() => UserEntity, {
+  @OneToOne(() => UserEntity, (user) => user.talent, {
     onDelete: 'CASCADE',
   })
   @JoinColumn()

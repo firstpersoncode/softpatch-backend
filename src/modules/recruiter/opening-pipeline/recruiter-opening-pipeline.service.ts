@@ -1,0 +1,1025 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { RecruiterService } from '../recruiter.service';
+import { OpeningRepository } from 'src/entities/opening/opening.entity';
+import { TokenEntity } from 'src/entities/token.entity';
+import {
+  OpeningPipelineEntity,
+  OpeningPipelineRepository,
+} from 'src/entities/opening/opening_pipeline.entity';
+import { In, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import {
+  OpeningCandidateScheduleEntity,
+  OpeningCandidateScheduleRepository,
+} from 'src/entities/opening/opening_candidate_schedule.entity';
+import {
+  OpeningCandidateEntity,
+  OpeningCandidateRepository,
+} from 'src/entities/opening/opening_candidate.entity';
+import {
+  RecruiterTalentGroupEntity,
+  RecruiterTalentGroupRepository,
+} from 'src/entities/recruiter/recruiter_talent_group.entity';
+import {
+  OpeningCandidateLabelEntity,
+  OpeningCandidateLabelRepository,
+} from 'src/entities/opening/opening_candidate_label.entity';
+import {
+  OpeningCandidateNoteEntity,
+  OpeningCandidateNoteRepository,
+} from 'src/entities/opening/opening_candidate_note.entity';
+import { TalentEntity } from 'src/entities/talent/talent.entity';
+import { RecruiterTalentEntity } from 'src/entities/recruiter/recruiter_talent.entity';
+import { OpeningCandidateNoteFileEntity } from 'src/entities/opening/opening_candidate_note_file.entity';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
+import { OpeningCandidateAssessmentEntity } from 'src/entities/opening/opening_candidate_assessment.entity';
+import { AssessmentEntity } from 'src/entities/assessment/assessment.entity';
+import { isBefore } from 'date-fns';
+
+export class OpeningPipelineDto {
+  id?: number;
+  start_date: Date;
+  end_date?: Date;
+}
+
+@Injectable()
+export class RecruiterOpeningPipelineService {
+  constructor(
+    private readonly recruiterService: RecruiterService,
+    private readonly openingRepository: OpeningRepository,
+    private readonly openingPipelineRepository: OpeningPipelineRepository,
+    private readonly openingCandidateRepository: OpeningCandidateRepository,
+    private readonly openingCandidateScheduleRepository: OpeningCandidateScheduleRepository,
+    private readonly recruiterTalentGroupRepository: RecruiterTalentGroupRepository,
+    private readonly entityTransactionService: EntityTransactionService,
+    private readonly openingCandidateLabelRepository: OpeningCandidateLabelRepository,
+    private readonly openingCandidateNoteRepository: OpeningCandidateNoteRepository,
+    private readonly s3UploaderService: S3UploaderService,
+  ) {}
+
+  async getPipelineSchedules(
+    session: TokenEntity,
+    filters: { start_date: string; end_date: string },
+  ) {
+    const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedCompany = recruiter.company;
+
+    if (!selectedCompany) {
+      throw new ForbiddenException(
+        'You must select a company before fetching opening pipelines.',
+      );
+    }
+
+    const schedules = await this.openingCandidateScheduleRepository.find({
+      where: {
+        candidate: {
+          pipeline: {
+            opening: { company: { id: selectedCompany.id } },
+          },
+        },
+        start_date: MoreThanOrEqual(new Date(filters.start_date)),
+        end_date: LessThanOrEqual(new Date(filters.end_date)),
+        // status: 'pending',
+      },
+      relations: {
+        candidate: {
+          talent: true,
+          pipeline: {
+            opening: true,
+          },
+        },
+      },
+    });
+
+    return schedules;
+  }
+
+  async getPipelineByOpeningId(
+    session: TokenEntity,
+    openingId: number,
+  ): Promise<OpeningPipelineEntity> {
+    const opening = await this.openingRepository.findOne({
+      where: { id: openingId },
+    });
+
+    if (!opening) {
+      throw new NotFoundException('Opening not found.');
+    }
+
+    const pipeline = await this.openingPipelineRepository.findOne({
+      where: { opening: { id: opening.id }, finished_at: IsNull() },
+    });
+
+    if (!pipeline) {
+      throw new NotFoundException(
+        'Active pipeline not found for this opening.',
+      );
+    }
+
+    return pipeline;
+  }
+
+  async getOpeningPipelineCandidates(
+    session: TokenEntity,
+    filters: { labels: string; groups: string },
+    pipelineId: number,
+  ) {
+    const where: any = {
+      pipeline: {
+        id: pipelineId,
+      },
+    };
+
+    if (filters.labels) {
+      where['labels'] = { id: In(filters.labels.split(',')) };
+    }
+
+    if (filters.groups) {
+      where['groups'] = { id: In(filters.groups.split(',')) };
+    }
+
+    const _candidates = await this.openingCandidateRepository.find({
+      where,
+      relations: {
+        talent: {
+          profile: true,
+          skills: true,
+          experiences: true,
+          projects: true,
+          user: true,
+          resumes: true,
+        },
+        notes: {
+          owner: {
+            talent: true,
+            recruiter: true,
+          },
+          files: true,
+        },
+        schedules: true,
+        labels: true,
+      },
+    });
+
+    const candidates = [];
+
+    for (const candidate of _candidates) {
+      const groups = await this.recruiterTalentGroupRepository.find({
+        where: {
+          talents: { talent: { id: candidate.talent.id } },
+        },
+      });
+
+      candidates.push({
+        ...candidate,
+        talent: {
+          ...candidate.talent,
+          user: {
+            ...candidate.talent.user,
+            password: undefined,
+          },
+        },
+        groups,
+      });
+    }
+
+    return candidates;
+  }
+
+  async getOpeningPipelineLabels(session: TokenEntity, pipelineId: number) {
+    const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedCompany = recruiter.company;
+
+    if (!selectedCompany) return [];
+
+    const labels = await this.openingCandidateLabelRepository.find({
+      where: {
+        pipeline: {
+          id: pipelineId,
+          opening: {
+            company: { id: selectedCompany.id },
+          },
+        },
+      },
+    });
+
+    return labels;
+  }
+
+  async getOpeningPipelineGroups(session: TokenEntity, pipelineId: number) {
+    const groups = await this.recruiterTalentGroupRepository
+      .createQueryBuilder('recruiter_talent_group')
+      .innerJoin('recruiter_talent_group.talents', 'recruiter_talent')
+      .innerJoin('recruiter_talent.talent', 'talent')
+      .innerJoin(
+        'opening_candidates',
+        'candidate',
+        'candidate.talentId = talent.id',
+      )
+      .innerJoin(
+        'opening_pipelines',
+        'pipeline',
+        'pipeline.id = candidate.pipelineId',
+      )
+      .where('pipeline.id = :pipelineId', { pipelineId })
+      // .andWhere('recruiter_talent_group.recruiterId = :recruiterId', {
+      //   recruiterId: recruiter.id,
+      // })
+      .distinct(true)
+      .getMany();
+
+    return groups;
+  }
+
+  /** ======================== ACTIONS ======================== */
+
+  async createOpeningPipeline(openingPipelineData: {
+    id: number;
+    start_date: string;
+    end_date?: string;
+  }) {
+    const opening = await this.openingRepository.findOne({
+      where: { id: openingPipelineData.id },
+    });
+
+    if (!opening) {
+      throw new NotFoundException('Opening not found.');
+    }
+
+    const hasActivePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        opening: { id: opening.id },
+        finished_at: IsNull(),
+      },
+    });
+
+    if (hasActivePipeline) {
+      throw new ForbiddenException(
+        'An active pipeline already exists for this opening.',
+      );
+    }
+
+    await this.openingPipelineRepository.save({
+      start_date: new Date(openingPipelineData.start_date),
+      end_date: openingPipelineData.end_date
+        ? new Date(openingPipelineData.end_date)
+        : null,
+      opening,
+    });
+  }
+
+  async finishOpeningPipeline(session: TokenEntity, pipelineId: number) {
+    const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedCompany = recruiter.company;
+
+    if (!selectedCompany) {
+      throw new ForbiddenException(
+        'You must select a company before finishing an opening.',
+      );
+    }
+
+    // if ((selectedCompany as any).member.role !== 'owner') {
+    //   throw new ForbiddenException(
+    //     'You do not have permission to finish this opening.',
+    //   );
+    // }
+
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        opening: { company: { id: selectedCompany.id } },
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    await this.openingPipelineRepository.update(
+      {
+        id: activePipeline.id,
+      },
+      {
+        finished_at: new Date(),
+      },
+    );
+
+    // TODO: Notify talents about pipeline completion, those who were not selected, send rejection email.
+  }
+
+  async updateOpeningPipelineDates(
+    session: TokenEntity,
+    pipelineId: number,
+    data: { start_date?: string; end_date?: string },
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    if (!data.start_date) {
+      throw new ForbiddenException('No start date provided to update.');
+    }
+
+    if (
+      data.end_date &&
+      data.end_date !== null &&
+      isBefore(new Date(data.end_date), new Date(data.start_date))
+    ) {
+      throw new ForbiddenException('End date cannot be before start date.');
+    }
+
+    const dates: any = {};
+    dates.start_date = new Date(data.start_date);
+
+    if (data.end_date || data.end_date === null) {
+      dates.end_date = data.end_date
+        ? new Date(data.end_date)
+        : activePipeline.end_date
+          ? null
+          : activePipeline.end_date;
+    }
+
+    await this.openingPipelineRepository.update(
+      { id: activePipeline.id },
+      {
+        ...dates,
+      },
+    );
+  }
+
+  async addTalentsAsCandidatePipeline(
+    session: TokenEntity,
+    pipelineId: number,
+    talentIds: number[],
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+      relations: {
+        candidates: {
+          talent: true,
+        },
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    const existingCandidates = activePipeline.candidates;
+
+    const existingTalentIds = existingCandidates.map(
+      (candidate) => candidate.talent.id,
+    );
+
+    const newTalentIds = talentIds.filter(
+      (id) => !existingTalentIds.includes(id),
+    );
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingCandidateRepository = entityManager.getRepository(
+        OpeningCandidateEntity,
+      );
+      const openingCandidateNoteRepository = entityManager.getRepository(
+        OpeningCandidateNoteEntity,
+      );
+      const talentRepository = entityManager.getRepository(TalentEntity);
+
+      for (const talentId of newTalentIds) {
+        const talent = await talentRepository.findOne({
+          where: { id: talentId },
+        });
+
+        if (!talent) throw new NotFoundException('Talent not found.');
+
+        const newCandidate = await openingCandidateRepository.save({
+          pipeline: activePipeline,
+          talent,
+        });
+
+        await openingCandidateNoteRepository.save({
+          candidate: newCandidate,
+          type: 'log',
+          data: {
+            status: 'pending',
+            message: 'Talent added as candidate to the pipeline.',
+          },
+          owner: session.user,
+        });
+      }
+    });
+  }
+
+  async acceptCandidatesPipeline(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateIds: number[],
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    // let candidatesAccepted = [];
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingCandidateRepository = entityManager.getRepository(
+        OpeningCandidateEntity,
+      );
+      const openingCandidateNoteRepository = entityManager.getRepository(
+        OpeningCandidateNoteEntity,
+      );
+
+      for (const candidateId of candidateIds) {
+        const candidate = await openingCandidateRepository.findOne({
+          where: { id: candidateId },
+          relations: {
+            talent: {
+              user: true,
+            },
+          },
+        });
+
+        if (!candidate) {
+          throw new NotFoundException('Candidate not found.');
+        }
+
+        await openingCandidateRepository.update(
+          {
+            id: candidate.id,
+          },
+          {
+            status: 'accepted',
+          },
+        );
+        await openingCandidateNoteRepository.save({
+          candidate,
+          type: 'log',
+          data: {
+            status: 'confirmed',
+            message: "Candidate's application has been accepted.",
+          },
+          owner: session.user,
+        });
+
+        // candidatesAccepted.push(candidate);
+      }
+    });
+
+    // TODO: Send email notification to accepted candidates, but only to candidates that are self applied.
+  }
+
+  async rejectCandidatesPipeline(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateIds: number[],
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingCandidateRepository = entityManager.getRepository(
+        OpeningCandidateEntity,
+      );
+      const openingCandidateNoteRepository = entityManager.getRepository(
+        OpeningCandidateNoteEntity,
+      );
+
+      for (const candidateId of candidateIds) {
+        const candidate = await openingCandidateRepository.findOne({
+          where: { id: candidateId },
+          relations: {
+            talent: {
+              user: true,
+            },
+          },
+        });
+
+        if (!candidate) {
+          throw new NotFoundException('Candidate not found.');
+        }
+
+        await openingCandidateRepository.update(
+          {
+            id: candidate.id,
+          },
+          {
+            status: 'rejected',
+          },
+        );
+        await openingCandidateNoteRepository.save({
+          candidate,
+          type: 'log',
+          data: {
+            status: 'dismissed',
+            message: "Candidate's application has been rejected.",
+          },
+          owner: session.user,
+        });
+      }
+    });
+
+    // TODO: Send email notification to rejected candidates, but only to candidates that are self applied.
+  }
+
+  async updateCandidateStatus(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateId: number,
+    status: string,
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    const candidate = await this.openingCandidateRepository.findOne({
+      where: { id: candidateId },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingCandidateRepository = entityManager.getRepository(
+        OpeningCandidateEntity,
+      );
+      const openingCandidateNoteRepository = entityManager.getRepository(
+        OpeningCandidateNoteEntity,
+      );
+
+      const mapLogStatuses = {
+        candidate: 'pending',
+        accepted: 'confirmed',
+        screening: 'reviewed',
+        shortlisted: 'shortlisted',
+      };
+
+      const mapStatusesMessage = {
+        candidate: 'Removed back to candidate list.',
+        accepted: 'Moved to accepted status.',
+        screening: 'Moved to screening status.',
+        shortlisted: 'Moved to shortlisted status.',
+      };
+
+      if (candidate) {
+        await openingCandidateRepository.update(
+          {
+            id: candidate.id,
+          },
+          {
+            status,
+          },
+        );
+        await openingCandidateNoteRepository.save({
+          candidate,
+          type: 'log',
+          data: {
+            status: mapLogStatuses[status],
+            message: mapStatusesMessage[status],
+          },
+          owner: session.user,
+        });
+      }
+    });
+  }
+
+  async updateCandidateLabels(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateId: number,
+    _labels: OpeningCandidateLabelEntity[],
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    const candidate = await this.openingCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: { labels: true },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingCandidateLabelRepository = entityManager.getRepository(
+        OpeningCandidateLabelEntity,
+      );
+      const openingCandidateRepository = entityManager.getRepository(
+        OpeningCandidateEntity,
+      );
+      const labels: OpeningCandidateLabelEntity[] =
+        _labels?.filter((l) => l.id) ?? [];
+
+      let newLabels = _labels?.filter((l) => !l.id) ?? [];
+
+      if (newLabels.length > 0) {
+        newLabels = await openingCandidateLabelRepository.save(
+          newLabels.map((l) => ({
+            name: l.name,
+            pipeline: activePipeline,
+          })),
+        );
+        labels.push(...newLabels);
+      }
+
+      if (labels.length > 0) {
+        candidate.labels = labels;
+        await openingCandidateRepository.save(candidate);
+      }
+    });
+  }
+
+  async updateCandidateGroups(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateId: number,
+    _groups: RecruiterTalentGroupEntity[],
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    const candidate = await this.openingCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: { talent: true },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const recruiterTalentGroupRepository = entityManager.getRepository(
+        RecruiterTalentGroupEntity,
+      );
+      const recruiterTalentRepository = entityManager.getRepository(
+        RecruiterTalentEntity,
+      );
+
+      const talent = candidate.talent;
+
+      const existingGroups = await recruiterTalentGroupRepository.find({
+        where: {
+          talents: { talent: { id: talent.id } },
+        },
+      });
+
+      const existingGroupIds = existingGroups.map((g) => g.id);
+      const groupIds = _groups.map((g) => g.id);
+
+      // filter groups to be removed
+      const groupsToRemove = existingGroups.filter(
+        (g) => !groupIds.includes(g.id),
+      );
+
+      if (groupsToRemove.length > 0) {
+        for (const group of groupsToRemove) {
+          await recruiterTalentRepository.delete({
+            group: { id: group.id },
+            talent: { id: talent.id },
+          });
+        }
+      }
+
+      // filter groups to be added
+      const groupsToAdd = _groups.filter(
+        (g) => !existingGroupIds.includes(g.id),
+      );
+
+      if (groupsToAdd.length > 0) {
+        for (const group of groupsToAdd) {
+          const groupEntity = await recruiterTalentGroupRepository.findOne({
+            where: { id: group.id },
+          });
+
+          if (groupEntity) {
+            await recruiterTalentRepository.save({
+              group: groupEntity,
+              talent,
+            });
+          }
+        }
+      }
+    });
+  }
+
+  async addCandidateNote(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateId: number,
+    data: { note: string; send_email: boolean },
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    const candidate = await this.openingCandidateRepository.findOne({
+      where: { id: candidateId },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found.');
+    }
+
+    const note = await this.openingCandidateNoteRepository.save({
+      candidate,
+      data: {
+        message: data.note,
+      },
+      owner: session.user,
+    });
+
+    return { note };
+  }
+
+  async uploadCandidateNoteFile(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateId: number,
+    noteId: number,
+    file: any,
+  ) {
+    const note = await this.openingCandidateNoteRepository.findOne({
+      where: {
+        id: noteId,
+        candidate: { id: candidateId },
+      },
+    });
+
+    if (!note) {
+      throw new NotFoundException('Note not found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingCandidateNoteFileRepository = entityManager.getRepository(
+        OpeningCandidateNoteFileEntity,
+      );
+
+      try {
+        const fileLocation = await this.s3UploaderService.uploadFile(file);
+
+        await openingCandidateNoteFileRepository.save({
+          name: file.originalname,
+          location: fileLocation,
+          note,
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    });
+  }
+
+  async addCandidateSchedule(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateId: number,
+    data: {
+      type: string;
+      start_date: string;
+      end_date: string;
+      assessment_id?: number;
+    },
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    const candidate = await this.openingCandidateRepository.findOne({
+      where: { id: candidateId },
+      relations: { schedules: true },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found.');
+    }
+
+    const hasPendingSchedule = candidate.schedules.find(
+      (s) => s.status === 'pending',
+    );
+
+    if (hasPendingSchedule) {
+      throw new ForbiddenException(
+        `Candidate already has a pending ${hasPendingSchedule.type} schedule.`,
+      );
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingCandidateScheduleRepository = entityManager.getRepository(
+        OpeningCandidateScheduleEntity,
+      );
+      const openingCandidateNoteRepository = entityManager.getRepository(
+        OpeningCandidateNoteEntity,
+      );
+      const assessmentRepository =
+        entityManager.getRepository(AssessmentEntity);
+
+      const openingCandidateAssessmentRepository = entityManager.getRepository(
+        OpeningCandidateAssessmentEntity,
+      );
+
+      const schedule = await openingCandidateScheduleRepository.save({
+        candidate,
+        type: data.type,
+        start_date: new Date(data.start_date),
+        end_date: new Date(data.end_date),
+      });
+
+      await openingCandidateNoteRepository.save({
+        candidate,
+        type: 'log',
+        data: {
+          status: `${data.type}-scheduled`,
+          message: `New schedule has been added to the candidate: ${data.type}.`,
+        },
+        owner: session.user,
+      });
+
+      if (data.type === 'assessment' && data.assessment_id) {
+        const assessment = await assessmentRepository.findOne({
+          where: { id: data.assessment_id },
+        });
+
+        if (!assessment) {
+          throw new NotFoundException('Assessment not found.');
+        }
+
+        await openingCandidateAssessmentRepository.save({
+          schedule,
+          assessment,
+        });
+      }
+    });
+
+    // TODO: google calendar integration
+  }
+
+  async cancelCandidateSchedule(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateId: number,
+    scheduleId: number,
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    const candidate = await this.openingCandidateRepository.findOne({
+      where: { id: candidateId },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found.');
+    }
+
+    const schedule = await this.openingCandidateScheduleRepository.findOne({
+      where: {
+        id: scheduleId,
+        candidate: { id: candidate.id },
+      },
+    });
+
+    if (!schedule) {
+      throw new NotFoundException('Schedule not found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const openingCandidateScheduleRepository = entityManager.getRepository(
+        OpeningCandidateScheduleEntity,
+      );
+
+      await openingCandidateScheduleRepository.update(
+        { id: schedule.id },
+        { status: 'canceled' },
+      );
+
+      if (schedule.type === 'assessment') {
+        const openingCandidateAssessmentRepository =
+          entityManager.getRepository(OpeningCandidateAssessmentEntity);
+
+        await openingCandidateAssessmentRepository.delete({
+          schedule: { id: schedule.id },
+        });
+      }
+    });
+
+    // TODO: google calendar integration
+  }
+
+  async finishCandidateSchedule(
+    session: TokenEntity,
+    pipelineId: number,
+    candidateId: number,
+    scheduleId: number,
+  ) {
+    const activePipeline = await this.openingPipelineRepository.findOne({
+      where: {
+        id: pipelineId,
+        finished_at: IsNull(),
+      },
+    });
+
+    if (!activePipeline) {
+      throw new ForbiddenException('No active pipeline found.');
+    }
+
+    const candidate = await this.openingCandidateRepository.findOne({
+      where: { id: candidateId },
+    });
+
+    if (!candidate) {
+      throw new NotFoundException('Candidate not found.');
+    }
+
+    const schedule = await this.openingCandidateScheduleRepository.findOne({
+      where: {
+        id: scheduleId,
+        candidate: { id: candidate.id },
+      },
+    });
+
+    if (!schedule) {
+      throw new NotFoundException('Schedule not found.');
+    }
+
+    await this.openingCandidateScheduleRepository.update(
+      { id: schedule.id },
+      { status: 'finished' },
+    );
+  }
+}

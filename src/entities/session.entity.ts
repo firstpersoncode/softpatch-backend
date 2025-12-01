@@ -7,15 +7,10 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { UserEntity } from './user.entity';
-import { AuthEntity } from './auth.entity';
-import { AdminEntity } from './admin/admin.entity';
-import { AgencyEntity } from './agency/agency.entity';
-import { DeveloperEntity } from './developer/developer.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { ClientEntity } from './client/client.entity';
 
 @Entity({ name: 'sessions' })
 export class SessionEntity {
@@ -28,16 +23,11 @@ export class SessionEntity {
   @Column({ type: 'timestamp with time zone', nullable: true })
   signed_at: Date;
 
-  @OneToOne(() => AuthEntity, (auth) => auth.session, {
-    nullable: true,
-  })
-  auth: AuthEntity;
-
   @OneToOne(() => UserEntity, (user) => user.session, {
     onDelete: 'CASCADE',
   })
   @JoinColumn()
-  user: UserEntity<AdminEntity | AgencyEntity | DeveloperEntity | ClientEntity>;
+  user: UserEntity;
 }
 
 @Injectable()
