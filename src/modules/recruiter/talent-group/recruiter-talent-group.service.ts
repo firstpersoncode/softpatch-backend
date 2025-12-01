@@ -67,6 +67,7 @@ export class RecruiterTalentGroupService {
       .leftJoinAndSelect('talent.profile', 'profile')
       .leftJoinAndSelect('talent.skills', 'skills')
       .leftJoinAndSelect('talent.experiences', 'experiences')
+      .leftJoinAndSelect('talent.resumes', 'resumes')
       .leftJoinAndSelect('skills.frameworks', 'frameworks')
       .leftJoinAndSelect('skills.assessments', 'assessments')
       .orderBy('user.last_login_at', 'DESC');
@@ -187,6 +188,7 @@ export class RecruiterTalentGroupService {
       .leftJoinAndSelect('talent.profile', 'profile')
       .leftJoinAndSelect('talent.skills', 'skills')
       .leftJoinAndSelect('talent.experiences', 'experiences')
+      .leftJoinAndSelect('talent.resumes', 'resumes')
       .leftJoinAndSelect('skills.frameworks', 'frameworks')
       .leftJoinAndSelect('skills.assessments', 'assessments')
       .where('talent_group.recruiterId = :recruiterId', {
