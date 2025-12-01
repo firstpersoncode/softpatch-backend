@@ -4,7 +4,6 @@ import {
   Column,
   CreateDateColumn,
   OneToOne,
-  OneToMany,
   UpdateDateColumn,
 } from 'typeorm';
 import { SessionEntity } from './session.entity';
@@ -12,7 +11,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { NotificationEntity } from './notification.entity';
 import { TalentEntity } from './talent/talent.entity';
 import { RecruiterEntity } from './recruiter/recruiter.entity';
 
@@ -62,9 +60,6 @@ export class UserEntity<EntityType = any> {
 
   @OneToOne(() => SessionEntity, (session) => session.user)
   session: SessionEntity;
-
-  @OneToMany(() => NotificationEntity, (notification) => notification.user)
-  notifications: NotificationEntity[];
 
   @OneToOne(() => TalentEntity, (talent) => talent.user, { nullable: true })
   talent: TalentEntity;

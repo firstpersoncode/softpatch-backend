@@ -2,12 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ORMConfig } from '../../../orm.config';
 import { AppController, HealthController } from './app.controller';
-import { AdminModule } from '../admin/admin.module';
-import { AgencyModule } from '../agency/agency.module';
-import { DeveloperModule } from '../developer/developer.module';
 import { FrameworkModule } from '../framework/framework.module';
-import { ClientModule } from '../client/client.module';
-import { SchedulerModule } from '../scheduler/scheduler.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
@@ -25,12 +20,7 @@ import { OpeningModule } from '../opening/opening.module';
     OpeningModule,
     TalentModule,
     RecruiterModule,
-    ClientModule,
-    AdminModule,
-    AgencyModule,
-    DeveloperModule,
     FrameworkModule,
-    SchedulerModule,
     // Rate limiting configuration
     ThrottlerModule.forRoot([
       {
