@@ -2,7 +2,6 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { RecruiterService } from '../recruiter.service';
 import { TokenEntity } from 'src/entities/token.entity';
-import { In } from 'typeorm';
 import { TalentRepository } from 'src/entities/talent/talent.entity';
 import {
   RecruiterTalentGroupEntity,
@@ -77,7 +76,7 @@ export class RecruiterTalentGroupService {
 
     if (filters.skills) {
       queryBuilder.andWhere('frameworks.id IN (:...frameworkIds)', {
-        frameworkIds: In(filters.skills.split(',').map(Number)),
+        frameworkIds: filters.skills.split(',').map(Number),
       });
     }
 
