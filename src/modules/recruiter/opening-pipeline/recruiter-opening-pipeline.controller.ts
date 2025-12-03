@@ -19,11 +19,11 @@ import { TokenEntity } from 'src/entities/token.entity';
 import { MessageDto } from 'src/dtos/response.dtos';
 import { RecruiterOpeningPipelineService } from './recruiter-opening-pipeline.service';
 import { OpeningCandidateEntity } from 'src/entities/opening/opening_candidate.entity';
-import { OpeningCandidateLabelEntity } from 'src/entities/opening/opening_candidate_label.entity';
-import { RecruiterTalentGroupEntity } from 'src/entities/recruiter/recruiter_talent_group.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { OpeningCandidateScheduleEntity } from 'src/entities/opening/opening_candidate_schedule.entity';
 import { OpeningPipelineEntity } from 'src/entities/opening/opening_pipeline.entity';
+import { AgencyTalentGroupEntity } from 'src/entities/agency/agency_talent_group.entity';
+import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
 
 @Controller('api/recruiter/opening-pipeline')
 export class RecruiterOpeningPipelineController {
@@ -74,24 +74,11 @@ export class RecruiterOpeningPipelineController {
 
   @UserRole('recruiter')
   @UseGuards(SessionGuard, UserRoleGuard)
-  @Get(':id/labels')
-  async getOpeningPipelineLabels(
-    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-    @Param('id') pipelineId: string,
-  ): Promise<OpeningCandidateLabelEntity[]> {
-    return this.recruiterOpeningPipelineService.getOpeningPipelineLabels(
-      session,
-      Number(pipelineId),
-    );
-  }
-
-  @UserRole('recruiter')
-  @UseGuards(SessionGuard, UserRoleGuard)
   @Get(':id/groups')
   async getOpeningPipelineGroups(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Param('id') pipelineId: string,
-  ): Promise<RecruiterTalentGroupEntity[]> {
+  ): Promise<AgencyTalentGroupEntity[]> {
     return this.recruiterOpeningPipelineService.getOpeningPipelineGroups(
       session,
       Number(pipelineId),
@@ -104,6 +91,7 @@ export class RecruiterOpeningPipelineController {
   @UseGuards(SessionGuard, UserRoleGuard)
   @Post()
   async createOpeningPipeline(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Body()
     opening: {
       id: number;
@@ -111,7 +99,10 @@ export class RecruiterOpeningPipelineController {
       end_date?: string;
     },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.createOpeningPipeline(opening);
+    await this.recruiterOpeningPipelineService.createOpeningPipeline(
+      session,
+      opening,
+    );
     return { message: 'Opening Pipeline created successfully.' };
   }
 
@@ -223,7 +214,7 @@ export class RecruiterOpeningPipelineController {
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Param('id') pipelineId: string,
     @Param('candidateId') candidateId: string,
-    @Body() body: { labels: OpeningCandidateLabelEntity[] },
+    @Body() body: { labels: AgencyLabelEntity[] },
   ): Promise<MessageDto> {
     await this.recruiterOpeningPipelineService.updateCandidateLabels(
       session,
@@ -241,7 +232,7 @@ export class RecruiterOpeningPipelineController {
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Param('id') pipelineId: string,
     @Param('candidateId') candidateId: string,
-    @Body() body: { groups: RecruiterTalentGroupEntity[] },
+    @Body() body: { groups: AgencyTalentGroupEntity[] },
   ): Promise<MessageDto> {
     await this.recruiterOpeningPipelineService.updateCandidateGroups(
       session,

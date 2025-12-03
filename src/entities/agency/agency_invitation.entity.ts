@@ -9,11 +9,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { CompanyEntity } from './company.entity';
 import { UserEntity } from '../user.entity';
+import { AgencyEntity } from './agency.entity';
 
-@Entity({ name: 'company_invitations' })
-export class CompanyInvitationEntity {
+@Entity({ name: 'agency_invitations' })
+export class AgencyInvitationEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -23,10 +23,10 @@ export class CompanyInvitationEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
-  @ManyToOne(() => CompanyEntity, {
+  @ManyToOne(() => AgencyEntity, {
     onDelete: 'CASCADE',
   })
-  company: CompanyEntity;
+  agency: AgencyEntity;
 
   @ManyToOne(() => UserEntity, {
     onDelete: 'CASCADE',
@@ -40,21 +40,21 @@ export class CompanyInvitationEntity {
 }
 
 @Injectable()
-export class CompanyInvitationRepository extends TransactionalRepository<
-  CompanyInvitationEntity,
-  CompanyInvitationRepository
+export class AgencyInvitationRepository extends TransactionalRepository<
+  AgencyInvitationEntity,
+  AgencyInvitationRepository
 > {
   constructor(
-    @InjectRepository(CompanyInvitationEntity)
-    repository: Repository<CompanyInvitationEntity>,
+    @InjectRepository(AgencyInvitationEntity)
+    repository: Repository<AgencyInvitationEntity>,
   ) {
-    super(CompanyInvitationEntity, repository);
+    super(AgencyInvitationEntity, repository);
   }
 
-  transactional(entityManager: EntityManager): CompanyInvitationRepository {
+  transactional(entityManager: EntityManager): AgencyInvitationRepository {
     return this.fromEntityManager(
       entityManager,
-      (repository) => new CompanyInvitationRepository(repository),
+      (repository) => new AgencyInvitationRepository(repository),
     );
   }
 }

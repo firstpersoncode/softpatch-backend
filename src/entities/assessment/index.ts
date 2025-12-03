@@ -4,10 +4,6 @@ import {
   AssessmentFileRepository,
 } from './assessment_file.entity';
 import {
-  AssessmentLabelEntity,
-  AssessmentLabelRepository,
-} from './assessment_label.entity';
-import {
   AssessmentQuestionEntity,
   AssessmentQuestionRepository,
 } from './assessment_question.entity';
@@ -20,7 +16,6 @@ export const assessmentEntities = [
   AssessmentEntity,
   AssessmentTaskEntity,
   AssessmentQuestionEntity,
-  AssessmentLabelEntity,
   AssessmentFileEntity,
 ];
 
@@ -28,6 +23,5 @@ export const assessmentRepositories = [
   AssessmentRepository,
   AssessmentTaskRepository,
   AssessmentQuestionRepository,
-  AssessmentLabelRepository,
   AssessmentFileRepository,
 ];

@@ -12,7 +12,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { RecruiterProfileEntity } from './recruiter_profile.entity';
-import { CompanyMemberEntity } from '../company/company_member.entity';
+import { AgencyMemberEntity } from '../agency/agency_member.entity';
 
 @Entity({ name: 'recruiters' })
 export class RecruiterEntity {
@@ -27,8 +27,8 @@ export class RecruiterEntity {
   })
   profile: RecruiterProfileEntity;
 
-  @OneToMany(() => CompanyMemberEntity, (member) => member.recruiter)
-  companies: CompanyMemberEntity[];
+  @OneToMany(() => AgencyMemberEntity, (member) => member.recruiter)
+  agencies: AgencyMemberEntity[];
 
   @OneToOne(() => UserEntity, (user) => user.recruiter, {
     onDelete: 'CASCADE',

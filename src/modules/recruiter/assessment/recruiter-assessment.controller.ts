@@ -23,7 +23,6 @@ import {
   AssessmentFiltersDto,
 } from './recruiter-assessment.service';
 import { AssessmentEntity } from 'src/entities/assessment/assessment.entity';
-import { AssessmentLabelEntity } from 'src/entities/assessment/assessment_label.entity';
 import { FilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('api/recruiter/assessment')
@@ -50,15 +49,6 @@ export class RecruiterAssessmentController {
     @Query() filters: AssessmentFiltersDto,
   ): Promise<number> {
     return this.recruiterAssessmentService.countAssessments(session, filters);
-  }
-
-  @UserRole('recruiter')
-  @UseGuards(SessionGuard, UserRoleGuard)
-  @Get('labels')
-  async getAssessmentLabels(
-    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-  ): Promise<AssessmentLabelEntity[]> {
-    return this.recruiterAssessmentService.getAssessmentLabels(session);
   }
 
   @UserRole('recruiter')

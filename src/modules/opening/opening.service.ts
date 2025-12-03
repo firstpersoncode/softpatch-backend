@@ -66,6 +66,7 @@ export class OpeningService {
       .leftJoinAndSelect('opening.frameworks', 'frameworks')
       .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
       .leftJoinAndSelect('opening.company', 'company')
+      .leftJoinAndSelect('company.profile', 'company_profile')
       .leftJoinAndSelect('opening.pipelines', 'pipelines')
       .where('pipelines.id IS NOT NULL')
       .andWhere('pipelines.finished_at IS NULL');
@@ -102,7 +103,7 @@ export class OpeningService {
 
     if (filters.search) {
       queryBuilder.andWhere(
-        '(opening.title ILIKE :search OR company.name ILIKE :search OR frameworks.name ILIKE :search OR optional_frameworks.name ILIKE :search)',
+        '(opening.title ILIKE :search OR company_profile.name ILIKE :search OR frameworks.name ILIKE :search OR optional_frameworks.name ILIKE :search)',
         {
           search: `%${filters.search}%`,
         },
@@ -140,6 +141,7 @@ export class OpeningService {
       .leftJoinAndSelect('opening.frameworks', 'frameworks')
       .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
       .leftJoinAndSelect('opening.company', 'company')
+      .leftJoinAndSelect('company.profile', 'company_profile')
       .leftJoin('opening.pipelines', 'pipelines')
       .where('pipelines.id IS NOT NULL')
       .andWhere('pipelines.finished_at IS NULL');
@@ -176,7 +178,7 @@ export class OpeningService {
 
     if (filters.search) {
       queryBuilder.andWhere(
-        '(opening.title ILIKE :search OR company.name ILIKE :search OR frameworks.name ILIKE :search OR optional_frameworks.name ILIKE :search)',
+        '(opening.title ILIKE :search OR company_profile.name ILIKE :search OR frameworks.name ILIKE :search OR optional_frameworks.name ILIKE :search)',
         {
           search: `%${filters.search}%`,
         },
@@ -200,7 +202,9 @@ export class OpeningService {
           },
         },
         labels: true,
-        company: true,
+        company: {
+          profile: true,
+        },
       },
     });
 

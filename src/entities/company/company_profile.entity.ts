@@ -4,22 +4,34 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
-  ManyToOne,
+  OneToOne,
+  JoinColumn,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { CompanyEntity } from './company.entity';
-import { RecruiterEntity } from '../recruiter/recruiter.entity';
 
-@Entity({ name: 'company_members' })
-export class CompanyMemberEntity {
+@Entity({ name: 'company_profiles' })
+export class CompanyProfileEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
   @Column({ nullable: true })
-  role: string;
+  name: string;
+
+  @Column({ nullable: true })
+  website: string;
+
+  @Column({ nullable: true })
+  email: string;
+
+  @Column({ nullable: true })
+  address: string;
+
+  @Column({ nullable: true })
+  country: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
@@ -27,33 +39,29 @@ export class CompanyMemberEntity {
   @UpdateDateColumn({ type: 'timestamp with time zone', nullable: true })
   updated_at: Date;
 
-  @ManyToOne(() => CompanyEntity, (company) => company.members, {
+  @OneToOne(() => CompanyEntity, (company) => company.profile, {
     onDelete: 'CASCADE',
   })
+  @JoinColumn()
   company: CompanyEntity;
-
-  @ManyToOne(() => RecruiterEntity, (recruiter) => recruiter.companies, {
-    onDelete: 'CASCADE',
-  })
-  recruiter: RecruiterEntity;
 }
 
 @Injectable()
-export class CompanyMemberRepository extends TransactionalRepository<
-  CompanyMemberEntity,
-  CompanyMemberRepository
+export class CompanyProfileRepository extends TransactionalRepository<
+  CompanyProfileEntity,
+  CompanyProfileRepository
 > {
   constructor(
-    @InjectRepository(CompanyMemberEntity)
-    repository: Repository<CompanyMemberEntity>,
+    @InjectRepository(CompanyProfileEntity)
+    repository: Repository<CompanyProfileEntity>,
   ) {
-    super(CompanyMemberEntity, repository);
+    super(CompanyProfileEntity, repository);
   }
 
-  transactional(entityManager: EntityManager): CompanyMemberRepository {
+  transactional(entityManager: EntityManager): CompanyProfileRepository {
     return this.fromEntityManager(
       entityManager,
-      (repository) => new CompanyMemberRepository(repository),
+      (repository) => new CompanyProfileRepository(repository),
     );
   }
 }

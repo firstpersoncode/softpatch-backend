@@ -22,8 +22,7 @@ import {
   TalentGroupFiltersDto,
 } from './recruiter-talent-group.service';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
-import { RecruiterTalentGroupEntity } from 'src/entities/recruiter/recruiter_talent_group.entity';
-import { RecruiterTalentGroupLabelEntity } from 'src/entities/recruiter/recruiter_talent_group_label.entity';
+import { AgencyTalentGroupEntity } from 'src/entities/agency/agency_talent_group.entity';
 @Controller('api/recruiter/talent-group')
 export class RecruiterTalentGroupController {
   constructor(
@@ -36,7 +35,7 @@ export class RecruiterTalentGroupController {
   async getTalentGroups(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Query() filters: TalentGroupFiltersDto,
-  ): Promise<RecruiterTalentGroupEntity[]> {
+  ): Promise<AgencyTalentGroupEntity[]> {
     return this.recruiterTalentGroupService.getTalentGroups(session, filters);
   }
 
@@ -48,15 +47,6 @@ export class RecruiterTalentGroupController {
     @Query() filters: TalentGroupFiltersDto,
   ): Promise<number> {
     return this.recruiterTalentGroupService.countTalentGroups(session, filters);
-  }
-
-  @UserRole('recruiter')
-  @UseGuards(SessionGuard, UserRoleGuard)
-  @Get('labels')
-  async getTalentGroupLabels(
-    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-  ): Promise<RecruiterTalentGroupLabelEntity[]> {
-    return this.recruiterTalentGroupService.getTalentGroupLabels(session);
   }
 
   @UserRole('recruiter')

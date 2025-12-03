@@ -16,10 +16,7 @@ import {
 } from 'src/entities/opening/opening_pipeline.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { ILike, In, IsNull } from 'typeorm';
-import {
-  OpeningLabelEntity,
-  OpeningLabelRepository,
-} from 'src/entities/opening/opening_label.entity';
+import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
 
 export class OpeningDto {
   id?: number;
@@ -38,7 +35,7 @@ export class OpeningDto {
   years_of_experience: number;
   start_date: Date;
   end_date?: Date;
-  labels?: OpeningLabelEntity[];
+  labels?: AgencyLabelEntity[];
 }
 
 export class OpeningFiltersDto {
@@ -62,7 +59,6 @@ export class RecruiterOpeningService {
     private readonly openingRepository: OpeningRepository,
     private readonly openingPipelineRepository: OpeningPipelineRepository,
     private readonly entityTransactionService: EntityTransactionService,
-    private readonly openingLabelRepository: OpeningLabelRepository,
   ) {}
 
   async getOpenings(session: TokenEntity, filters: OpeningFiltersDto) {
@@ -72,6 +68,10 @@ export class RecruiterOpeningService {
     const sortBy = filters.sortBy || 'created_at';
 
     const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedAgency = recruiter.agency;
+
+    if (!selectedAgency) return [];
 
     const selectedCompany = recruiter.company;
 
@@ -85,9 +85,13 @@ export class RecruiterOpeningService {
       .leftJoinAndSelect('opening.company', 'company')
       .leftJoinAndSelect('opening.pipelines', 'pipelines')
       .leftJoinAndSelect('pipelines.candidates', 'candidates')
-      .where('opening.company.id = :companyId', {
-        companyId: selectedCompany.id,
-      });
+      .where(
+        'opening.agency.id = :agencyId AND opening.company.id = :companyId',
+        {
+          agencyId: selectedAgency.id,
+          companyId: selectedCompany.id,
+        },
+      );
 
     if (filters.labels) {
       const labels = filters.labels.split(',').map(Number);
@@ -193,11 +197,16 @@ export class RecruiterOpeningService {
 
     const recruiter = await this.recruiterService.getEntity(session);
 
+    const selectedAgency = recruiter.agency;
+
+    if (!selectedAgency) return 0;
+
     const selectedCompany = recruiter.company;
 
     if (!selectedCompany) return 0;
 
     const where = {
+      agency: { id: selectedAgency.id },
       company: { id: selectedCompany.id },
     };
 
@@ -274,33 +283,24 @@ export class RecruiterOpeningService {
     return { ...opening, pipelines: currentPipeline ? [currentPipeline] : [] };
   }
 
-  async getOpeningLabels(session: TokenEntity) {
-    const recruiter = await this.recruiterService.getEntity(session);
-
-    const selectedCompany = recruiter.company;
-
-    if (!selectedCompany) return [];
-
-    const labels = await this.openingLabelRepository.find({
-      where: { company: { id: selectedCompany.id } },
-    });
-
-    return labels;
-  }
-
   async createOpening(session: TokenEntity, openingData: OpeningDto) {
     const recruiter = await this.recruiterService.getEntity(session);
-    const selectedCompany = recruiter.company;
-    if (!selectedCompany) {
-      throw new ForbiddenException(
-        'You must select a company before creating an opening.',
-      );
+
+    const selectedAgency = recruiter.agency;
+
+    if (!selectedAgency) {
+      throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedCompany as any).member.role !== 'owner') {
+    if ((selectedAgency as any).member.role !== 'owner') {
       throw new ForbiddenException(
         'You do not have permission to create an opening.',
       );
+    }
+
+    const selectedCompany = recruiter.company;
+    if (!selectedCompany) {
+      throw new ForbiddenException('You must select a company.');
     }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
@@ -308,19 +308,19 @@ export class RecruiterOpeningService {
       const openingPipelineRepository = entityManager.getRepository(
         OpeningPipelineEntity,
       );
-      const openingLabelRepository =
-        entityManager.getRepository(OpeningLabelEntity);
+      const agencyLabelRepository =
+        entityManager.getRepository(AgencyLabelEntity);
 
-      const labels: OpeningLabelEntity[] =
+      const labels: AgencyLabelEntity[] =
         openingData.labels?.filter((l) => l.id) ?? [];
 
       let newLabels = openingData.labels?.filter((l) => !l.id) ?? [];
 
       if (newLabels.length > 0) {
-        newLabels = await openingLabelRepository.save(
+        newLabels = await agencyLabelRepository.save(
           newLabels.map((l) => ({
             name: l.name,
-            company: selectedCompany,
+            agency: selectedAgency,
           })),
         );
         labels.push(...newLabels);
@@ -343,6 +343,7 @@ export class RecruiterOpeningService {
         years_of_experience: openingData.years_of_experience,
         labels,
         company: selectedCompany,
+        agency: selectedAgency,
       });
 
       // Create default pipeline for the opening
@@ -357,18 +358,22 @@ export class RecruiterOpeningService {
   async updateOpening(session: TokenEntity, openingData: OpeningDto) {
     const recruiter = await this.recruiterService.getEntity(session);
 
-    const selectedCompany = recruiter.company;
+    const selectedAgency = recruiter.agency;
 
-    if (!selectedCompany) {
-      throw new ForbiddenException(
-        'You must select a company before updating an opening.',
-      );
+    if (!selectedAgency) {
+      throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedCompany as any).member.role !== 'owner') {
+    if ((selectedAgency as any).member.role !== 'owner') {
       throw new ForbiddenException(
         'You do not have permission to update this opening.',
       );
+    }
+
+    const selectedCompany = recruiter.company;
+
+    if (!selectedCompany) {
+      throw new ForbiddenException('You must select a company.');
     }
 
     if (!openingData.id) {
@@ -378,6 +383,7 @@ export class RecruiterOpeningService {
     const opening = await this.openingRepository.findOne({
       where: {
         id: openingData.id,
+        agency: { id: selectedAgency.id },
         company: { id: selectedCompany.id },
       },
     });
@@ -391,19 +397,19 @@ export class RecruiterOpeningService {
       const openingPipelineRepository = entityManager.getRepository(
         OpeningPipelineEntity,
       );
-      const openingLabelRepository =
-        entityManager.getRepository(OpeningLabelEntity);
+      const agencyLabelRepository =
+        entityManager.getRepository(AgencyLabelEntity);
 
-      const labels: OpeningLabelEntity[] =
+      const labels: AgencyLabelEntity[] =
         openingData.labels?.filter((l) => l.id) ?? [];
 
       let newLabels = openingData.labels?.filter((l) => !l.id) ?? [];
 
       if (newLabels.length > 0) {
-        newLabels = await openingLabelRepository.save(
+        newLabels = await agencyLabelRepository.save(
           newLabels.map((l) => ({
             name: l.name,
-            company: selectedCompany,
+            agency: selectedAgency,
           })),
         );
         labels.push(...newLabels);
@@ -517,106 +523,31 @@ export class RecruiterOpeningService {
     });
   }
 
-  async createOpeningPipeline(openingData: OpeningDto) {
-    const opening = await this.openingRepository.findOne({
-      where: { id: openingData.id },
-    });
-
-    if (!opening) {
-      throw new NotFoundException('Opening not found.');
-    }
-
-    const hasActivePipeline = await this.openingPipelineRepository.findOne({
-      where: {
-        opening: { id: opening.id },
-        finished_at: IsNull(),
-      },
-    });
-
-    if (hasActivePipeline) {
-      throw new ForbiddenException(
-        'An active pipeline already exists for this opening.',
-      );
-    }
-
-    await this.openingPipelineRepository.save({
-      start_date: new Date(openingData.start_date),
-      end_date: openingData.end_date ? new Date(openingData.end_date) : null,
-      opening,
-    });
-  }
-
-  async finishOpeningPipeline(session: TokenEntity, openingId: number) {
-    const recruiter = await this.recruiterService.getEntity(session);
-
-    const selectedCompany = recruiter.company;
-
-    if (!selectedCompany) {
-      throw new ForbiddenException(
-        'You must select a company before finishing an opening.',
-      );
-    }
-
-    // if ((selectedCompany as any).member.role !== 'owner') {
-    //   throw new ForbiddenException(
-    //     'You do not have permission to finish this opening.',
-    //   );
-    // }
-
-    const opening = await this.openingRepository.findOne({
-      where: {
-        id: openingId,
-        company: { id: selectedCompany.id },
-      },
-      relations: {
-        pipelines: true,
-      },
-    });
-
-    if (!opening) {
-      throw new NotFoundException('Opening not found.');
-    }
-
-    const activePipeline = opening.pipelines.find(
-      (pipeline) => !pipeline.finished_at,
-    );
-
-    if (!activePipeline) {
-      throw new ForbiddenException(
-        'No active pipeline found for this opening.',
-      );
-    }
-
-    await this.openingPipelineRepository.update(
-      {
-        id: activePipeline.id,
-      },
-      {
-        finished_at: new Date(),
-      },
-    );
-  }
-
   async deleteOpening(session: TokenEntity, openingId: number) {
     const recruiter = await this.recruiterService.getEntity(session);
 
-    const selectedCompany = recruiter.company;
+    const selectedAgency = recruiter.agency;
 
-    if (!selectedCompany) {
-      throw new ForbiddenException(
-        'You must select a company before deleting an opening.',
-      );
+    if (!selectedAgency) {
+      throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedCompany as any).member.role !== 'owner') {
+    if ((selectedAgency as any).member.role !== 'owner') {
       throw new ForbiddenException(
         'You do not have permission to delete this opening.',
       );
     }
 
+    const selectedCompany = recruiter.company;
+
+    if (!selectedCompany) {
+      throw new ForbiddenException('You must select a company.');
+    }
+
     const opening = await this.openingRepository.findOne({
       where: {
         id: openingId,
+        agency: { id: selectedAgency.id },
         company: { id: selectedCompany.id },
       },
     });

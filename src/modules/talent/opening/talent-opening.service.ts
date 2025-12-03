@@ -39,7 +39,9 @@ export class TalentOpeningService {
       relations: {
         pipeline: {
           opening: {
-            company: true,
+            company: {
+              profile: true,
+            },
           },
         },
         notes: true,
@@ -85,7 +87,9 @@ export class TalentOpeningService {
         frameworks: true,
         optional_frameworks: true,
         pipelines: true,
-        company: true,
+        company: {
+          profile: true,
+        },
       },
     });
 

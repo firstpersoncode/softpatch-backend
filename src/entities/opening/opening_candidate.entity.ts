@@ -16,8 +16,8 @@ import { TransactionalRepository } from 'src/services/transactional-repository.s
 import { TalentEntity } from '../talent/talent.entity';
 import { OpeningPipelineEntity } from './opening_pipeline.entity';
 import { OpeningCandidateNoteEntity } from './opening_candidate_note.entity';
-import { OpeningCandidateLabelEntity } from './opening_candidate_label.entity';
 import { OpeningCandidateScheduleEntity } from './opening_candidate_schedule.entity';
+import { AgencyLabelEntity } from '../agency/agency_label.entity';
 
 @Entity({ name: 'opening_candidates' })
 export class OpeningCandidateEntity {
@@ -47,9 +47,9 @@ export class OpeningCandidateEntity {
   )
   schedules: OpeningCandidateScheduleEntity[];
 
-  @ManyToMany(() => OpeningCandidateLabelEntity, (label) => label.candidates)
+  @ManyToMany(() => AgencyLabelEntity)
   @JoinTable()
-  labels: OpeningCandidateLabelEntity[];
+  labels: AgencyLabelEntity[];
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

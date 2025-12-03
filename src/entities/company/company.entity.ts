@@ -1,36 +1,22 @@
 import {
   Entity,
   PrimaryGeneratedColumn,
-  Column,
   CreateDateColumn,
   UpdateDateColumn,
-  OneToMany,
+  ManyToOne,
+  OneToOne,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
-import { CompanyMemberEntity } from './company_member.entity';
+import { AgencyEntity } from '../agency/agency.entity';
+import { CompanyProfileEntity } from './company_profile.entity';
 
 @Entity({ name: 'companies' })
 export class CompanyEntity {
   @PrimaryGeneratedColumn()
   id: number;
-
-  @Column({ nullable: true })
-  name: string;
-
-  @Column({ nullable: true })
-  website: string;
-
-  @Column({ nullable: true })
-  email: string;
-
-  @Column({ nullable: true })
-  address: string;
-
-  @Column({ nullable: true })
-  country: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
@@ -38,8 +24,16 @@ export class CompanyEntity {
   @UpdateDateColumn({ type: 'timestamp with time zone', nullable: true })
   updated_at: Date;
 
-  @OneToMany(() => CompanyMemberEntity, (member) => member.company)
-  members: CompanyMemberEntity[];
+  @OneToOne(() => CompanyProfileEntity, (profile) => profile.company, {
+    nullable: true,
+  })
+  profile: CompanyProfileEntity;
+
+  @ManyToOne(() => AgencyEntity, (agency) => agency.companies, {
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
+  agency: AgencyEntity;
 }
 
 @Injectable()

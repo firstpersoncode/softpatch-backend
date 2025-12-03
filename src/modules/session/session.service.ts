@@ -9,6 +9,8 @@ import { MoreThan } from 'typeorm';
 import { generateOTP } from 'src/utils/helper';
 import { ResendService } from 'src/services/resend.service';
 import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { AgencyMemberEntity } from 'src/entities/agency/agency_member.entity';
 @Injectable()
 export class SessionService {
   constructor(
@@ -134,7 +136,19 @@ export class SessionService {
         } else if (body.role === 'recruiter') {
           const recruiterRepository =
             entityManager.getRepository(RecruiterEntity);
-          await recruiterRepository.save({ user });
+          const agencyRepository = entityManager.getRepository(AgencyEntity);
+          const agencyMemberRepository =
+            entityManager.getRepository(AgencyMemberEntity);
+
+          const defaultAgency = await agencyRepository.save({});
+
+          const recruiter = await recruiterRepository.save({ user });
+
+          await agencyMemberRepository.save({
+            agency: defaultAgency,
+            recruiter,
+            role: 'owner',
+          });
         }
       } else {
         await userRepository.update(

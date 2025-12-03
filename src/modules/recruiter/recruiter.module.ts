@@ -34,6 +34,9 @@ import {
 } from 'src/entities/assessment';
 import { RecruiterOpeningPipelineController } from './opening-pipeline/recruiter-opening-pipeline.controller';
 import { RecruiterOpeningPipelineService } from './opening-pipeline/recruiter-opening-pipeline.service';
+import { agencyEntities, agencyRepositories } from 'src/entities/agency';
+import { RecruiterAgencyController } from './agency/recruiter-agency.controller';
+import { RecruiterAgencyService } from './agency/recruiter-agency.service';
 
 const ENTITIES = [
   UserEntity,
@@ -41,6 +44,7 @@ const ENTITIES = [
   FrameworkEntity,
   ...talentEntities,
   ...recruiterEntities,
+  ...agencyEntities,
   ...companyEntities,
   ...openingEntities,
   ...assessmentEntities,
@@ -51,6 +55,7 @@ const REPOSITORIES = [
   FrameworkRepository,
   ...talentRepositories,
   ...recruiterRepositories,
+  ...agencyRepositories,
   ...companyRepositories,
   ...openingRepositories,
   ...assessmentRepositories,
@@ -58,6 +63,7 @@ const REPOSITORIES = [
 const SERVICES = [
   RecruiterService,
   RecruiterProfileService,
+  RecruiterAgencyService,
   RecruiterCompanyService,
   RecruiterOpeningService,
   RecruiterTalentGroupService,
@@ -74,6 +80,7 @@ const ADD_ONS = [
 @Module({
   controllers: [
     RecruiterController,
+    RecruiterAgencyController,
     RecruiterCompanyController,
     RecruiterOpeningController,
     RecruiterTalentGroupController,

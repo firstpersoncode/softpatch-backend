@@ -7,12 +7,9 @@ import {
   AssessmentEntity,
   AssessmentRepository,
 } from 'src/entities/assessment/assessment.entity';
-import {
-  AssessmentLabelEntity,
-  AssessmentLabelRepository,
-} from 'src/entities/assessment/assessment_label.entity';
 import { AssessmentFileEntity } from 'src/entities/assessment/assessment_file.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
+import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
 
 export class AssessmentDto {
   id?: number;
@@ -21,7 +18,7 @@ export class AssessmentDto {
   level: string;
   min_score?: number;
   frameworks: any[];
-  labels?: AssessmentLabelEntity[];
+  labels?: AgencyLabelEntity[];
   should_update_file?: boolean;
 }
 
@@ -42,7 +39,6 @@ export class RecruiterAssessmentService {
     private readonly recruiterService: RecruiterService,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly recruiterAssessmentRepository: AssessmentRepository,
-    private readonly recruiterAssessmentLabelRepository: AssessmentLabelRepository,
     private readonly s3UploaderService: S3UploaderService,
   ) {}
 
@@ -54,8 +50,12 @@ export class RecruiterAssessmentService {
 
     const recruiter = await this.recruiterService.getEntity(session);
 
+    const selectedAgency = recruiter.agency;
+    if (!selectedAgency) return [];
+
     let where: any = {
-      recruiter: { id: recruiter.id },
+      type: 'agency-assessment',
+      agency: { id: selectedAgency.id },
     };
 
     if (filters.labels) {
@@ -100,8 +100,12 @@ export class RecruiterAssessmentService {
   async countAssessments(session: TokenEntity, filters: AssessmentFiltersDto) {
     const recruiter = await this.recruiterService.getEntity(session);
 
+    const selectedAgency = recruiter.agency;
+    if (!selectedAgency) return 0;
+
     let where: any = {
-      recruiter: { id: recruiter.id },
+      type: 'agency-assessment',
+      agency: { id: selectedAgency.id },
     };
 
     if (filters.labels) {
@@ -134,23 +138,16 @@ export class RecruiterAssessmentService {
     return count;
   }
 
-  async getAssessmentLabels(session: TokenEntity) {
-    const recruiter = await this.recruiterService.getEntity(session);
-
-    const labels = await this.recruiterAssessmentLabelRepository.find({
-      where: { recruiter: { id: recruiter.id } },
-    });
-
-    return labels;
-  }
-
   async getAssessmentById(session: TokenEntity, assessmentId: number) {
     const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedAgency = recruiter.agency;
+    if (!selectedAgency) return null;
 
     const assessment = await this.recruiterAssessmentRepository.findOne({
       where: {
         id: assessmentId,
-        recruiter: { id: recruiter.id },
+        agency: { id: selectedAgency.id },
       },
       relations: {
         labels: true,
@@ -168,23 +165,34 @@ export class RecruiterAssessmentService {
 
   async createAssessment(session: TokenEntity, assessmentData: AssessmentDto) {
     const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedAgency = recruiter.agency;
+    if (!selectedAgency) {
+      throw new NotFoundException('No agency selected.');
+    }
+
+    const isOwner = (selectedAgency as any).member.role === 'owner';
+
+    if (!isOwner) {
+      throw new NotFoundException('You do not have permission.');
+    }
+
     return this.entityTransactionService.transaction(async (entityManager) => {
       const recruiterAssessmentRepository =
         entityManager.getRepository(AssessmentEntity);
-      const recruiterAssessmentLabelRepository = entityManager.getRepository(
-        AssessmentLabelEntity,
-      );
+      const agencyLabelRepository =
+        entityManager.getRepository(AgencyLabelEntity);
 
-      const labels: AssessmentLabelEntity[] =
+      const labels: AgencyLabelEntity[] =
         assessmentData.labels?.filter((l) => l.id) ?? [];
 
       let newLabels = assessmentData.labels?.filter((l) => !l.id) ?? [];
 
       if (newLabels.length > 0) {
-        newLabels = await recruiterAssessmentLabelRepository.save(
+        newLabels = await agencyLabelRepository.save(
           newLabels.map((l) => ({
             name: l.name,
-            recruiter,
+            agency: selectedAgency,
           })),
         );
         labels.push(...newLabels);
@@ -196,8 +204,8 @@ export class RecruiterAssessmentService {
         level: assessmentData.level,
         min_score: assessmentData.min_score,
         frameworks: assessmentData.frameworks,
-        type: 'recruiter-assessment',
-        recruiter,
+        type: 'agency-assessment',
+        agency: selectedAgency,
         labels,
       });
 
@@ -208,11 +216,22 @@ export class RecruiterAssessmentService {
   async updateAssessment(session: TokenEntity, assessmentData: AssessmentDto) {
     const recruiter = await this.recruiterService.getEntity(session);
 
+    const selectedAgency = recruiter.agency;
+    if (!selectedAgency) {
+      throw new NotFoundException('No agency selected.');
+    }
+
+    const isOwner = (selectedAgency as any).member.role === 'owner';
+
+    if (!isOwner) {
+      throw new NotFoundException('You do not have permission.');
+    }
+
     const existingAssessment = await this.recruiterAssessmentRepository.findOne(
       {
         where: {
           id: assessmentData.id,
-          recruiter: { id: recruiter.id },
+          agency: { id: selectedAgency.id },
         },
       },
     );
@@ -224,20 +243,19 @@ export class RecruiterAssessmentService {
     return this.entityTransactionService.transaction(async (entityManager) => {
       const recruiterAssessmentRepository =
         entityManager.getRepository(AssessmentEntity);
-      const recruiterAssessmentLabelRepository = entityManager.getRepository(
-        AssessmentLabelEntity,
-      );
+      const agencyLabelRepository =
+        entityManager.getRepository(AgencyLabelEntity);
 
-      const labels: AssessmentLabelEntity[] =
+      const labels: AgencyLabelEntity[] =
         assessmentData.labels?.filter((l) => l.id) ?? [];
 
       let newLabels = assessmentData.labels?.filter((l) => !l.id) ?? [];
 
       if (newLabels.length > 0) {
-        newLabels = await recruiterAssessmentLabelRepository.save(
+        newLabels = await agencyLabelRepository.save(
           newLabels.map((l) => ({
             name: l.name,
-            recruiter,
+            agency: selectedAgency,
           })),
         );
         labels.push(...newLabels);
@@ -259,9 +277,9 @@ export class RecruiterAssessmentService {
         level: assessmentData.level,
         min_score: assessmentData.min_score,
         frameworks: assessmentData.frameworks,
-        type: 'recruiter-assessment',
+        type: 'agency-assessment',
         labels,
-        recruiter,
+        agency: selectedAgency,
       });
 
       return updatedAssessment;
@@ -271,11 +289,22 @@ export class RecruiterAssessmentService {
   async deleteAssessment(session: TokenEntity, assessmentId: number) {
     const recruiter = await this.recruiterService.getEntity(session);
 
+    const selectedAgency = recruiter.agency;
+    if (!selectedAgency) {
+      throw new NotFoundException('No agency selected.');
+    }
+
+    const isOwner = (selectedAgency as any).member.role === 'owner';
+
+    if (!isOwner) {
+      throw new NotFoundException('You do not have permission.');
+    }
+
     const existingAssessment = await this.recruiterAssessmentRepository.findOne(
       {
         where: {
           id: assessmentId,
-          recruiter: { id: recruiter.id },
+          agency: { id: selectedAgency.id },
         },
       },
     );
@@ -296,11 +325,22 @@ export class RecruiterAssessmentService {
   ) {
     const recruiter = await this.recruiterService.getEntity(session);
 
+    const selectedAgency = recruiter.agency;
+    if (!selectedAgency) {
+      throw new NotFoundException('No agency selected.');
+    }
+
+    const isOwner = (selectedAgency as any).member.role === 'owner';
+
+    if (!isOwner) {
+      throw new NotFoundException('You do not have permission.');
+    }
+
     const existingAssessment = await this.recruiterAssessmentRepository.findOne(
       {
         where: {
           id: assessmentId,
-          recruiter: { id: recruiter.id },
+          agency: { id: selectedAgency.id },
         },
       },
     );

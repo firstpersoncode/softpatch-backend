@@ -1,0 +1,122 @@
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+export class Agency1764727159552 implements MigrationInterface {
+    name = 'Agency1764727159552'
+
+    public async up(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`ALTER TABLE "opening_labels" DROP CONSTRAINT "FK_9967e8047849e6e6493cfb84831"`);
+        await queryRunner.query(`ALTER TABLE "assessments" DROP CONSTRAINT "FK_fcef8974efa030ed9de93164454"`);
+        await queryRunner.query(`ALTER TABLE "openings_labels_opening_labels" DROP CONSTRAINT "FK_6b44f40804ef0585392ab91c146"`);
+        await queryRunner.query(`ALTER TABLE "assessments" RENAME COLUMN "recruiterId" TO "agencyId"`);
+        await queryRunner.query(`CREATE TABLE "agency_members" ("id" SERIAL NOT NULL, "role" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now(), "agencyId" integer, CONSTRAINT "PK_868eae9a18f43f0a9a810bfe981" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "company_profiles" ("id" SERIAL NOT NULL, "name" character varying, "website" character varying, "email" character varying, "address" character varying, "country" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now(), "companyId" integer, CONSTRAINT "REL_68afa1bcfc34dad2990f32c7f7" UNIQUE ("companyId"), CONSTRAINT "PK_1980200b310bd1e2ac86aa1ae4a" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "agencies" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "description" character varying, "location" character varying, "timezone" character varying, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now(), CONSTRAINT "PK_8ab1f1f53f56c8255b0d7e68b28" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "agency_talents" ("id" SERIAL NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "talentId" integer, "groupId" integer, "agencyId" integer, CONSTRAINT "PK_04dc487c8bcb090d13c8961c8d6" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "agency_talent_groups" ("id" SERIAL NOT NULL, "name" character varying NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now(), "agencyId" integer, CONSTRAINT "PK_fda3f9058d60c3bfe6fedfce75f" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "agency_invitations" ("id" SERIAL NOT NULL, "role" character varying NOT NULL DEFAULT 'member', "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "agencyId" integer, "senderId" integer, "recipientId" integer, CONSTRAINT "PK_7f31018b02fe1281c43a14612b0" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "agency_members_recruiter_recruiters" ("agencyMembersId" integer NOT NULL, "recruitersId" integer NOT NULL, CONSTRAINT "PK_01a316075ccee2cd59bc189ff77" PRIMARY KEY ("agencyMembersId", "recruitersId"))`);
+        await queryRunner.query(`CREATE INDEX "IDX_4af2125b72d3918573ebd6e360" ON "agency_members_recruiter_recruiters" ("agencyMembersId") `);
+        await queryRunner.query(`CREATE INDEX "IDX_288d1e5752cd8e82693bd704e0" ON "agency_members_recruiter_recruiters" ("recruitersId") `);
+        await queryRunner.query(`CREATE TABLE "assessments_labels_opening_labels" ("assessmentsId" integer NOT NULL, "openingLabelsId" integer NOT NULL, CONSTRAINT "PK_458efdf86fbf57d8b6b81c1ac96" PRIMARY KEY ("assessmentsId", "openingLabelsId"))`);
+        await queryRunner.query(`CREATE INDEX "IDX_852241a29f6af16b2e7bed3bba" ON "assessments_labels_opening_labels" ("assessmentsId") `);
+        await queryRunner.query(`CREATE INDEX "IDX_c83a14a8f171b325c3df98da8e" ON "assessments_labels_opening_labels" ("openingLabelsId") `);
+        await queryRunner.query(`CREATE TABLE "opening_candidates_labels_opening_labels" ("openingCandidatesId" integer NOT NULL, "openingLabelsId" integer NOT NULL, CONSTRAINT "PK_3e36d4e81920c326bfeb3156c26" PRIMARY KEY ("openingCandidatesId", "openingLabelsId"))`);
+        await queryRunner.query(`CREATE INDEX "IDX_bcb5491069032ae3fce33a866e" ON "opening_candidates_labels_opening_labels" ("openingCandidatesId") `);
+        await queryRunner.query(`CREATE INDEX "IDX_514cf177d3e46eb571168194c3" ON "opening_candidates_labels_opening_labels" ("openingLabelsId") `);
+        await queryRunner.query(`CREATE TABLE "agency_talent_groups_labels_opening_labels" ("agencyTalentGroupsId" integer NOT NULL, "openingLabelsId" integer NOT NULL, CONSTRAINT "PK_2d599ea6f82d94567a6f63df00c" PRIMARY KEY ("agencyTalentGroupsId", "openingLabelsId"))`);
+        await queryRunner.query(`CREATE INDEX "IDX_c344bbd293cd6a87a02f7dd072" ON "agency_talent_groups_labels_opening_labels" ("agencyTalentGroupsId") `);
+        await queryRunner.query(`CREATE INDEX "IDX_3d55e7574454c20993ce548c55" ON "agency_talent_groups_labels_opening_labels" ("openingLabelsId") `);
+        await queryRunner.query(`ALTER TABLE "opening_labels" DROP COLUMN "companyId"`);
+        await queryRunner.query(`ALTER TABLE "companies" DROP COLUMN "name"`);
+        await queryRunner.query(`ALTER TABLE "companies" DROP COLUMN "website"`);
+        await queryRunner.query(`ALTER TABLE "companies" DROP COLUMN "email"`);
+        await queryRunner.query(`ALTER TABLE "companies" DROP COLUMN "address"`);
+        await queryRunner.query(`ALTER TABLE "companies" DROP COLUMN "country"`);
+        await queryRunner.query(`ALTER TABLE "users" DROP COLUMN "username"`);
+        await queryRunner.query(`ALTER TABLE "opening_labels" ADD "agencyId" integer`);
+        await queryRunner.query(`ALTER TABLE "companies" ADD "agencyId" integer`);
+        await queryRunner.query(`ALTER TABLE "openings" ADD "agencyId" integer`);
+        await queryRunner.query(`ALTER TABLE "opening_labels" ALTER COLUMN "name" SET NOT NULL`);
+        await queryRunner.query(`ALTER TABLE "opening_labels" ADD CONSTRAINT "FK_39ae4e8ee3b35fc5f295c2b882a" FOREIGN KEY ("agencyId") REFERENCES "agencies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_members" ADD CONSTRAINT "FK_19ecab949371747d82ce365d6df" FOREIGN KEY ("agencyId") REFERENCES "agencies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "company_profiles" ADD CONSTRAINT "FK_68afa1bcfc34dad2990f32c7f7d" FOREIGN KEY ("companyId") REFERENCES "companies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "companies" ADD CONSTRAINT "FK_5e785273eea92a73370ff4c1521" FOREIGN KEY ("agencyId") REFERENCES "agencies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "assessments" ADD CONSTRAINT "FK_b3c821f888ee02fcceee704bd48" FOREIGN KEY ("agencyId") REFERENCES "agencies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "openings" ADD CONSTRAINT "FK_b6d25742edcce13aced71a681f6" FOREIGN KEY ("agencyId") REFERENCES "agencies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_talents" ADD CONSTRAINT "FK_4091db5dcdb5cab96dea72411d4" FOREIGN KEY ("talentId") REFERENCES "talents"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_talents" ADD CONSTRAINT "FK_0d3ee1de82d5c6a5d1dca138395" FOREIGN KEY ("groupId") REFERENCES "agency_talent_groups"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_talents" ADD CONSTRAINT "FK_7481e36ee87525fbc54b71b224f" FOREIGN KEY ("agencyId") REFERENCES "agencies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_talent_groups" ADD CONSTRAINT "FK_cf9aee691074987fb138b6eb92d" FOREIGN KEY ("agencyId") REFERENCES "agencies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_invitations" ADD CONSTRAINT "FK_ea2e019ac7aaa88356234356478" FOREIGN KEY ("agencyId") REFERENCES "agencies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_invitations" ADD CONSTRAINT "FK_7a461cb4c4657f0421ceb8b9666" FOREIGN KEY ("senderId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_invitations" ADD CONSTRAINT "FK_a732748ce632eaa7459f5d7c15e" FOREIGN KEY ("recipientId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "agency_members_recruiter_recruiters" ADD CONSTRAINT "FK_4af2125b72d3918573ebd6e3604" FOREIGN KEY ("agencyMembersId") REFERENCES "agency_members"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+        await queryRunner.query(`ALTER TABLE "agency_members_recruiter_recruiters" ADD CONSTRAINT "FK_288d1e5752cd8e82693bd704e0c" FOREIGN KEY ("recruitersId") REFERENCES "recruiters"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "assessments_labels_opening_labels" ADD CONSTRAINT "FK_852241a29f6af16b2e7bed3bba7" FOREIGN KEY ("assessmentsId") REFERENCES "assessments"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+        await queryRunner.query(`ALTER TABLE "assessments_labels_opening_labels" ADD CONSTRAINT "FK_c83a14a8f171b325c3df98da8e4" FOREIGN KEY ("openingLabelsId") REFERENCES "opening_labels"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+        await queryRunner.query(`ALTER TABLE "openings_labels_opening_labels" ADD CONSTRAINT "FK_6b44f40804ef0585392ab91c146" FOREIGN KEY ("openingLabelsId") REFERENCES "opening_labels"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+        await queryRunner.query(`ALTER TABLE "opening_candidates_labels_opening_labels" ADD CONSTRAINT "FK_bcb5491069032ae3fce33a866e3" FOREIGN KEY ("openingCandidatesId") REFERENCES "opening_candidates"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+        await queryRunner.query(`ALTER TABLE "opening_candidates_labels_opening_labels" ADD CONSTRAINT "FK_514cf177d3e46eb571168194c38" FOREIGN KEY ("openingLabelsId") REFERENCES "opening_labels"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+        await queryRunner.query(`ALTER TABLE "agency_talent_groups_labels_opening_labels" ADD CONSTRAINT "FK_c344bbd293cd6a87a02f7dd0725" FOREIGN KEY ("agencyTalentGroupsId") REFERENCES "agency_talent_groups"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+        await queryRunner.query(`ALTER TABLE "agency_talent_groups_labels_opening_labels" ADD CONSTRAINT "FK_3d55e7574454c20993ce548c55e" FOREIGN KEY ("openingLabelsId") REFERENCES "opening_labels"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
+    }
+
+    public async down(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`ALTER TABLE "agency_talent_groups_labels_opening_labels" DROP CONSTRAINT "FK_3d55e7574454c20993ce548c55e"`);
+        await queryRunner.query(`ALTER TABLE "agency_talent_groups_labels_opening_labels" DROP CONSTRAINT "FK_c344bbd293cd6a87a02f7dd0725"`);
+        await queryRunner.query(`ALTER TABLE "opening_candidates_labels_opening_labels" DROP CONSTRAINT "FK_514cf177d3e46eb571168194c38"`);
+        await queryRunner.query(`ALTER TABLE "opening_candidates_labels_opening_labels" DROP CONSTRAINT "FK_bcb5491069032ae3fce33a866e3"`);
+        await queryRunner.query(`ALTER TABLE "openings_labels_opening_labels" DROP CONSTRAINT "FK_6b44f40804ef0585392ab91c146"`);
+        await queryRunner.query(`ALTER TABLE "assessments_labels_opening_labels" DROP CONSTRAINT "FK_c83a14a8f171b325c3df98da8e4"`);
+        await queryRunner.query(`ALTER TABLE "assessments_labels_opening_labels" DROP CONSTRAINT "FK_852241a29f6af16b2e7bed3bba7"`);
+        await queryRunner.query(`ALTER TABLE "agency_members_recruiter_recruiters" DROP CONSTRAINT "FK_288d1e5752cd8e82693bd704e0c"`);
+        await queryRunner.query(`ALTER TABLE "agency_members_recruiter_recruiters" DROP CONSTRAINT "FK_4af2125b72d3918573ebd6e3604"`);
+        await queryRunner.query(`ALTER TABLE "agency_invitations" DROP CONSTRAINT "FK_a732748ce632eaa7459f5d7c15e"`);
+        await queryRunner.query(`ALTER TABLE "agency_invitations" DROP CONSTRAINT "FK_7a461cb4c4657f0421ceb8b9666"`);
+        await queryRunner.query(`ALTER TABLE "agency_invitations" DROP CONSTRAINT "FK_ea2e019ac7aaa88356234356478"`);
+        await queryRunner.query(`ALTER TABLE "agency_talent_groups" DROP CONSTRAINT "FK_cf9aee691074987fb138b6eb92d"`);
+        await queryRunner.query(`ALTER TABLE "agency_talents" DROP CONSTRAINT "FK_7481e36ee87525fbc54b71b224f"`);
+        await queryRunner.query(`ALTER TABLE "agency_talents" DROP CONSTRAINT "FK_0d3ee1de82d5c6a5d1dca138395"`);
+        await queryRunner.query(`ALTER TABLE "agency_talents" DROP CONSTRAINT "FK_4091db5dcdb5cab96dea72411d4"`);
+        await queryRunner.query(`ALTER TABLE "openings" DROP CONSTRAINT "FK_b6d25742edcce13aced71a681f6"`);
+        await queryRunner.query(`ALTER TABLE "assessments" DROP CONSTRAINT "FK_b3c821f888ee02fcceee704bd48"`);
+        await queryRunner.query(`ALTER TABLE "companies" DROP CONSTRAINT "FK_5e785273eea92a73370ff4c1521"`);
+        await queryRunner.query(`ALTER TABLE "company_profiles" DROP CONSTRAINT "FK_68afa1bcfc34dad2990f32c7f7d"`);
+        await queryRunner.query(`ALTER TABLE "agency_members" DROP CONSTRAINT "FK_19ecab949371747d82ce365d6df"`);
+        await queryRunner.query(`ALTER TABLE "opening_labels" DROP CONSTRAINT "FK_39ae4e8ee3b35fc5f295c2b882a"`);
+        await queryRunner.query(`ALTER TABLE "opening_labels" ALTER COLUMN "name" DROP NOT NULL`);
+        await queryRunner.query(`ALTER TABLE "openings" DROP COLUMN "agencyId"`);
+        await queryRunner.query(`ALTER TABLE "companies" DROP COLUMN "agencyId"`);
+        await queryRunner.query(`ALTER TABLE "opening_labels" DROP COLUMN "agencyId"`);
+        await queryRunner.query(`ALTER TABLE "users" ADD "username" character varying`);
+        await queryRunner.query(`ALTER TABLE "companies" ADD "country" character varying`);
+        await queryRunner.query(`ALTER TABLE "companies" ADD "address" character varying`);
+        await queryRunner.query(`ALTER TABLE "companies" ADD "email" character varying`);
+        await queryRunner.query(`ALTER TABLE "companies" ADD "website" character varying`);
+        await queryRunner.query(`ALTER TABLE "companies" ADD "name" character varying`);
+        await queryRunner.query(`ALTER TABLE "opening_labels" ADD "companyId" integer`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_3d55e7574454c20993ce548c55"`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_c344bbd293cd6a87a02f7dd072"`);
+        await queryRunner.query(`DROP TABLE "agency_talent_groups_labels_opening_labels"`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_514cf177d3e46eb571168194c3"`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_bcb5491069032ae3fce33a866e"`);
+        await queryRunner.query(`DROP TABLE "opening_candidates_labels_opening_labels"`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_c83a14a8f171b325c3df98da8e"`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_852241a29f6af16b2e7bed3bba"`);
+        await queryRunner.query(`DROP TABLE "assessments_labels_opening_labels"`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_288d1e5752cd8e82693bd704e0"`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_4af2125b72d3918573ebd6e360"`);
+        await queryRunner.query(`DROP TABLE "agency_members_recruiter_recruiters"`);
+        await queryRunner.query(`DROP TABLE "agency_invitations"`);
+        await queryRunner.query(`DROP TABLE "agency_talent_groups"`);
+        await queryRunner.query(`DROP TABLE "agency_talents"`);
+        await queryRunner.query(`DROP TABLE "agencies"`);
+        await queryRunner.query(`DROP TABLE "company_profiles"`);
+        await queryRunner.query(`DROP TABLE "agency_members"`);
+        await queryRunner.query(`ALTER TABLE "assessments" RENAME COLUMN "agencyId" TO "recruiterId"`);
+        await queryRunner.query(`ALTER TABLE "openings_labels_opening_labels" ADD CONSTRAINT "FK_6b44f40804ef0585392ab91c146" FOREIGN KEY ("openingLabelsId") REFERENCES "opening_labels"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "assessments" ADD CONSTRAINT "FK_fcef8974efa030ed9de93164454" FOREIGN KEY ("recruiterId") REFERENCES "recruiters"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "opening_labels" ADD CONSTRAINT "FK_9967e8047849e6e6493cfb84831" FOREIGN KEY ("companyId") REFERENCES "companies"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+    }
+
+}

@@ -14,9 +14,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { AssessmentTaskEntity } from './assessment_task.entity';
-import { AssessmentLabelEntity } from './assessment_label.entity';
 import { AssessmentFileEntity } from './assessment_file.entity';
-import { RecruiterEntity } from '../recruiter/recruiter.entity';
+import { AgencyEntity } from '../agency/agency.entity';
+import { AgencyLabelEntity } from '../agency/agency_label.entity';
 
 @Entity({ name: 'assessments' })
 export class AssessmentEntity {
@@ -57,12 +57,12 @@ export class AssessmentEntity {
   @OneToMany(() => AssessmentFileEntity, (file) => file.assessment)
   files: AssessmentFileEntity[];
 
-  @ManyToMany(() => AssessmentLabelEntity, (label) => label.assessments)
+  @ManyToMany(() => AgencyLabelEntity)
   @JoinTable()
-  labels: AssessmentLabelEntity[];
+  labels: AgencyLabelEntity[];
 
-  @ManyToOne(() => RecruiterEntity, { nullable: true, onDelete: 'CASCADE' })
-  recruiter: RecruiterEntity;
+  @ManyToOne(() => AgencyEntity, { nullable: true, onDelete: 'CASCADE' })
+  agency: AgencyEntity;
 }
 
 @Injectable()

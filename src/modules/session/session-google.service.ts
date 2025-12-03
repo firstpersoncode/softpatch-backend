@@ -8,6 +8,8 @@ import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { TalentProfileEntity } from 'src/entities/talent/talent_profile.entity';
 import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
 import { RecruiterProfileEntity } from 'src/entities/recruiter/recruiter_profile.entity';
+import { AgencyEntity } from 'src/entities/agency/agency.entity';
+import { AgencyMemberEntity } from 'src/entities/agency/agency_member.entity';
 
 interface GoogleUserInfo {
   id: string;
@@ -211,7 +213,19 @@ export class SessionGoogleService {
         } else if (authState.role === 'recruiter') {
           const recruiterRepository =
             entityManager.getRepository(RecruiterEntity);
-          await recruiterRepository.save({ user });
+          const agencyRepository = entityManager.getRepository(AgencyEntity);
+          const agencyMemberRepository =
+            entityManager.getRepository(AgencyMemberEntity);
+
+          const defaultAgency = await agencyRepository.save({});
+
+          const recruiter = await recruiterRepository.save({ user });
+
+          await agencyMemberRepository.save({
+            agency: defaultAgency,
+            recruiter,
+            role: 'owner',
+          });
 
           const recruiterProfileRepository = entityManager.getRepository(
             RecruiterProfileEntity,
@@ -219,9 +233,7 @@ export class SessionGoogleService {
 
           await recruiterProfileRepository.save({
             name: fullName,
-            recruiter: await recruiterRepository.findOne({
-              where: { user: { id: user.id } },
-            }),
+            recruiter,
           });
         }
       }

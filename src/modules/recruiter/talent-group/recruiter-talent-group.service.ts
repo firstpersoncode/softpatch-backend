@@ -1,23 +1,24 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { RecruiterService } from '../recruiter.service';
 import { TokenEntity } from 'src/entities/token.entity';
 import { TalentRepository } from 'src/entities/talent/talent.entity';
+import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
 import {
-  RecruiterTalentGroupEntity,
-  RecruiterTalentGroupRepository,
-} from 'src/entities/recruiter/recruiter_talent_group.entity';
-import {
-  RecruiterTalentGroupLabelEntity,
-  RecruiterTalentGroupLabelRepository,
-} from 'src/entities/recruiter/recruiter_talent_group_label.entity';
-import { RecruiterTalentEntity } from 'src/entities/recruiter/recruiter_talent.entity';
+  AgencyTalentGroupEntity,
+  AgencyTalentGroupRepository,
+} from 'src/entities/agency/agency_talent_group.entity';
+import { AgencyTalentEntity } from 'src/entities/agency/agency_talent.entity';
 
 export class TalentGroupDto {
   id?: number;
   name: string;
-  labels?: RecruiterTalentGroupLabelEntity[];
-  talents?: RecruiterTalentEntity[];
+  labels?: AgencyLabelEntity[];
+  talents?: AgencyTalentEntity[];
 }
 
 export class TalentFiltersDto {
@@ -46,8 +47,7 @@ export class RecruiterTalentGroupService {
     private readonly entityTransactionService: EntityTransactionService,
 
     private readonly talentRepository: TalentRepository,
-    private readonly recruiterTalentGroupRepository: RecruiterTalentGroupRepository,
-    private readonly recruiterTalentGroupLabelRepository: RecruiterTalentGroupLabelRepository,
+    private readonly agencyTalentGroupRepository: AgencyTalentGroupRepository,
   ) {}
 
   async searchTalents(session: TokenEntity, filters: TalentFiltersDto) {
@@ -60,7 +60,6 @@ export class RecruiterTalentGroupService {
       .addSelect([
         'user.id',
         'user.email',
-        'user.username',
         'user.last_login_at',
         'user.created_at',
       ])
@@ -126,16 +125,11 @@ export class RecruiterTalentGroupService {
     const queryBuilder = this.talentRepository
       .createQueryBuilder('talent')
       .leftJoin('talent.user', 'user')
-      .addSelect([
-        'user.id',
-        'user.email',
-        'user.username',
-        'user.last_login_at',
-        'user.created_at',
-      ])
-      .leftJoinAndSelect('talent.profile', 'profile')
-      .leftJoinAndSelect('talent.skills', 'skills')
-      .leftJoinAndSelect('skills.frameworks', 'frameworks');
+      .addSelect(['user.email'])
+      .leftJoin('talent.profile', 'profile')
+      .addSelect(['profile.country'])
+      .leftJoin('talent.skills', 'skills')
+      .leftJoin('skills.frameworks', 'frameworks');
     //   .where('talent.id NOT IN (:...talentIds)', {
     //     talentIds: talentGroup.talents.map((t) => t.id),
     //   });
@@ -172,8 +166,15 @@ export class RecruiterTalentGroupService {
 
     const recruiter = await this.recruiterService.getEntity(session);
 
-    const queryBuilder = this.recruiterTalentGroupRepository
+    const selectedAgency = recruiter.agency;
+
+    if (!selectedAgency) {
+      throw new ForbiddenException('You must select an agency.');
+    }
+
+    const queryBuilder = this.agencyTalentGroupRepository
       .createQueryBuilder('talent_group')
+      .leftJoinAndSelect('talent_group.agency', 'agency')
       .leftJoinAndSelect('talent_group.labels', 'labels')
       .leftJoinAndSelect('talent_group.talents', 'talents')
       .leftJoinAndSelect('talents.talent', 'talent')
@@ -181,7 +182,6 @@ export class RecruiterTalentGroupService {
       .addSelect([
         'user.id',
         'user.email',
-        'user.username',
         'user.last_login_at',
         'user.created_at',
       ])
@@ -191,8 +191,8 @@ export class RecruiterTalentGroupService {
       .leftJoinAndSelect('talent.resumes', 'resumes')
       .leftJoinAndSelect('skills.frameworks', 'frameworks')
       .leftJoinAndSelect('skills.assessments', 'assessments')
-      .where('talent_group.recruiterId = :recruiterId', {
-        recruiterId: recruiter.id,
+      .where('agency.id = :agencyId', {
+        agencyId: selectedAgency.id,
       });
 
     if (filters.labels) {
@@ -212,9 +212,9 @@ export class RecruiterTalentGroupService {
       queryBuilder
         .addSelect((subQuery) => {
           return subQuery
-            .select('COUNT(rt.id)', 'talent_count')
-            .from('recruiter_talents', 'rt')
-            .where('rt.groupId = talent_group.id');
+            .select('COUNT(at.id)', 'talent_count')
+            .from('agency_talents', 'at')
+            .where('at.groupId = talent_group.id');
         }, 'talent_count')
         .orderBy('talent_count', sort.toUpperCase() as 'ASC' | 'DESC');
     } else {
@@ -238,11 +238,18 @@ export class RecruiterTalentGroupService {
   ) {
     const recruiter = await this.recruiterService.getEntity(session);
 
-    const queryBuilder = this.recruiterTalentGroupRepository
+    const selectedAgency = recruiter.agency;
+
+    if (!selectedAgency) {
+      throw new ForbiddenException('You must select an agency.');
+    }
+
+    const queryBuilder = this.agencyTalentGroupRepository
       .createQueryBuilder('talent_group')
-      .leftJoinAndSelect('talent_group.labels', 'labels')
-      .where('talent_group.recruiterId = :recruiterId', {
-        recruiterId: recruiter.id,
+      .leftJoin('talent_group.agency', 'agency')
+      .leftJoin('talent_group.labels', 'labels')
+      .where('agency.id = :agencyId', {
+        agencyId: selectedAgency.id,
       });
 
     if (filters.labels) {
@@ -263,39 +270,39 @@ export class RecruiterTalentGroupService {
     return count;
   }
 
-  async getTalentGroupLabels(session: TokenEntity) {
-    const recruiter = await this.recruiterService.getEntity(session);
-
-    const labels = await this.recruiterTalentGroupLabelRepository.find({
-      where: { recruiter: { id: recruiter.id } },
-    });
-
-    return labels;
-  }
-
   async createTalentGroup(
     session: TokenEntity,
     talentGroupData: TalentGroupDto,
   ) {
     const recruiter = await this.recruiterService.getEntity(session);
+
+    const selectedAgency = recruiter.agency;
+
+    if (!selectedAgency) {
+      throw new ForbiddenException('You must select an agency.');
+    }
+
+    if ((selectedAgency as any).member.role !== 'owner') {
+      throw new ForbiddenException('You do not have permission.');
+    }
+
     await this.entityTransactionService.transaction(async (entityManager) => {
       const recruiterTalentGroupRepository = entityManager.getRepository(
-        RecruiterTalentGroupEntity,
+        AgencyTalentGroupEntity,
       );
-      const recruiterTalentGroupLabelRepository = entityManager.getRepository(
-        RecruiterTalentGroupLabelEntity,
-      );
+      const agencyLabelRepository =
+        entityManager.getRepository(AgencyLabelEntity);
 
-      const labels: RecruiterTalentGroupLabelEntity[] =
+      const labels: AgencyLabelEntity[] =
         talentGroupData.labels?.filter((l) => l.id) ?? [];
 
       let newLabels = talentGroupData.labels?.filter((l) => !l.id) ?? [];
 
       if (newLabels.length > 0) {
-        newLabels = await recruiterTalentGroupLabelRepository.save(
+        newLabels = await agencyLabelRepository.save(
           newLabels.map((l) => ({
             name: l.name,
-            recruiter,
+            agency: selectedAgency,
           })),
         );
         labels.push(...newLabels);
@@ -303,20 +310,19 @@ export class RecruiterTalentGroupService {
 
       const newTalentGroup = await recruiterTalentGroupRepository.save({
         name: talentGroupData.name,
-        recruiter,
+        agency: selectedAgency,
         labels,
         talents: [],
       });
 
       if (talentGroupData.talents?.length) {
-        const recruiterTalentRepository = entityManager.getRepository(
-          RecruiterTalentEntity,
-        );
-        await recruiterTalentRepository.save(
+        const agencyTalentRepository =
+          entityManager.getRepository(AgencyTalentEntity);
+        await agencyTalentRepository.save(
           talentGroupData.talents.map((t) => ({
             talent: t,
             group: newTalentGroup,
-            recruiter,
+            agency: selectedAgency,
           })),
         );
       }
@@ -329,41 +335,49 @@ export class RecruiterTalentGroupService {
   ) {
     const recruiter = await this.recruiterService.getEntity(session);
 
-    const existingTalentGroup =
-      await this.recruiterTalentGroupRepository.findOne({
-        where: {
-          id: talentGroupData.id,
-          recruiter: { id: recruiter.id },
+    const selectedAgency = recruiter.agency;
+
+    if (!selectedAgency) {
+      throw new ForbiddenException('You must select an agency.');
+    }
+
+    if ((selectedAgency as any).member.role !== 'owner') {
+      throw new ForbiddenException('You do not have permission.');
+    }
+
+    const existingTalentGroup = await this.agencyTalentGroupRepository.findOne({
+      where: {
+        id: talentGroupData.id,
+        agency: { id: selectedAgency.id },
+      },
+      relations: {
+        talents: {
+          talent: true,
         },
-        relations: {
-          talents: {
-            talent: true,
-          },
-        },
-      });
+      },
+    });
 
     if (!existingTalentGroup) {
       throw new NotFoundException('Talent Group not found.');
     }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
-      const recruiterTalentGroupRepository = entityManager.getRepository(
-        RecruiterTalentGroupEntity,
+      const agencyTalentGroupRepository = entityManager.getRepository(
+        AgencyTalentGroupEntity,
       );
-      const recruiterTalentGroupLabelRepository = entityManager.getRepository(
-        RecruiterTalentGroupLabelEntity,
-      );
+      const agencyLabelRepository =
+        entityManager.getRepository(AgencyLabelEntity);
 
-      const labels: RecruiterTalentGroupLabelEntity[] =
+      const labels: AgencyLabelEntity[] =
         talentGroupData.labels?.filter((l) => l.id) ?? [];
 
       let newLabels = talentGroupData.labels?.filter((l) => !l.id) ?? [];
 
       if (newLabels.length > 0) {
-        newLabels = await recruiterTalentGroupLabelRepository.save(
+        newLabels = await agencyLabelRepository.save(
           newLabels.map((l) => ({
             name: l.name,
-            recruiter,
+            agency: selectedAgency,
           })),
         );
         labels.push(...newLabels);
@@ -372,9 +386,8 @@ export class RecruiterTalentGroupService {
       let talents = existingTalentGroup.talents;
 
       if (talentGroupData.talents?.length) {
-        const recruiterTalentRepository = entityManager.getRepository(
-          RecruiterTalentEntity,
-        );
+        const agencyTalentRepository =
+          entityManager.getRepository(AgencyTalentEntity);
 
         const newTalents = talentGroupData.talents.filter(
           (t) => !talents.find((et) => et.talent.id === t.id),
@@ -385,32 +398,30 @@ export class RecruiterTalentGroupService {
         );
 
         if (newTalents.length > 0) {
-          const addedTalents = await recruiterTalentRepository.save(
+          const addedTalents = await agencyTalentRepository.save(
             newTalents.map((t) => ({
               talent: t,
               group: existingTalentGroup,
-              recruiter,
+              agency: selectedAgency,
             })),
           );
           talents = talents.concat(addedTalents);
         }
 
         if (removedTalents.length > 0) {
-          await recruiterTalentRepository.delete(
-            removedTalents.map((t) => t.id),
-          );
+          await agencyTalentRepository.delete(removedTalents.map((t) => t.id));
           talents = talents.filter(
             (t) => !removedTalents.find((rt) => rt.talent.id === t.talent.id),
           );
         }
       }
 
-      await recruiterTalentGroupRepository.save({
+      await agencyTalentGroupRepository.save({
         id: existingTalentGroup.id,
         name: talentGroupData.name,
         labels,
         talents,
-        recruiter,
+        agency: selectedAgency,
       });
     });
   }
@@ -418,19 +429,28 @@ export class RecruiterTalentGroupService {
   async deleteTalentGroup(session: TokenEntity, talentGroupId: number) {
     const recruiter = await this.recruiterService.getEntity(session);
 
-    const existingTalentGroup =
-      await this.recruiterTalentGroupRepository.findOne({
-        where: {
-          id: talentGroupId,
-          recruiter: { id: recruiter.id },
-        },
-      });
+    const selectedAgency = recruiter.agency;
+
+    if (!selectedAgency) {
+      throw new ForbiddenException('You must select an agency.');
+    }
+
+    if ((selectedAgency as any).member.role !== 'owner') {
+      throw new ForbiddenException('You do not have permission.');
+    }
+
+    const existingTalentGroup = await this.agencyTalentGroupRepository.findOne({
+      where: {
+        id: talentGroupId,
+        agency: { id: selectedAgency.id },
+      },
+    });
 
     if (!existingTalentGroup) {
       throw new NotFoundException('Talent Group not found.');
     }
 
-    await this.recruiterTalentGroupRepository.delete({
+    await this.agencyTalentGroupRepository.delete({
       id: existingTalentGroup.id,
     });
   }

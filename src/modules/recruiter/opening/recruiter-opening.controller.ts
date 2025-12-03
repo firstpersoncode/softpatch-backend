@@ -21,7 +21,6 @@ import {
   OpeningFiltersDto,
   RecruiterOpeningService,
 } from './recruiter-opening.service';
-import { OpeningLabelEntity } from 'src/entities/opening/opening_label.entity';
 
 @Controller('api/recruiter/opening')
 export class RecruiterOpeningController {
@@ -51,15 +50,6 @@ export class RecruiterOpeningController {
 
   @UserRole('recruiter')
   @UseGuards(SessionGuard, UserRoleGuard)
-  @Get('labels')
-  async getOpeningLabels(
-    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-  ): Promise<OpeningLabelEntity[]> {
-    return this.recruiterOpeningService.getOpeningLabels(session);
-  }
-
-  @UserRole('recruiter')
-  @UseGuards(SessionGuard, UserRoleGuard)
   @Put('update')
   async updateOpening(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
@@ -80,33 +70,6 @@ export class RecruiterOpeningController {
   ): Promise<MessageDto> {
     await this.recruiterOpeningService.createOpening(session, opening);
     return { message: 'Opening created successfully.' };
-  }
-
-  @UserRole('recruiter')
-  @UseGuards(SessionGuard, UserRoleGuard)
-  @Post('pipeline')
-  async createOpeningPipeline(
-    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-    @Body()
-    opening: OpeningDto,
-  ): Promise<MessageDto> {
-    await this.recruiterOpeningService.createOpeningPipeline(opening);
-    return { message: 'Opening Pipeline created successfully.' };
-  }
-
-  @UserRole('recruiter')
-  @UseGuards(SessionGuard, UserRoleGuard)
-  @Get('pipeline/:id/finish')
-  async finishOpeningPipeline(
-    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
-    @Param('id') openingId: string,
-  ): Promise<MessageDto> {
-    await this.recruiterOpeningService.finishOpeningPipeline(
-      session,
-      Number(openingId),
-    );
-
-    return { message: 'Opening finished successfully.' };
   }
 
   @UserRole('recruiter')

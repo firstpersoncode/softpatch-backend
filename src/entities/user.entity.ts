@@ -15,12 +15,9 @@ import { TalentEntity } from './talent/talent.entity';
 import { RecruiterEntity } from './recruiter/recruiter.entity';
 
 @Entity({ name: 'users' })
-export class UserEntity<EntityType = any> {
+export class UserEntity {
   @PrimaryGeneratedColumn()
   id: number;
-
-  @Column({ nullable: true })
-  username: string;
 
   @Column({ nullable: true, unique: true })
   email: string;
@@ -38,13 +35,7 @@ export class UserEntity<EntityType = any> {
   email_verified: boolean;
 
   @Column()
-  entity_role:
-    | 'admin'
-    | 'agency'
-    | 'developer'
-    | 'talent'
-    | 'recruiter'
-    | 'client';
+  entity_role: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
@@ -68,18 +59,16 @@ export class UserEntity<EntityType = any> {
     nullable: true,
   })
   recruiter: RecruiterEntity;
-
-  entity: EntityType;
 }
 
 @Injectable()
 export class UserRepository extends TransactionalRepository<
-  UserEntity<any>,
+  UserEntity,
   UserRepository
 > {
   constructor(
     @InjectRepository(UserEntity)
-    repository: Repository<UserEntity<any>>,
+    repository: Repository<UserEntity>,
   ) {
     super(UserEntity, repository);
   }

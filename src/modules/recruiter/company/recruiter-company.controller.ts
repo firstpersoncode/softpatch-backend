@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { SessionToken } from 'src/modules/session/session-token.param';
 import { SessionGuard } from 'src/modules/session/session.guard';
 import { UserRole, UserRoleGuard } from 'src/modules/user/user-role.guard';
@@ -38,6 +46,18 @@ export class RecruiterCompanyController {
   ): Promise<MessageDto> {
     await this.recruiterCompanyService.createCompany(session, company);
     return { message: 'Company created successfully.' };
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @Put()
+  async updateCompany(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+    @Body()
+    company: CompanyDto,
+  ): Promise<MessageDto> {
+    await this.recruiterCompanyService.updateCompany(session, company);
+    return { message: 'Company updated successfully.' };
   }
 
   @UserRole('recruiter')
