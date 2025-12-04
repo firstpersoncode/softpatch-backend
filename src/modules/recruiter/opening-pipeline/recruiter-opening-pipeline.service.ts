@@ -11,7 +11,7 @@ import {
   OpeningPipelineEntity,
   OpeningPipelineRepository,
 } from 'src/entities/opening/opening_pipeline.entity';
-import { In, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import {
   OpeningCandidateScheduleEntity,
   OpeningCandidateScheduleRepository,
@@ -148,44 +148,59 @@ export class RecruiterOpeningPipelineService {
     filters: { labels: string; groups: string },
     pipelineId: number,
   ) {
-    const where: any = {
-      pipeline: {
-        id: pipelineId,
-      },
-    };
+    let query = this.openingCandidateRepository
+      .createQueryBuilder('candidate')
+      .leftJoinAndSelect('candidate.talent', 'talent')
+      .leftJoinAndSelect('talent.profile', 'profile')
+      .leftJoinAndSelect('talent.skills', 'skills')
+      .leftJoinAndSelect('talent.experiences', 'experiences')
+      .leftJoinAndSelect('talent.projects', 'projects')
+      .leftJoin('talent.user', 'user')
+      .addSelect([
+        'user.id',
+        'user.email',
+        'user.last_login_at',
+        'user.created_at',
+      ])
+      .leftJoinAndSelect('talent.resumes', 'resumes')
+      .leftJoinAndSelect('candidate.notes', 'notes')
+      .leftJoin('notes.owner', 'owner')
+      .addSelect([
+        'owner.id',
+        'owner.email',
+        'owner.last_login_at',
+        'owner.created_at',
+      ])
+      .leftJoinAndSelect('owner.talent', 'ownerTalent')
+      .leftJoinAndSelect('owner.recruiter', 'ownerRecruiter')
+      .leftJoinAndSelect('ownerTalent.profile', 'ownerTalentProfile')
+      .leftJoinAndSelect('ownerRecruiter.profile', 'ownerRecruiterProfile')
+      .leftJoinAndSelect('notes.files', 'files')
+      .leftJoinAndSelect('candidate.schedules', 'schedules')
+      .leftJoinAndSelect('candidate.labels', 'labels')
+      .addOrderBy('notes.created_at', 'DESC')
+      .where('candidate.pipelineId = :pipelineId', { pipelineId });
 
     if (filters.labels) {
-      where['labels'] = { id: In(filters.labels.split(',')) };
+      query = query
+        .innerJoin('candidate.labels', 'filterLabels')
+        .andWhere('filterLabels.id IN (:...labelIds)', {
+          labelIds: filters.labels.split(','),
+        });
     }
 
-    if (filters.groups) {
-      where['groups'] = { id: In(filters.groups.split(',')) };
-    }
+    // if (filters.groups) {
+    //   query = query
+    //     .innerJoin('talent.agencyTalents', 'agencyTalents')
+    //     .innerJoin('agencyTalents.group', 'filterGroups')
+    //     .andWhere('filterGroups.id IN (:...groupIds)', {
+    //       groupIds: filters.groups.split(','),
+    //     });
+    // }
 
-    const _candidates = await this.openingCandidateRepository.find({
-      where,
-      relations: {
-        talent: {
-          profile: true,
-          skills: true,
-          experiences: true,
-          projects: true,
-          user: true,
-          resumes: true,
-        },
-        notes: {
-          owner: {
-            talent: true,
-            recruiter: true,
-          },
-          files: true,
-        },
-        schedules: true,
-        labels: true,
-      },
-    });
+    const _candidates = await query.getMany();
 
-    const candidates = [];
+    let candidates = [];
 
     for (const candidate of _candidates) {
       const groups = await this.agencyTalentGroupRepository.find({
@@ -204,6 +219,13 @@ export class RecruiterOpeningPipelineService {
           },
         },
         groups,
+      });
+    }
+
+    if (filters.groups) {
+      const groupIds = filters.groups.split(',').map(Number);
+      candidates = candidates.filter((candidate) => {
+        return candidate.groups.some((group) => groupIds.includes(group.id));
       });
     }
 
@@ -763,7 +785,7 @@ export class RecruiterOpeningPipelineService {
       const mapStatusesMessage = {
         candidate: 'Removed back to candidate list.',
         accepted: 'Moved to accepted status.',
-        screening: 'Moved to screening status.',
+        screening: 'Moved to review status.',
         shortlisted: 'Moved to shortlisted status.',
       };
 
@@ -925,11 +947,14 @@ export class RecruiterOpeningPipelineService {
       });
 
       const existingGroupIds = existingGroups.map((g) => g.id);
-      const groupIds = _groups.map((g) => g.id);
 
       // filter groups to be removed
       const groupsToRemove = existingGroups.filter(
-        (g) => !groupIds.includes(g.id),
+        (g) =>
+          !_groups
+            .filter((g) => !!g.id)
+            .map((g) => g.id)
+            .includes(g.id),
       );
 
       if (groupsToRemove.length > 0) {
@@ -942,9 +967,9 @@ export class RecruiterOpeningPipelineService {
       }
 
       // filter groups to be added
-      const groupsToAdd = _groups.filter(
-        (g) => !existingGroupIds.includes(g.id),
-      );
+      const groupsToAdd = _groups
+        .filter((g) => !!g.id)
+        .filter((g) => !existingGroupIds.includes(g.id));
 
       if (groupsToAdd.length > 0) {
         for (const group of groupsToAdd) {
@@ -958,6 +983,22 @@ export class RecruiterOpeningPipelineService {
               talent,
             });
           }
+        }
+      }
+
+      const groupsToCreate = _groups.filter((g) => !g.id);
+
+      if (groupsToCreate.length > 0) {
+        for (const group of groupsToCreate) {
+          const newGroup = await agencyTalentGroupRepository.save({
+            name: group.name,
+            agency: selectedAgency,
+          });
+
+          await agencyTalentRepository.save({
+            group: newGroup,
+            talent,
+          });
         }
       }
     });
@@ -1011,10 +1052,12 @@ export class RecruiterOpeningPipelineService {
       data: {
         message: data.note,
       },
-      owner: session.user,
+      owner: { id: session.user.id },
     });
 
-    return { note };
+    // TODO: Send email notification to candidate if send_email is true.
+
+    return { note: note.id };
   }
 
   async uploadCandidateNoteFile(

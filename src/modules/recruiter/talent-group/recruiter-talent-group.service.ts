@@ -197,9 +197,11 @@ export class RecruiterTalentGroupService {
 
     if (filters.labels) {
       const labels = filters.labels.split(',').map(Number);
-      queryBuilder.andWhere('labels.id IN (:...labelIds)', {
-        labelIds: labels,
-      });
+      queryBuilder
+        .innerJoin('talent_group.labels', 'filterLabels')
+        .andWhere('filterLabels.id IN (:...labelIds)', {
+          labelIds: labels,
+        });
     }
 
     if (filters.search) {
@@ -254,9 +256,11 @@ export class RecruiterTalentGroupService {
 
     if (filters.labels) {
       const labels = filters.labels.split(',').map(Number);
-      queryBuilder.andWhere('labels.id IN (:...labelIds)', {
-        labelIds: labels,
-      });
+      queryBuilder
+        .innerJoin('talent_group.labels', 'filterLabels')
+        .andWhere('filterLabels.id IN (:...labelIds)', {
+          labelIds: labels,
+        });
     }
 
     if (filters.search) {

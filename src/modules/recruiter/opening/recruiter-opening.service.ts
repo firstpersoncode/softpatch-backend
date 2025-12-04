@@ -15,7 +15,7 @@ import {
   OpeningPipelineRepository,
 } from 'src/entities/opening/opening_pipeline.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
-import { ILike, In, IsNull } from 'typeorm';
+import { IsNull } from 'typeorm';
 import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
 
 export class OpeningDto {
@@ -95,15 +95,32 @@ export class RecruiterOpeningService {
 
     if (filters.labels) {
       const labels = filters.labels.split(',').map(Number);
-      queryBuilder.andWhere('labels.id IN (:...labelIds)', {
-        labelIds: labels,
-      });
+      queryBuilder
+        .innerJoin('opening.labels', 'filterLabels')
+        .andWhere('filterLabels.id IN (:...labelIds)', {
+          labelIds: labels,
+        });
     }
 
     if (filters.frameworks) {
-      queryBuilder.andWhere('frameworks.id IN (:...frameworks)', {
-        frameworks: filters.frameworks.split(',').map(Number),
-      });
+      const frameworkIds = filters.frameworks.split(',').map(Number);
+      queryBuilder
+        .innerJoin(
+          'opening.frameworks',
+          'filterFrameworks',
+          'filterFrameworks.id IN (:...frameworkIds)',
+          { frameworkIds },
+        )
+        .orWhere((qb) => {
+          const subQuery = qb
+            .subQuery()
+            .select('1')
+            .from('openings_optional_frameworks_frameworks', 'oof')
+            .where('oof.openingsId = opening.id')
+            .andWhere('oof.frameworksId IN (:...frameworkIds)')
+            .getQuery();
+          return `EXISTS ${subQuery}`;
+        });
     }
 
     if (filters.work_setup) {
@@ -190,11 +207,6 @@ export class RecruiterOpeningService {
   }
 
   async countOpenings(session: TokenEntity, filters: OpeningFiltersDto) {
-    // const page = filters.page || 1;
-    // const limit = filters.limit || 10;
-    // const sort = filters.sort || 'desc';
-    // const sortBy = filters.sortBy || 'created_at';
-
     const recruiter = await this.recruiterService.getEntity(session);
 
     const selectedAgency = recruiter.agency;
@@ -205,58 +217,79 @@ export class RecruiterOpeningService {
 
     if (!selectedCompany) return 0;
 
-    const where = {
-      agency: { id: selectedAgency.id },
-      company: { id: selectedCompany.id },
-    };
+    const queryBuilder = this.openingRepository
+      .createQueryBuilder('opening')
+      .where(
+        'opening.agency.id = :agencyId AND opening.company.id = :companyId',
+        {
+          agencyId: selectedAgency.id,
+          companyId: selectedCompany.id,
+        },
+      );
 
     if (filters.labels) {
-      where['labels'] = {
-        id: In(filters.labels.split(',').map(Number)),
-      };
+      const labels = filters.labels.split(',').map(Number);
+      queryBuilder
+        .innerJoin('opening.labels', 'filterLabels')
+        .andWhere('filterLabels.id IN (:...labelIds)', {
+          labelIds: labels,
+        });
     }
 
     if (filters.frameworks) {
-      where['frameworks'] = {
-        id: In(filters.frameworks.split(',').map(Number)),
-      };
+      const frameworkIds = filters.frameworks.split(',').map(Number);
+      queryBuilder
+        .innerJoin(
+          'opening.frameworks',
+          'filterFrameworks',
+          'filterFrameworks.id IN (:...frameworkIds)',
+          { frameworkIds },
+        )
+        .orWhere((qb) => {
+          const subQuery = qb
+            .subQuery()
+            .select('1')
+            .from('openings_optional_frameworks_frameworks', 'oof')
+            .where('oof.openingsId = opening.id')
+            .andWhere('oof.frameworksId IN (:...frameworkIds)')
+            .getQuery();
+          return `EXISTS ${subQuery}`;
+        });
     }
 
     if (filters.work_setup) {
-      where['work_setup'] = In(filters.work_setup.split(','));
+      queryBuilder.andWhere('opening.work_setup IN (:...work_setup)', {
+        work_setup: filters.work_setup.split(','),
+      });
     }
 
     if (filters.job_arrangement) {
-      where['job_arrangement'] = In(filters.job_arrangement.split(','));
+      queryBuilder.andWhere(
+        'opening.job_arrangement IN (:...job_arrangement)',
+        {
+          job_arrangement: filters.job_arrangement.split(','),
+        },
+      );
     }
 
     if (filters.location) {
-      where['location'] = In(filters.location.split(','));
+      queryBuilder.andWhere('opening.location IN (:...location)', {
+        location: filters.location.split(','),
+      });
     }
-
-    const wheres = [];
 
     if (filters.search) {
-      wheres.push([
-        { ...where, title: ILike(`%${filters.search}%`) },
-        { ...where, description: ILike(`%${filters.search}%`) },
-      ]);
+      queryBuilder.andWhere(
+        '(opening.title ILIKE :search OR opening.description ILIKE :search)',
+        {
+          search: `%${filters.search}%`,
+        },
+      );
     }
 
-    const openings = await this.openingRepository.count({
-      where: wheres.length > 0 ? wheres : where,
-      relations: {
-        frameworks: true,
-        optional_frameworks: true,
-        company: true,
-        pipelines: {
-          candidates: true,
-        },
-        labels: true,
-      },
-    });
+    const count = await queryBuilder.getCount();
 
-    return openings;
+    return count;
   }
 
   async getOpeningById(openingId: number): Promise<OpeningEntity> {

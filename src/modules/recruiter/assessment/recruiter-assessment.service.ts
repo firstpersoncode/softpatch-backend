@@ -2,7 +2,6 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { RecruiterService } from '../recruiter.service';
 import { TokenEntity } from 'src/entities/token.entity';
-import { ILike, In } from 'typeorm';
 import {
   AssessmentEntity,
   AssessmentRepository,
@@ -53,46 +52,45 @@ export class RecruiterAssessmentService {
     const selectedAgency = recruiter.agency;
     if (!selectedAgency) return [];
 
-    let where: any = {
-      type: 'agency-assessment',
-      agency: { id: selectedAgency.id },
-    };
+    const queryBuilder = this.recruiterAssessmentRepository
+      .createQueryBuilder('assessment')
+      .leftJoinAndSelect('assessment.labels', 'labels')
+      .leftJoinAndSelect('assessment.frameworks', 'frameworks')
+      .where('assessment.type = :type', { type: 'agency-assessment' })
+      .andWhere('assessment.agencyId = :agencyId', {
+        agencyId: selectedAgency.id,
+      });
 
     if (filters.labels) {
       const labels = filters.labels.split(',').map(Number);
-      where = {
-        ...where,
-        labels: { id: In(labels) },
-      };
+      queryBuilder
+        .innerJoin('assessment.labels', 'filterLabels')
+        .andWhere('filterLabels.id IN (:...labelIds)', {
+          labelIds: labels,
+        });
     }
 
     if (filters.frameworks) {
       const frameworks = filters.frameworks.split(',').map(Number);
-      where = {
-        ...where,
-        frameworks: { id: In(frameworks) },
-      };
+      queryBuilder
+        .innerJoin('assessment.frameworks', 'filterFrameworks')
+        .andWhere('filterFrameworks.id IN (:...frameworkIds)', {
+          frameworkIds: frameworks,
+        });
     }
 
     if (filters.search) {
-      where = {
-        ...where,
-        title: ILike(`%${filters.search}%`),
-      };
+      queryBuilder.andWhere('assessment.title ILIKE :search', {
+        search: `%${filters.search}%`,
+      });
     }
 
-    const assessments = await this.recruiterAssessmentRepository.find({
-      where,
-      relations: {
-        labels: true,
-        frameworks: true,
-      },
-      order: {
-        [sortBy]: sort.toUpperCase() as 'ASC' | 'DESC',
-      },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    queryBuilder
+      .orderBy(`assessment.${sortBy}`, sort.toUpperCase() as 'ASC' | 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const assessments = await queryBuilder.getMany();
 
     return assessments;
   }
@@ -103,37 +101,38 @@ export class RecruiterAssessmentService {
     const selectedAgency = recruiter.agency;
     if (!selectedAgency) return 0;
 
-    let where: any = {
-      type: 'agency-assessment',
-      agency: { id: selectedAgency.id },
-    };
+    const queryBuilder = this.recruiterAssessmentRepository
+      .createQueryBuilder('assessment')
+      .where('assessment.type = :type', { type: 'agency-assessment' })
+      .andWhere('assessment.agencyId = :agencyId', {
+        agencyId: selectedAgency.id,
+      });
 
     if (filters.labels) {
       const labels = filters.labels.split(',').map(Number);
-      where = {
-        ...where,
-        labels: { id: In(labels) },
-      };
+      queryBuilder
+        .innerJoin('assessment.labels', 'filterLabels')
+        .andWhere('filterLabels.id IN (:...labelIds)', {
+          labelIds: labels,
+        });
     }
 
     if (filters.frameworks) {
       const frameworks = filters.frameworks.split(',').map(Number);
-      where = {
-        ...where,
-        frameworks: { id: In(frameworks) },
-      };
+      queryBuilder
+        .innerJoin('assessment.frameworks', 'filterFrameworks')
+        .andWhere('filterFrameworks.id IN (:...frameworkIds)', {
+          frameworkIds: frameworks,
+        });
     }
 
     if (filters.search) {
-      where = {
-        ...where,
-        title: ILike(`%${filters.search}%`),
-      };
+      queryBuilder.andWhere('assessment.title ILIKE :search', {
+        search: `%${filters.search}%`,
+      });
     }
 
-    const count = await this.recruiterAssessmentRepository.count({
-      where,
-    });
+    const count = await queryBuilder.getCount();
 
     return count;
   }

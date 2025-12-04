@@ -72,12 +72,24 @@ export class OpeningService {
       .andWhere('pipelines.finished_at IS NULL');
 
     if (filters.frameworks) {
-      queryBuilder.andWhere(
-        '(frameworks.id IN (:...frameworks) OR optional_frameworks.id IN (:...frameworks))',
-        {
-          frameworks: filters.frameworks.split(',').map(Number),
-        },
-      );
+      const frameworkIds = filters.frameworks.split(',').map(Number);
+      queryBuilder
+        .innerJoin(
+          'opening.frameworks',
+          'filterFrameworks',
+          'filterFrameworks.id IN (:...frameworkIds)',
+          { frameworkIds },
+        )
+        .orWhere((qb) => {
+          const subQuery = qb
+            .subQuery()
+            .select('1')
+            .from('openings_optional_frameworks_frameworks', 'oof')
+            .where('oof.openingsId = opening.id')
+            .andWhere('oof.frameworksId IN (:...frameworkIds)')
+            .getQuery();
+          return `EXISTS ${subQuery}`;
+        });
     }
 
     if (filters.work_setup) {
@@ -138,21 +150,31 @@ export class OpeningService {
   async countOpenings(filters: OpeningFiltersDto) {
     const queryBuilder = this.openingRepository
       .createQueryBuilder('opening')
-      .leftJoinAndSelect('opening.frameworks', 'frameworks')
-      .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
-      .leftJoinAndSelect('opening.company', 'company')
-      .leftJoinAndSelect('company.profile', 'company_profile')
+      .leftJoin('opening.company', 'company')
+      .leftJoin('company.profile', 'company_profile')
       .leftJoin('opening.pipelines', 'pipelines')
       .where('pipelines.id IS NOT NULL')
       .andWhere('pipelines.finished_at IS NULL');
 
     if (filters.frameworks) {
-      queryBuilder.andWhere(
-        '(frameworks.id IN (:...frameworks) OR optional_frameworks.id IN (:...frameworks))',
-        {
-          frameworks: filters.frameworks.split(',').map(Number),
-        },
-      );
+      const frameworkIds = filters.frameworks.split(',').map(Number);
+      queryBuilder
+        .innerJoin(
+          'opening.frameworks',
+          'filterFrameworks',
+          'filterFrameworks.id IN (:...frameworkIds)',
+          { frameworkIds },
+        )
+        .orWhere((qb) => {
+          const subQuery = qb
+            .subQuery()
+            .select('1')
+            .from('openings_optional_frameworks_frameworks', 'oof')
+            .where('oof.openingsId = opening.id')
+            .andWhere('oof.frameworksId IN (:...frameworkIds)')
+            .getQuery();
+          return `EXISTS ${subQuery}`;
+        });
     }
 
     if (filters.work_setup) {
@@ -322,26 +344,26 @@ export class OpeningService {
         owner: user,
         data: {
           message: `
-          Application Details
+Application Details
 
-          - Notice Period: ${application.notice_period_number} ${application.notice_period_label}
-          - Expected Salary: ${pipeline.opening.salary_currency} ${formatCurrencyAmount(application.expected_salary_min)}${application.expected_salary_max ? ` - ${formatCurrencyAmount(application.expected_salary_max)}` : 'Not specified'}
+- Notice Period: ${application.notice_period_number} ${application.notice_period_label}
+- Expected Salary: ${pipeline.opening.salary_currency} ${formatCurrencyAmount(application.expected_salary_min)}${application.expected_salary_max ? ` - ${formatCurrencyAmount(application.expected_salary_max)}` : ''}
 
-          ${
-            application.coverLetter
-              ? `
-           - Cover Letter:
-          ${application.coverLetter} 
-          `
-              : ''
-          }
-          ${
-            application.resume
-              ? `
-           - Resume: Attached
-          `
-              : ''
-          }
+${
+  application.coverLetter
+    ? `
+  - Cover Letter:
+${application.coverLetter} 
+`
+    : ''
+}
+${
+  application.resume
+    ? `
+  - Resume: Attached
+`
+    : ''
+}
           `,
         },
       });
@@ -430,6 +452,8 @@ export class OpeningService {
       const candidateNoteFileRepository = entityManager.getRepository(
         OpeningCandidateNoteFileEntity,
       );
+
+      // TODO: format resume file name
 
       try {
         const fileLocation = await this.s3UploaderService.uploadFile(resume);
