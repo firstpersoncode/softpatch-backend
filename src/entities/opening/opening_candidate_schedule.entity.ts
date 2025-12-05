@@ -12,8 +12,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 import { OpeningCandidateEntity } from './opening_candidate.entity';
-import { RecruiterScheduleEntity } from '../recruiter/recruiter_schedule.entity';
 import { OpeningCandidateAssessmentEntity } from './opening_candidate_assessment.entity';
+import { UserEntity } from '../user.entity';
 
 @Entity({ name: 'opening_candidate_schedules' })
 export class OpeningCandidateScheduleEntity {
@@ -32,16 +32,16 @@ export class OpeningCandidateScheduleEntity {
   @Column({ type: 'timestamp with time zone', nullable: true })
   end_date: Date;
 
-  @ManyToOne(() => RecruiterScheduleEntity, {
-    nullable: true,
-    onDelete: 'SET NULL',
-  })
-  recruiter_schedule: RecruiterScheduleEntity;
-
   @ManyToOne(() => OpeningCandidateEntity, (candidate) => candidate.schedules, {
     onDelete: 'CASCADE',
   })
   candidate: OpeningCandidateEntity;
+
+  @ManyToOne(() => UserEntity, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  owner: UserEntity;
 
   @OneToOne(
     () => OpeningCandidateAssessmentEntity,

@@ -90,13 +90,20 @@ export class RecruiterOpeningPipelineService {
         // status: 'pending',
       },
       relations: {
+        owner: { recruiter: { profile: true } },
         candidate: {
-          talent: true,
+          talent: {
+            profile: true,
+          },
           pipeline: {
             opening: true,
           },
         },
       },
+    });
+
+    schedules.forEach((schedule) => {
+      if (schedule.owner) schedule.owner.password = undefined;
     });
 
     return schedules;
@@ -1203,6 +1210,7 @@ export class RecruiterOpeningPipelineService {
 
       const schedule = await openingCandidateScheduleRepository.save({
         candidate,
+        owner: session.user,
         type: data.type,
         start_date: new Date(data.start_date),
         end_date: new Date(data.end_date),
@@ -1218,7 +1226,13 @@ export class RecruiterOpeningPipelineService {
         owner: session.user,
       });
 
-      if (data.type === 'assessment' && data.assessment_id) {
+      if (data.type === 'assessment') {
+        if (!data.assessment_id) {
+          throw new ForbiddenException(
+            'Assessment ID is required for assessment type.',
+          );
+        }
+
         const assessment = await assessmentRepository.findOne({
           where: { id: data.assessment_id },
         });

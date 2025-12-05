@@ -64,7 +64,10 @@ export class RecruiterAssessmentController {
         session,
         assessment,
       );
-    return { message: 'Assessment created successfully.', data: newAssessment };
+    return {
+      message: 'Assessment created successfully.',
+      data: newAssessment.id,
+    };
   }
 
   @UserRole('recruiter')
@@ -82,7 +85,7 @@ export class RecruiterAssessmentController {
       );
     return {
       message: 'Assessment updated successfully.',
-      data: updatedAssessment,
+      data: updatedAssessment.id,
     };
   }
 
