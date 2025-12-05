@@ -36,6 +36,9 @@ export class TalentService {
       throw new NotFoundException('Talent entity not found.');
     }
 
+    const latestResume = entity.resumes?.[0];
+    entity.resumes = latestResume ? [latestResume] : [];
+
     return entity;
   }
 }

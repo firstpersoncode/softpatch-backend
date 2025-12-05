@@ -153,8 +153,11 @@ export class RecruiterOpeningPipelineService {
       .leftJoinAndSelect('candidate.talent', 'talent')
       .leftJoinAndSelect('talent.profile', 'profile')
       .leftJoinAndSelect('talent.skills', 'skills')
+      .leftJoinAndSelect('skills.frameworks', 'skill_frameworks')
       .leftJoinAndSelect('talent.experiences', 'experiences')
+      .leftJoinAndSelect('experiences.frameworks', 'experience_frameworks')
       .leftJoinAndSelect('talent.projects', 'projects')
+      .leftJoinAndSelect('projects.frameworks', 'project_frameworks')
       .leftJoin('talent.user', 'user')
       .addSelect([
         'user.id',
@@ -180,6 +183,7 @@ export class RecruiterOpeningPipelineService {
       .leftJoinAndSelect('candidate.schedules', 'schedules')
       .leftJoinAndSelect('candidate.labels', 'labels')
       .addOrderBy('notes.created_at', 'DESC')
+      .addOrderBy('resumes.created_at', 'DESC')
       .where('candidate.pipelineId = :pipelineId', { pipelineId });
 
     if (filters.labels) {
@@ -209,6 +213,9 @@ export class RecruiterOpeningPipelineService {
           talents: { talent: { id: candidate.talent.id } },
         },
       });
+
+      const latestResume = candidate.talent.resumes?.[0];
+      candidate.talent.resumes = latestResume ? [latestResume] : [];
 
       candidates.push({
         ...candidate,

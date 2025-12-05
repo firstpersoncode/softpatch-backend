@@ -10,10 +10,7 @@ import {
   OpeningRepository,
 } from 'src/entities/opening/opening.entity';
 import { TokenEntity } from 'src/entities/token.entity';
-import {
-  OpeningPipelineEntity,
-  OpeningPipelineRepository,
-} from 'src/entities/opening/opening_pipeline.entity';
+import { OpeningPipelineRepository } from 'src/entities/opening/opening_pipeline.entity';
 import { FrameworkEntity } from 'src/entities/framework.entity';
 import { IsNull } from 'typeorm';
 import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
@@ -33,8 +30,6 @@ export class OpeningDto {
   frameworks: FrameworkEntity[];
   optional_frameworks: FrameworkEntity[];
   years_of_experience: number;
-  start_date: Date;
-  end_date?: Date;
   labels?: AgencyLabelEntity[];
 }
 
@@ -338,9 +333,9 @@ export class RecruiterOpeningService {
 
     await this.entityTransactionService.transaction(async (entityManager) => {
       const openingRepository = entityManager.getRepository(OpeningEntity);
-      const openingPipelineRepository = entityManager.getRepository(
-        OpeningPipelineEntity,
-      );
+      // const openingPipelineRepository = entityManager.getRepository(
+      //   OpeningPipelineEntity,
+      // );
       const agencyLabelRepository =
         entityManager.getRepository(AgencyLabelEntity);
 
@@ -359,7 +354,7 @@ export class RecruiterOpeningService {
         labels.push(...newLabels);
       }
 
-      const savedOpening = await openingRepository.save({
+      await openingRepository.save({
         title: openingData.title,
         slug: `${openingData.title.replace(/\s+/g, '-').toLowerCase()}_${Date.now()}`,
         description: openingData.description,
@@ -380,11 +375,11 @@ export class RecruiterOpeningService {
       });
 
       // Create default pipeline for the opening
-      await openingPipelineRepository.save({
-        start_date: new Date(openingData.start_date),
-        end_date: openingData.end_date ? new Date(openingData.end_date) : null,
-        opening: savedOpening,
-      });
+      // await openingPipelineRepository.save({
+      //   start_date: new Date(openingData.start_date),
+      //   end_date: openingData.end_date ? new Date(openingData.end_date) : null,
+      //   opening: savedOpening,
+      // });
     });
   }
 
@@ -427,9 +422,9 @@ export class RecruiterOpeningService {
 
     await this.entityTransactionService.transaction(async (entityManager) => {
       const openingRepository = entityManager.getRepository(OpeningEntity);
-      const openingPipelineRepository = entityManager.getRepository(
-        OpeningPipelineEntity,
-      );
+      // const openingPipelineRepository = entityManager.getRepository(
+      //   OpeningPipelineEntity,
+      // );
       const agencyLabelRepository =
         entityManager.getRepository(AgencyLabelEntity);
 
@@ -523,36 +518,36 @@ export class RecruiterOpeningService {
 
       if (shouldUpdate) await openingRepository.save(opening);
 
-      const activePipeline = await openingPipelineRepository.findOne({
-        where: {
-          opening: { id: opening.id },
-          finished_at: IsNull(),
-        },
-      });
+      // const activePipeline = await openingPipelineRepository.findOne({
+      //   where: {
+      //     opening: { id: opening.id },
+      //     finished_at: IsNull(),
+      //   },
+      // });
 
-      if (activePipeline) {
-        const dates: any = {};
-        if (openingData.start_date) {
-          dates.start_date = new Date(openingData.start_date);
-        }
+      // if (activePipeline) {
+      //   const dates: any = {};
+      //   if (openingData.start_date) {
+      //     dates.start_date = new Date(openingData.start_date);
+      //   }
 
-        if (openingData.end_date || openingData.end_date === null) {
-          dates.end_date = openingData.end_date
-            ? new Date(openingData.end_date)
-            : activePipeline.end_date
-              ? null
-              : activePipeline.end_date;
-        }
+      //   if (openingData.end_date || openingData.end_date === null) {
+      //     dates.end_date = openingData.end_date
+      //       ? new Date(openingData.end_date)
+      //       : activePipeline.end_date
+      //         ? null
+      //         : activePipeline.end_date;
+      //   }
 
-        if (Object.keys(dates).length > 0) {
-          await openingPipelineRepository.update(
-            { id: activePipeline.id },
-            {
-              ...dates,
-            },
-          );
-        }
-      }
+      //   if (Object.keys(dates).length > 0) {
+      //     await openingPipelineRepository.update(
+      //       { id: activePipeline.id },
+      //       {
+      //         ...dates,
+      //       },
+      //     );
+      //   }
+      // }
     });
   }
 

@@ -350,18 +350,19 @@ Application Details
 - Expected Salary: ${pipeline.opening.salary_currency} ${formatCurrencyAmount(application.expected_salary_min)}${application.expected_salary_max ? ` - ${formatCurrencyAmount(application.expected_salary_max)}` : ''}
 
 ${
+  application.resume
+    ? `
+- Resume: Attached
+`
+    : ''
+}
+
+${
   application.coverLetter
     ? `
 - Cover Letter:
 ${application.coverLetter}
 
-`
-    : ''
-}
-${
-  application.resume
-    ? `
-  - Resume: Attached
 `
     : ''
 }
@@ -443,7 +444,7 @@ ${
       throw new NotFoundException('Candidate not found.');
     }
 
-    const latestNote = candidate.notes[0];
+    const latestNote = candidate.notes.filter((n) => n.type === 'note')?.[0];
 
     if (!latestNote) {
       throw new NotFoundException('Candidate note not found.');
