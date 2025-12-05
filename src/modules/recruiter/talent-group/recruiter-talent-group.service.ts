@@ -60,14 +60,18 @@ export class RecruiterTalentGroupService {
       .addSelect([
         'user.id',
         'user.email',
+        'user.phonenumber',
         'user.last_login_at',
         'user.created_at',
       ])
       .leftJoinAndSelect('talent.profile', 'profile')
       .leftJoinAndSelect('talent.skills', 'skills')
       .leftJoinAndSelect('talent.experiences', 'experiences')
+      .leftJoinAndSelect('experiences.frameworks', 'experience_frameworks')
+      .leftJoinAndSelect('talent.projects', 'projects')
+      .leftJoinAndSelect('projects.frameworks', 'project_frameworks')
       .leftJoinAndSelect('talent.resumes', 'resumes')
-      .leftJoinAndSelect('skills.frameworks', 'frameworks')
+      .leftJoinAndSelect('skills.frameworks', 'skill_frameworks')
       .leftJoinAndSelect('skills.assessments', 'assessments')
       .orderBy('user.last_login_at', 'DESC');
     //   .where('talent.id NOT IN (:...talentIds)', {
@@ -75,9 +79,12 @@ export class RecruiterTalentGroupService {
     //   });
 
     if (filters.skills) {
-      queryBuilder.andWhere('frameworks.id IN (:...frameworkIds)', {
-        frameworkIds: filters.skills.split(',').map(Number),
-      });
+      queryBuilder.andWhere(
+        '(skill_frameworks.id IN (:...frameworkIds) OR experience_frameworks.id IN (:...frameworkIds) OR project_frameworks.id IN (:...frameworkIds))',
+        {
+          frameworkIds: filters.skills.split(',').map(Number),
+        },
+      );
     }
 
     if (filters.location) {

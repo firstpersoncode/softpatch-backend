@@ -352,8 +352,9 @@ Application Details
 ${
   application.coverLetter
     ? `
-  - Cover Letter:
-${application.coverLetter} 
+- Cover Letter:
+${application.coverLetter}
+
 `
     : ''
 }

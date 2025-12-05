@@ -159,6 +159,7 @@ export class RecruiterOpeningPipelineService {
       .addSelect([
         'user.id',
         'user.email',
+        'user.phonenumber',
         'user.last_login_at',
         'user.created_at',
       ])
