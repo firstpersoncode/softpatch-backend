@@ -51,7 +51,7 @@ export class UserService {
       const _token = await tokenRepository.save({
         user,
         key: 'request-new-password',
-        value: otp.join(''),
+        state: { otp: otp.join('') },
         created_at: now,
         expired_at: new Date(now.getTime() + maxAge * 1000),
       });
@@ -95,8 +95,10 @@ export class UserService {
   ): Promise<{ token: string; maxAge: number }> {
     if (!otp) throw new UnauthorizedException('OTP required');
     const now = new Date();
-    if (!session?.value) throw new UnauthorizedException('Code expired');
-    if (otp !== session.value) throw new UnauthorizedException('Invalid OTP');
+    if (!session?.state?.otp)
+      throw new UnauthorizedException('Session expired');
+    if (otp !== session.state.otp)
+      throw new UnauthorizedException('Invalid OTP');
 
     let token: string;
     const maxAge = 1 * 60 * 60;
@@ -168,8 +170,10 @@ export class UserService {
 
   async emailVerification(session: TokenEntity, otp: string): Promise<void> {
     if (!otp) throw new UnauthorizedException('OTP required');
-    if (!session?.value) throw new UnauthorizedException('Code expired');
-    if (otp !== session.value) throw new UnauthorizedException('Invalid OTP');
+    if (!session?.state?.otp)
+      throw new UnauthorizedException('Session expired');
+    if (otp !== session.state.otp)
+      throw new UnauthorizedException('Invalid OTP');
 
     await this.entityTransactionService.transaction(async (entityManager) => {
       const tokenRepository = entityManager.getRepository(TokenEntity);
@@ -216,7 +220,7 @@ export class UserService {
       const _token = await tokenRepository.save({
         user: user,
         key: 'email_verification',
-        value: otp.join(''),
+        state: { otp: otp.join('') },
         created_at: now,
         expired_at: new Date(now.getTime() + maxAge * 1000),
       });

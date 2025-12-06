@@ -55,18 +55,18 @@ export class RecruiterService {
   }
 
   async getSelectedAgency(session: TokenEntity, recruiter?: RecruiterEntity) {
-    const tokenValue = session.value ? JSON.parse(session.value) : null;
+    const tokenState = session.state;
 
     if (!recruiter) {
       recruiter = await this.getEntity(session);
     }
 
-    if (!tokenValue?.agencyId) {
+    if (!tokenState?.agencyId) {
       return this._selectDefaultAgency(session, recruiter);
     }
 
     const agency = await this.agencyRepository.findOne({
-      where: { id: tokenValue.agencyId },
+      where: { id: tokenState.agencyId },
       relations: { profile: true },
     });
 
@@ -96,15 +96,14 @@ export class RecruiterService {
 
     if (firstAgencyMember) {
       const firstAgency = firstAgencyMember.agency;
-      let tokenValue: any = {};
-      tokenValue.agencyId = firstAgency.id;
-      tokenValue.companyId = null;
-      tokenValue = JSON.stringify(tokenValue);
+      const tokenState: any = {};
+      tokenState.agencyId = firstAgency.id;
+      tokenState.companyId = null;
       await this.tokenRepository.update(
         { id: session.id },
-        { value: tokenValue },
+        { state: tokenState },
       );
-      session.value = tokenValue;
+      session.state = tokenState;
       return { ...firstAgency, member: firstAgencyMember };
     }
 
@@ -112,21 +111,21 @@ export class RecruiterService {
   }
 
   async getSelectedCompany(session: TokenEntity) {
-    const tokenValue = session.value ? JSON.parse(session.value) : null;
+    const tokenState = session.state;
 
-    if (!tokenValue?.agencyId) return null;
+    if (!tokenState?.agencyId) return null;
 
-    if (!tokenValue.companyId) {
-      return this._selectDefaultCompany(tokenValue.agencyId);
+    if (!tokenState.companyId) {
+      return this._selectDefaultCompany(tokenState.agencyId);
     }
 
     const company = await this.companyRepository.findOne({
-      where: { id: tokenValue.companyId, agency: { id: tokenValue.agencyId } },
+      where: { id: tokenState.companyId, agency: { id: tokenState.agencyId } },
       relations: { profile: true },
     });
 
     if (!company) {
-      return this._selectDefaultCompany(tokenValue.agencyId);
+      return this._selectDefaultCompany(tokenState.agencyId);
     }
 
     return company;

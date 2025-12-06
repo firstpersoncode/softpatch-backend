@@ -82,13 +82,10 @@ export class RecruiterCompanyService {
         company,
       });
 
-      const tokenValue = JSON.parse(session.value);
-      tokenValue.companyId = company.id;
+      const tokenState = session.state;
+      tokenState.companyId = company.id;
 
-      await tokenRepository.update(
-        { id: session.id },
-        { value: JSON.stringify(tokenValue) },
-      );
+      await tokenRepository.update({ id: session.id }, { state: tokenState });
     });
   }
 
@@ -160,13 +157,10 @@ export class RecruiterCompanyService {
 
       await companyRepository.delete({ id: companyId });
 
-      const tokenValue = JSON.parse(session.value);
-      tokenValue.companyId = null;
+      const tokenState = session.state;
+      tokenState.companyId = null;
 
-      await tokenRepository.update(
-        { id: session.id },
-        { value: JSON.stringify(tokenValue) },
-      );
+      await tokenRepository.update({ id: session.id }, { state: tokenState });
     });
   }
 
@@ -186,12 +180,12 @@ export class RecruiterCompanyService {
       throw new NotFoundException('Company not found.');
     }
 
-    const tokenValue = JSON.parse(session.value);
-    tokenValue.companyId = selectedCompany.id;
+    const tokenState = session.state;
+    tokenState.companyId = selectedCompany.id;
 
     await this.tokenRepository.update(
       { id: session.id },
-      { value: JSON.stringify(tokenValue) },
+      { state: tokenState },
     );
   }
 }

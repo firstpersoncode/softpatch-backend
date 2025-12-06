@@ -113,14 +113,19 @@ export class SessionController {
   }
 
   @Post('signin/google')
-  async googleInitiateAuth(
-    @Body() body: { frontendUrl: string; role: 'talent' | 'recruiter' },
-  ): Promise<MessageDto & { redirectUrl: string }> {
-    const { redirectUrl } = await this.sessionGoogleService.initiateAuth(body);
+  async googleSignIn(
+    @Body()
+    body: {
+      frontendUrl: string;
+      callbackUrl: string;
+      entityRole: string;
+    },
+  ): Promise<MessageDto> {
+    const redirectUrl = await this.sessionGoogleService.signIn(body);
 
     return {
       message: 'Google authentication initiated successfully',
-      redirectUrl,
+      data: redirectUrl,
     };
   }
 
@@ -130,7 +135,7 @@ export class SessionController {
     @Query('state') state: string,
     @Res() res: Response,
   ): Promise<void> {
-    const { redirectUrl } = await this.sessionGoogleService.handleCallback(
+    const redirectUrl = await this.sessionGoogleService.handleCallback(
       code,
       state,
     );
@@ -141,13 +146,14 @@ export class SessionController {
   @Get('signin/google/validate')
   async googleValidateSession(
     @Query('token') token: string,
+    @Query('maxAge') maxAge: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const validatedToken =
       await this.sessionGoogleService.validateSession(token);
 
     res.cookie(USER_COOKIE_NAME, validatedToken, {
-      maxAge: this.sessionGoogleService.maxAge * 1000, // 30 days
+      maxAge: Number(maxAge) * 1000,
       httpOnly: true,
       secure: isNotDev(),
       sameSite: isNotDev() ? 'none' : 'lax',

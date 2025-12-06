@@ -4,6 +4,7 @@ import {
   CreateDateColumn,
   Column,
   ManyToOne,
+  UpdateDateColumn,
 } from 'typeorm';
 import { UserEntity } from './user.entity';
 import { Injectable } from '@nestjs/common';
@@ -19,22 +20,36 @@ export class TokenEntity {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 
+  @UpdateDateColumn({ type: 'timestamp with time zone', nullable: true })
+  updated_at: Date;
+
   @Column({ type: 'timestamp with time zone', nullable: true })
   expired_at: Date;
 
   @Column()
   key: string;
 
-  @Column({ nullable: true })
-  value: string;
-
-  @Column({ nullable: true })
-  ownerRef: number;
-
   @ManyToOne(() => UserEntity, {
     onDelete: 'CASCADE',
   })
   user: UserEntity;
+
+  @Column({ nullable: true })
+  provider: string;
+
+  @Column({ nullable: true })
+  access_token: string;
+
+  @Column({ nullable: true })
+  refresh_token: string;
+
+  @Column({
+    type: 'jsonb',
+    array: false,
+    default: () => "'{}'",
+    nullable: false,
+  })
+  state: any;
 }
 
 @Injectable()

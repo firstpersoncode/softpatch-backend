@@ -105,13 +105,13 @@ export class RecruiterAgencyService {
       throw new NotFoundException('Agency not found.');
     }
 
-    const tokenValue: any = {};
-    tokenValue.agencyId = selectedAgency.id;
-    tokenValue.companyId = null;
+    const tokenState: any = {};
+    tokenState.agencyId = selectedAgency.id;
+    tokenState.companyId = null;
 
     await this.tokenRepository.update(
       { id: session.id },
-      { value: JSON.stringify(tokenValue) },
+      { state: tokenState },
     );
   }
 

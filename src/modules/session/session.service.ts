@@ -58,7 +58,7 @@ export class SessionService {
       const _token = await this.tokenRepository.save({
         user: user,
         key: 'email_verification',
-        value: otp.join(''),
+        state: { otp: otp.join('') },
         created_at: now,
         expired_at: new Date(now.getTime() + maxAge * 1000),
       });
