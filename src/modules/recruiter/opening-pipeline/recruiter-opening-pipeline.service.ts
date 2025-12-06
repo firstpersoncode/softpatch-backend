@@ -36,6 +36,8 @@ import {
   AgencyTalentGroupRepository,
 } from 'src/entities/agency/agency_talent_group.entity';
 import { AgencyTalentEntity } from 'src/entities/agency/agency_talent.entity';
+import { RecruiterCalendarEntity } from 'src/entities/recruiter/recruiter_calendar.entity';
+import { GoogleService } from 'src/services/google.service';
 
 export class OpeningPipelineDto {
   id?: number;
@@ -55,6 +57,7 @@ export class RecruiterOpeningPipelineService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly openingCandidateNoteRepository: OpeningCandidateNoteRepository,
     private readonly s3UploaderService: S3UploaderService,
+    private readonly googleService: GoogleService,
   ) {}
 
   async getPipelineSchedules(
@@ -1169,6 +1172,7 @@ export class RecruiterOpeningPipelineService {
         },
         finished_at: IsNull(),
       },
+      relations: { opening: true },
     });
 
     if (!activePipeline) {
@@ -1177,7 +1181,7 @@ export class RecruiterOpeningPipelineService {
 
     const candidate = await this.openingCandidateRepository.findOne({
       where: { id: candidateId },
-      relations: { schedules: true },
+      relations: { schedules: true, talent: { user: true, profile: true } },
     });
 
     if (!candidate) {
@@ -1195,6 +1199,9 @@ export class RecruiterOpeningPipelineService {
     }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
+      const recruiterCalendarRepository = entityManager.getRepository(
+        RecruiterCalendarEntity,
+      );
       const openingCandidateScheduleRepository = entityManager.getRepository(
         OpeningCandidateScheduleEntity,
       );
@@ -1207,6 +1214,24 @@ export class RecruiterOpeningPipelineService {
       const openingCandidateAssessmentRepository = entityManager.getRepository(
         OpeningCandidateAssessmentEntity,
       );
+
+      let recruiterCalendar = await recruiterCalendarRepository.findOne({
+        where: { recruiter: { id: recruiter.id } },
+      });
+
+      if (!recruiterCalendar) {
+        const calendar = await this.googleService.createCalendar({
+          tokens: session,
+          name: `${recruiter.profile.name}'s Recruitment Calendar`,
+        });
+
+        const calendarId = calendar.data.id;
+
+        recruiterCalendar = await recruiterCalendarRepository.save({
+          recruiter,
+          calendarId,
+        });
+      }
 
       const schedule = await openingCandidateScheduleRepository.save({
         candidate,
@@ -1246,9 +1271,25 @@ export class RecruiterOpeningPipelineService {
           assessment,
         });
       }
-    });
 
-    // TODO: google calendar integration
+      const calendarEvent = await this.googleService.createCalendarEvent({
+        tokens: session,
+        calendarId: recruiterCalendar.calendarId,
+        event: {
+          summary: `Interview with ${candidate.talent.profile.name}`,
+          description: `Interview scheduled for candidate ${candidate.talent.profile.name}.`,
+          startDate: new Date(data.start_date),
+          endDate: new Date(data.end_date),
+          timeZone: activePipeline.opening.timezone,
+          attendees: [session.user.email, candidate.talent.user.email],
+        },
+      });
+
+      await openingCandidateScheduleRepository.update(
+        { id: schedule.id },
+        { googleCalendarEventId: calendarEvent.data.id },
+      );
+    });
   }
 
   async cancelCandidateSchedule(
@@ -1306,6 +1347,9 @@ export class RecruiterOpeningPipelineService {
     }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
+      const recruiterCalendarRepository = entityManager.getRepository(
+        RecruiterCalendarEntity,
+      );
       const openingCandidateScheduleRepository = entityManager.getRepository(
         OpeningCandidateScheduleEntity,
       );
@@ -1323,9 +1367,21 @@ export class RecruiterOpeningPipelineService {
           schedule: { id: schedule.id },
         });
       }
-    });
 
-    // TODO: google calendar integration
+      const recruiterCalendar = await recruiterCalendarRepository.findOne({
+        where: { recruiter: { id: recruiter.id } },
+      });
+
+      if (!recruiterCalendar) {
+        throw new NotFoundException('Recruiter calendar not found.');
+      }
+
+      await this.googleService.cancelCalendarEvent({
+        tokens: session,
+        calendarId: recruiterCalendar.calendarId,
+        eventId: schedule.googleCalendarEventId,
+      });
+    });
   }
 
   async finishCandidateSchedule(

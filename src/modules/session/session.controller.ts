@@ -19,7 +19,6 @@ import {
 } from 'src/utils/const';
 import { SessionService } from './session.service';
 import { SessionGoogleService } from './session-google.service';
-import { SessionLinkedInService } from './session-linkedin.service';
 import { TokenEntity } from 'src/entities/token.entity';
 
 @Controller('api/session')
@@ -27,7 +26,6 @@ export class SessionController {
   constructor(
     private readonly sessionService: SessionService,
     private readonly sessionGoogleService: SessionGoogleService,
-    private readonly sessionLinkedInService: SessionLinkedInService,
   ) {}
 
   @UseGuards(SessionGuard)
@@ -35,7 +33,7 @@ export class SessionController {
   async getAndVerifyUser(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<UserEntity> {
+  ): Promise<UserEntity & { provider: string }> {
     const user = await this.sessionService.getAndVerifyUser(session);
 
     if ((user as any).token) {
@@ -51,7 +49,7 @@ export class SessionController {
       delete (user as any).maxAge;
     }
 
-    return user;
+    return { ...user, provider: session.provider };
   }
 
   @Post('signup')
@@ -162,52 +160,5 @@ export class SessionController {
     });
 
     return { message: 'Google session validated successfully' };
-  }
-
-  @Post('signin/linkedin')
-  async linkedInInitialAuth(
-    @Body() body: { frontendUrl: string; role: 'talent' | 'recruiter' },
-  ): Promise<MessageDto & { redirectUrl: string }> {
-    const { redirectUrl } =
-      await this.sessionLinkedInService.initiateAuth(body);
-
-    return {
-      message: 'LinkedIn authentication initiated successfully',
-      redirectUrl,
-    };
-  }
-
-  @Get('signin/linkedin/callback')
-  async linkedInCallback(
-    @Query('code') code: string,
-    @Query('state') state: string,
-    @Res() res: Response,
-  ): Promise<void> {
-    const { redirectUrl } = await this.sessionLinkedInService.handleCallback(
-      code,
-      state,
-    );
-
-    res.redirect(redirectUrl);
-  }
-
-  @Get('signin/linkedin/validate')
-  async linkedInValidateSession(
-    @Query('token') token: string,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<MessageDto> {
-    const validatedToken =
-      await this.sessionLinkedInService.validateSession(token);
-
-    res.cookie(USER_COOKIE_NAME, validatedToken, {
-      maxAge: this.sessionLinkedInService.maxAge * 1000,
-      httpOnly: true,
-      secure: isNotDev(),
-      sameSite: isNotDev() ? 'none' : 'lax',
-      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
-      path: '/',
-    });
-
-    return { message: 'LinkedIn session validated successfully' };
   }
 }

@@ -37,6 +37,7 @@ import { RecruiterOpeningPipelineService } from './opening-pipeline/recruiter-op
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
 import { RecruiterAgencyController } from './agency/recruiter-agency.controller';
 import { RecruiterAgencyService } from './agency/recruiter-agency.service';
+import { GoogleService } from 'src/services/google.service';
 
 const ENTITIES = [
   UserEntity,
@@ -75,6 +76,7 @@ const ADD_ONS = [
   ResendService,
   JWTService,
   S3UploaderService,
+  GoogleService,
 ];
 
 @Module({

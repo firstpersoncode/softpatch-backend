@@ -1,4 +1,8 @@
 import { RecruiterEntity, RecruiterRepository } from './recruiter.entity';
+import {
+  RecruiterCalendarEntity,
+  RecruiterCalendarRepository,
+} from './recruiter_calendar.entity';
 
 import {
   RecruiterProfileEntity,
@@ -13,10 +17,12 @@ export const recruiterEntities = [
   RecruiterEntity,
   RecruiterScheduleEntity,
   RecruiterProfileEntity,
+  RecruiterCalendarEntity,
 ];
 
 export const recruiterRepositories = [
   RecruiterRepository,
   RecruiterScheduleRepository,
   RecruiterProfileRepository,
+  RecruiterCalendarRepository,
 ];

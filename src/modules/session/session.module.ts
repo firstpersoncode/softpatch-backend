@@ -7,13 +7,12 @@ import { ResendService } from 'src/services/resend.service';
 import { SessionController } from './session.controller';
 import { SessionService } from './session.service';
 import { SessionGoogleService } from './session-google.service';
-import { SessionLinkedInService } from './session-linkedin.service';
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { GoogleService } from 'src/services/google.service';
 
 const ENTITIES = [UserEntity, TokenEntity];
 const REPOSITORIES = [UserRepository, TokenRepository];
-const SERVICES = [SessionService, SessionGoogleService, SessionLinkedInService];
+const SERVICES = [SessionService, SessionGoogleService];
 const ADD_ONS = [
   EntityTransactionService,
   ResendService,

@@ -55,6 +55,9 @@ export class OpeningCandidateScheduleEntity {
 
   @UpdateDateColumn({ type: 'timestamp with time zone', nullable: true })
   updated_at: Date;
+
+  @Column({ nullable: true })
+  googleCalendarEventId: string;
 }
 
 @Injectable()

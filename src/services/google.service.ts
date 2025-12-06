@@ -13,6 +13,9 @@ import { AgencyMemberEntity } from 'src/entities/agency/agency_member.entity';
 import { AgencyProfileEntity } from 'src/entities/agency/agency_profile.entity';
 import { CompanyEntity } from 'src/entities/company/company.entity';
 import { CompanyProfileEntity } from 'src/entities/company/company_profile.entity';
+import { google } from 'googleapis';
+import { randomUUID } from 'crypto';
+// import { OAuth2Client } from 'google-auth-library/build/src/auth/oauth2client';
 
 type GoogleUserInfo = {
   id: string;
@@ -26,7 +29,6 @@ type GoogleUserInfo = {
 
 export class AuthStateDto {
   frontendUrl: string;
-  callbackUrl: string;
   entityRole: string;
 }
 
@@ -34,6 +36,12 @@ export class AuthStateDto {
 export class GoogleService {
   private readonly clientId = process.env.GOOGLE_CLIENT_ID;
   private readonly clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  private readonly oauthCallbackUrl = `${process.env.APP_URI}/api/session/signin/google/callback`;
+  private oauth2Client = new google.auth.OAuth2(
+    this.clientId,
+    this.clientSecret,
+    this.oauthCallbackUrl,
+  );
 
   constructor(
     private readonly entityTransactionService: EntityTransactionService,
@@ -46,33 +54,52 @@ export class GoogleService {
     }
 
     const state = this.generateRandomState();
-    const scope = 'openid email profile';
+    const scopes = [
+      'openid',
+      'email',
+      'profile',
+      'https://www.googleapis.com/auth/calendar.app.created',
+      // 'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+    ];
 
-    const oauthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    oauthUrl.searchParams.append('client_id', this.clientId);
-    oauthUrl.searchParams.append('redirect_uri', authState.callbackUrl);
-    oauthUrl.searchParams.append('response_type', 'code');
-    oauthUrl.searchParams.append('scope', scope);
-    oauthUrl.searchParams.append(
-      'state',
-      JSON.stringify({ state, ...authState }),
-    );
-    oauthUrl.searchParams.append('access_type', 'offline');
-    oauthUrl.searchParams.append('prompt', 'consent');
+    // const oauthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    // oauthUrl.searchParams.append('client_id', this.clientId);
+    // oauthUrl.searchParams.append('redirect_uri', authState.callbackUrl);
+    // oauthUrl.searchParams.append('response_type', 'code');
+    // oauthUrl.searchParams.append('scope', scopes.join(' '));
+    // oauthUrl.searchParams.append(
+    //   'state',
+    //   JSON.stringify({ state, ...authState }),
+    // );
+    // oauthUrl.searchParams.append('access_type', 'offline');
+    // oauthUrl.searchParams.append('prompt', 'consent');
 
-    return oauthUrl.toString();
+    // return oauthUrl.toString();
+
+    const oauthUrl = this.oauth2Client.generateAuthUrl({
+      access_type: 'offline',
+      response_type: 'code',
+      scope: scopes,
+      state: JSON.stringify({ state, ...authState }),
+      prompt: 'consent',
+    });
+
+    return oauthUrl;
   }
 
   async getAuthToken(code: string, authState: AuthStateDto) {
     try {
       // Exchange authorization code for access token
-      const tokenResponse = await this.exchangeCodeForToken(
-        code,
-        authState.callbackUrl,
-      );
+      // const tokens = await this.exchangeCodeForToken(
+      //   code,
+      //   this.oauthCallbackUrl,
+      // );
+
+      const { tokens } = await this.oauth2Client.getToken(code);
+      // this.oauth2Client.setCredentials(tokens);
 
       // Get user info from Google
-      const userInfo = await this.getUserInfo(tokenResponse.access_token);
+      const userInfo = await this.getUserInfo(tokens.access_token);
 
       if (!userInfo.verified_email) {
         throw new UnauthorizedException('Email not verified with Google');
@@ -82,8 +109,8 @@ export class GoogleService {
       const { token, maxAge, isNewUser } = await this.createOrSignInUser(
         userInfo,
         authState.entityRole,
-        tokenResponse.access_token,
-        tokenResponse.refresh_token,
+        tokens.access_token,
+        tokens.refresh_token,
       );
 
       return { token, maxAge, isNewUser };
@@ -92,6 +119,123 @@ export class GoogleService {
         `Google authentication failed: ${error.message}`,
       );
     }
+  }
+
+  async createCalendar({
+    tokens,
+    name,
+  }: {
+    tokens: { access_token: string; refresh_token: string };
+    name: string;
+  }) {
+    if (!tokens || !tokens.access_token || !tokens.refresh_token) {
+      throw new Error('Valid OAuth tokens are required to create an event');
+    }
+    this.oauth2Client.setCredentials(tokens);
+    const calendarApi = google.calendar({
+      version: 'v3',
+      auth: this.oauth2Client,
+    });
+
+    return calendarApi.calendars.insert({
+      requestBody: {
+        summary: name,
+      },
+    });
+  }
+
+  async createCalendarEvent({
+    tokens,
+    calendarId,
+    event: { summary, description, startDate, endDate, timeZone, attendees },
+  }: {
+    tokens: { access_token: string; refresh_token: string };
+    calendarId: string;
+    event: {
+      summary: string;
+      description?: string;
+      startDate: Date;
+      endDate: Date;
+      timeZone: string;
+      attendees: string[];
+    };
+  }) {
+    if (!calendarId) {
+      throw new Error('Calendar ID is required to create an event');
+    }
+    if (!summary || !startDate || !endDate || !timeZone) {
+      throw new Error(
+        'Event summary, start date, end date, and time zone are required',
+      );
+    }
+    if (!attendees || attendees.length === 0) {
+      throw new Error('At least one attendee email is required');
+    }
+    if (!tokens || !tokens.access_token || !tokens.refresh_token) {
+      throw new Error('Valid OAuth tokens are required to create an event');
+    }
+    this.oauth2Client.setCredentials(tokens);
+    const calendar = google.calendar({
+      version: 'v3',
+      auth: this.oauth2Client,
+    });
+
+    return calendar.events.insert({
+      calendarId,
+      conferenceDataVersion: 1,
+      sendUpdates: 'all',
+      requestBody: {
+        summary,
+        description: description || summary,
+        location: 'Google Meet',
+        start: {
+          dateTime: new Date(startDate).toISOString(),
+          timeZone,
+        },
+        end: {
+          dateTime: new Date(endDate).toISOString(),
+          timeZone,
+        },
+        conferenceData: {
+          createRequest: {
+            requestId: randomUUID().toString(),
+          },
+        },
+        attendees: attendees.map((email) => ({ email })),
+        // sendUpdates: 'all',
+      },
+    });
+  }
+
+  async cancelCalendarEvent({
+    tokens,
+    calendarId,
+    eventId,
+  }: {
+    tokens: { access_token: string; refresh_token: string };
+    calendarId: string;
+    eventId: string;
+  }) {
+    if (!calendarId) {
+      throw new Error('Calendar ID is required to cancel an event');
+    }
+    if (!eventId) {
+      throw new Error('Event ID is required to cancel an event');
+    }
+    if (!tokens || !tokens.access_token || !tokens.refresh_token) {
+      throw new Error('Valid OAuth tokens are required to cancel an event');
+    }
+    this.oauth2Client.setCredentials(tokens);
+    const calendar = google.calendar({
+      version: 'v3',
+      auth: this.oauth2Client,
+    });
+
+    return calendar.events.delete({
+      calendarId,
+      eventId,
+      sendUpdates: 'all',
+    });
   }
 
   /**
@@ -145,10 +289,25 @@ export class GoogleService {
     }>(async (entityManager) => {
       const userRepository = entityManager.getRepository(UserEntity);
       const tokenRepository = entityManager.getRepository(TokenEntity);
+      const talentRepository = entityManager.getRepository(TalentEntity);
+      const talentProfileRepository =
+        entityManager.getRepository(TalentProfileEntity);
+      const recruiterRepository = entityManager.getRepository(RecruiterEntity);
+      const recruiterProfileRepository = entityManager.getRepository(
+        RecruiterProfileEntity,
+      );
 
       // Check if user already exists
       const existingUser = await userRepository.findOne({
         where: { email: userInfo.email },
+        relations: {
+          recruiter: {
+            profile: true,
+          },
+          talent: {
+            profile: true,
+          },
+        },
       });
 
       let user: UserEntity = existingUser as UserEntity;
@@ -162,6 +321,23 @@ export class GoogleService {
             ...(user.registered_at ? {} : { registered_at: now }),
           },
         );
+        if (!user[entityRole].profile?.name) {
+          const firstName = userInfo.given_name || '';
+          const lastName = userInfo.family_name || '';
+          const fullName = userInfo.name || `${firstName} ${lastName}`.trim();
+
+          if (entityRole === 'talent') {
+            await talentProfileRepository.save({
+              name: fullName,
+              talent: user.talent,
+            });
+          } else if (entityRole === 'recruiter') {
+            await recruiterProfileRepository.save({
+              name: fullName,
+              recruiter: user.recruiter,
+            });
+          }
+        }
       } else {
         // Create new user
         user = await userRepository.save({
@@ -178,19 +354,12 @@ export class GoogleService {
         const fullName = userInfo.name || `${firstName} ${lastName}`.trim();
 
         if (entityRole === 'talent') {
-          const talentRepository = entityManager.getRepository(TalentEntity);
           const talent = await talentRepository.save({ user });
-
-          const talentProfileRepository =
-            entityManager.getRepository(TalentProfileEntity);
-
           await talentProfileRepository.save({
             name: fullName,
             talent,
           });
         } else if (entityRole === 'recruiter') {
-          const recruiterRepository =
-            entityManager.getRepository(RecruiterEntity);
           const agencyRepository = entityManager.getRepository(AgencyEntity);
           const agencyProfileRepository =
             entityManager.getRepository(AgencyProfileEntity);
@@ -199,9 +368,7 @@ export class GoogleService {
           const companyRepository = entityManager.getRepository(CompanyEntity);
           const companyProfileRepository =
             entityManager.getRepository(CompanyProfileEntity);
-          const recruiterProfileRepository = entityManager.getRepository(
-            RecruiterProfileEntity,
-          );
+
           const defaultAgency = await agencyRepository.save({});
           await agencyProfileRepository.save({
             name: fullName
