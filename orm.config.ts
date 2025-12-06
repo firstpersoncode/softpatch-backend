@@ -1,6 +1,5 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
-
-const isProduction = ['prod', 'production'].includes(process.env.BUILD_ENV);
+import { isProduction } from './src/utils/helper';
 
 export const ORMConfig: TypeOrmModuleOptions = {
   type: 'postgres',
@@ -15,13 +14,13 @@ export const ORMConfig: TypeOrmModuleOptions = {
   migrationsRun: true,
   // Connection pooling configuration
   extra: {
-    max: isProduction ? 25 : 15, // Reduced from 50 to 25
-    min: isProduction ? 5 : 3, // Reduced from 10 to 5
+    max: isProduction() ? 25 : 15, // Reduced from 50 to 25
+    min: isProduction() ? 5 : 3, // Reduced from 10 to 5
     acquire: 30000,
     idle: 10000,
     evict: 1000,
-    connectionTimeoutMillis: isProduction ? 5000 : 1000,
-    idleTimeoutMillis: isProduction ? 30000 : 15000, // Reduced from 60s to 30s
+    connectionTimeoutMillis: isProduction() ? 5000 : 1000,
+    idleTimeoutMillis: isProduction() ? 30000 : 15000, // Reduced from 60s to 30s
     query_timeout: 60000 * 5,
     statement_timeout: 60000 * 5,
 
@@ -29,12 +28,12 @@ export const ORMConfig: TypeOrmModuleOptions = {
     keepAliveInitialDelayMillis: 10000,
   },
   // Enable SSL for production
-  ssl: { rejectUnauthorized: false },
+  ssl: isProduction() ? { rejectUnauthorized: false } : false,
   // Connection retry configuration
-  retryAttempts: isProduction ? 5 : 3,
-  retryDelay: isProduction ? 1000 : 3000,
+  retryAttempts: isProduction() ? 5 : 3,
+  retryDelay: isProduction() ? 1000 : 3000,
   // Enable query logging in development
-  logging: !isProduction ? ['error', 'warn', 'log'] : ['error', 'warn'],
+  logging: !isProduction() ? ['error', 'warn', 'log'] : ['error', 'warn'],
   // Connection pooling
-  poolSize: isProduction ? 25 : 15,
+  poolSize: isProduction() ? 25 : 15,
 };

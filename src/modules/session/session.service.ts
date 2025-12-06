@@ -11,6 +11,10 @@ import { ResendService } from 'src/services/resend.service';
 import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { AgencyMemberEntity } from 'src/entities/agency/agency_member.entity';
+import { AgencyProfileEntity } from 'src/entities/agency/agency_profile.entity';
+import { CompanyEntity } from 'src/entities/company/company.entity';
+import { CompanyProfileEntity } from 'src/entities/company/company_profile.entity';
+
 @Injectable()
 export class SessionService {
   constructor(
@@ -137,10 +141,25 @@ export class SessionService {
           const recruiterRepository =
             entityManager.getRepository(RecruiterEntity);
           const agencyRepository = entityManager.getRepository(AgencyEntity);
+          const agencyProfileRepository =
+            entityManager.getRepository(AgencyProfileEntity);
           const agencyMemberRepository =
             entityManager.getRepository(AgencyMemberEntity);
-
+          const companyRepository = entityManager.getRepository(CompanyEntity);
+          const companyProfileRepository =
+            entityManager.getRepository(CompanyProfileEntity);
           const defaultAgency = await agencyRepository.save({});
+          await agencyProfileRepository.save({
+            name: body.email.split('@')[0] + "'s Agency",
+            agency: defaultAgency,
+          });
+          const defaultCompany = await companyRepository.save({
+            agency: defaultAgency,
+          });
+          await companyProfileRepository.save({
+            name: body.email.split('@')[0] + "'s Company",
+            company: defaultCompany,
+          });
 
           const recruiter = await recruiterRepository.save({ user });
 

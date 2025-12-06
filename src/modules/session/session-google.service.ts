@@ -10,6 +10,9 @@ import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
 import { RecruiterProfileEntity } from 'src/entities/recruiter/recruiter_profile.entity';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { AgencyMemberEntity } from 'src/entities/agency/agency_member.entity';
+import { AgencyProfileEntity } from 'src/entities/agency/agency_profile.entity';
+import { CompanyEntity } from 'src/entities/company/company.entity';
+import { CompanyProfileEntity } from 'src/entities/company/company_profile.entity';
 
 interface GoogleUserInfo {
   id: string;
@@ -214,10 +217,32 @@ export class SessionGoogleService {
           const recruiterRepository =
             entityManager.getRepository(RecruiterEntity);
           const agencyRepository = entityManager.getRepository(AgencyEntity);
+          const agencyProfileRepository =
+            entityManager.getRepository(AgencyProfileEntity);
           const agencyMemberRepository =
             entityManager.getRepository(AgencyMemberEntity);
-
+          const companyRepository = entityManager.getRepository(CompanyEntity);
+          const companyProfileRepository =
+            entityManager.getRepository(CompanyProfileEntity);
+          const recruiterProfileRepository = entityManager.getRepository(
+            RecruiterProfileEntity,
+          );
           const defaultAgency = await agencyRepository.save({});
+          await agencyProfileRepository.save({
+            name: fullName
+              ? fullName.split(' ')[0] + "'s Agency"
+              : userInfo.email.split('@')[0] + "'s Agency",
+            agency: defaultAgency,
+          });
+          const defaultCompany = await companyRepository.save({
+            agency: defaultAgency,
+          });
+          await companyProfileRepository.save({
+            name: fullName
+              ? fullName.split(' ')[0] + "'s Company"
+              : userInfo.email.split('@')[0] + "'s Company",
+            company: defaultCompany,
+          });
 
           const recruiter = await recruiterRepository.save({ user });
 
@@ -226,10 +251,6 @@ export class SessionGoogleService {
             recruiter,
             role: 'owner',
           });
-
-          const recruiterProfileRepository = entityManager.getRepository(
-            RecruiterProfileEntity,
-          );
 
           await recruiterProfileRepository.save({
             name: fullName,

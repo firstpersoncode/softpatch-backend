@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { config as dotenvConfig } from 'dotenv';
+import { isProduction } from './src/utils/helper';
 
 dotenvConfig({ path: '.env' });
 
@@ -12,5 +13,5 @@ export default new DataSource({
   database: process.env.DB_NAME,
   entities: ['dist/**/*.entity{.ts,.js}'],
   migrations: ['dist/**/migrations/**/*{.ts,.js}'],
-  ssl: { rejectUnauthorized: false },
+  ssl: isProduction() ? { rejectUnauthorized: false } : false,
 });

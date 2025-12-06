@@ -5,8 +5,6 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   ManyToOne,
-  ManyToMany,
-  JoinTable,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -34,10 +32,9 @@ export class AgencyMemberEntity {
   })
   agency: AgencyEntity;
 
-  @ManyToMany(() => RecruiterEntity, (recruiter) => recruiter.agencies, {
+  @ManyToOne(() => RecruiterEntity, (recruiter) => recruiter.agencies, {
     onDelete: 'CASCADE',
   })
-  @JoinTable()
   recruiter: RecruiterEntity;
 }
 
