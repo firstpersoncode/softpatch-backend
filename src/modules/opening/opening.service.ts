@@ -247,7 +247,7 @@ export class OpeningService {
     });
 
     const pipeline = await this.openingPipelineRepository.findOne({
-      where: { id: application.pipeline_id },
+      where: { id: application.pipeline_id, finished_at: IsNull() },
       relations: {
         opening: true,
         candidates: {

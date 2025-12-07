@@ -134,23 +134,29 @@ export class RecruiterOpeningPipelineService {
         agency: { id: selectedAgency.id },
         company: { id: selectedCompany.id },
       },
+      relations: {
+        pipelines: true,
+      },
+      order: {
+        pipelines: { created_at: 'DESC' },
+      },
     });
 
     if (!opening) {
       throw new NotFoundException('Opening not found.');
     }
 
-    const pipeline = await this.openingPipelineRepository.findOne({
-      where: { opening: { id: opening.id }, finished_at: IsNull() },
-    });
+    // const pipeline = await this.openingPipelineRepository.findOne({
+    //   where: { opening: { id: opening.id }, finished_at: IsNull() },
+    // });
 
-    if (!pipeline) {
-      throw new NotFoundException(
-        'Active pipeline not found for this opening.',
-      );
+    const latestPipeline = opening.pipelines[0];
+
+    if (!latestPipeline) {
+      throw new NotFoundException('Pipeline not found for this opening.');
     }
 
-    return pipeline;
+    return latestPipeline;
   }
 
   async getOpeningPipelineCandidates(

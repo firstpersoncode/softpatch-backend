@@ -297,6 +297,9 @@ export class RecruiterOpeningService {
           candidates: true,
         },
         labels: true,
+        company: {
+          profile: true,
+        },
       },
     });
 
