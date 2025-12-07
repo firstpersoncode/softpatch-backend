@@ -11,7 +11,7 @@ import {
   OpeningPipelineEntity,
   OpeningPipelineRepository,
 } from 'src/entities/opening/opening_pipeline.entity';
-import { IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { In, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import {
   OpeningCandidateScheduleEntity,
   OpeningCandidateScheduleRepository,
@@ -90,7 +90,7 @@ export class RecruiterOpeningPipelineService {
         },
         start_date: MoreThanOrEqual(new Date(filters.start_date)),
         end_date: LessThanOrEqual(new Date(filters.end_date)),
-        // status: 'pending',
+        status: In(['pending', 'confirmed']),
       },
       relations: {
         owner: { recruiter: { profile: true } },
