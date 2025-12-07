@@ -191,6 +191,8 @@ export class RecruiterOpeningPipelineService {
       .leftJoinAndSelect('ownerRecruiter.profile', 'ownerRecruiterProfile')
       .leftJoinAndSelect('notes.files', 'files')
       .leftJoinAndSelect('candidate.schedules', 'schedules')
+      .leftJoinAndSelect('schedules.assessment', 'schedule_assessment')
+      .leftJoinAndSelect('schedule_assessment.assessment', 'assessment')
       .leftJoinAndSelect('candidate.labels', 'labels')
       .addOrderBy('notes.created_at', 'DESC')
       .addOrderBy('resumes.created_at', 'DESC')
@@ -1250,7 +1252,7 @@ export class RecruiterOpeningPipelineService {
         },
         owner: session.user,
       });
-
+      let assessment: AssessmentEntity;
       if (data.type === 'assessment') {
         if (!data.assessment_id) {
           throw new ForbiddenException(
@@ -1258,7 +1260,7 @@ export class RecruiterOpeningPipelineService {
           );
         }
 
-        const assessment = await assessmentRepository.findOne({
+        assessment = await assessmentRepository.findOne({
           where: { id: data.assessment_id },
         });
 
@@ -1276,12 +1278,45 @@ export class RecruiterOpeningPipelineService {
         tokens: session,
         calendarId: recruiterCalendar.calendarId,
         event: {
-          summary: `Interview with ${candidate.talent.profile.name}`,
-          description: `Interview scheduled for candidate ${candidate.talent.profile.name}.`,
+          summary:
+            data.type === 'interview'
+              ? `Video Call interview with ${candidate.talent.profile.name}`
+              : data.type === 'assessment'
+                ? `Assessment's deadline for ${candidate.talent.profile.name}`
+                : `${data.type.charAt(0).toUpperCase() + data.type.slice(1)} with ${candidate.talent.profile.name}`,
+          description:
+            data.type === 'interview'
+              ? `Video Call scheduled for candidate ${candidate.talent.profile.name}.`
+              : data.type === 'assessment'
+                ? `${assessment.title}'s deadline for candidate ${candidate.talent.profile.name}.
+                
+Please ensure to complete the assessment before ${new Date(
+                    data.end_date,
+                  ).toLocaleString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}.
+                
+Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessment.title.replace(/[^a-zA-Z]/g, '-').toLowerCase()}?schedule=${schedule.id}&candidate=${candidate.id}
+                `
+                : '',
           startDate: new Date(data.start_date),
           endDate: new Date(data.end_date),
           timeZone: activePipeline.opening.timezone,
-          attendees: [session.user.email, candidate.talent.user.email],
+          attendees: [
+            {
+              email: session.user.email,
+              displayName: recruiter.profile.name,
+            },
+            {
+              email: candidate.talent.user.email,
+              displayName: candidate.talent.profile.name,
+            },
+          ],
+          withConference: data.type === 'interview',
         },
       });
 

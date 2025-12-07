@@ -147,7 +147,15 @@ export class GoogleService {
   async createCalendarEvent({
     tokens,
     calendarId,
-    event: { summary, description, startDate, endDate, timeZone, attendees },
+    event: {
+      summary,
+      description,
+      startDate,
+      endDate,
+      timeZone,
+      attendees,
+      withConference,
+    },
   }: {
     tokens: { access_token: string; refresh_token: string };
     calendarId: string;
@@ -157,7 +165,8 @@ export class GoogleService {
       startDate: Date;
       endDate: Date;
       timeZone: string;
-      attendees: string[];
+      attendees: { email: string; displayName: string }[];
+      withConference: boolean;
     };
   }) {
     if (!calendarId) {
@@ -187,7 +196,7 @@ export class GoogleService {
       requestBody: {
         summary,
         description: description || summary,
-        location: 'Google Meet',
+        location: withConference ? 'Google Meet' : undefined,
         start: {
           dateTime: new Date(startDate).toISOString(),
           timeZone,
@@ -196,12 +205,14 @@ export class GoogleService {
           dateTime: new Date(endDate).toISOString(),
           timeZone,
         },
-        conferenceData: {
-          createRequest: {
-            requestId: randomUUID().toString(),
-          },
-        },
-        attendees: attendees.map((email) => ({ email })),
+        conferenceData: withConference
+          ? {
+              createRequest: {
+                requestId: randomUUID().toString(),
+              },
+            }
+          : undefined,
+        attendees,
         // sendUpdates: 'all',
       },
     });
