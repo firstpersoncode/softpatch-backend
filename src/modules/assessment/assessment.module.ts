@@ -11,6 +11,7 @@ import {
   assessmentEntities,
   assessmentRepositories,
 } from 'src/entities/assessment';
+import { GithubService } from 'src/services/github.service';
 
 const ENTITIES = [TokenEntity, ...assessmentEntities, ...openingEntities];
 const REPOSITORIES = [
@@ -19,7 +20,12 @@ const REPOSITORIES = [
   ...openingRepositories,
 ];
 const SERVICES = [AssessmentService];
-const ADD_ONS = [EntityTransactionService, ResendService, JWTService];
+const ADD_ONS = [
+  EntityTransactionService,
+  ResendService,
+  JWTService,
+  GithubService,
+];
 
 @Module({
   controllers: [AssessmentController],

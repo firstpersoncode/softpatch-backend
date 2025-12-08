@@ -26,6 +26,9 @@ export class AssessmentEntity {
   @Column({ default: 'default' })
   type: string;
 
+  @Column({ nullable: true })
+  uid: string;
+
   @Column()
   title: string;
 

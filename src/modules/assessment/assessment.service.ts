@@ -3,6 +3,7 @@ import { AssessmentRepository } from 'src/entities/assessment/assessment.entity'
 import { OpeningCandidateRepository } from 'src/entities/opening/opening_candidate.entity';
 import { OpeningCandidateScheduleRepository } from 'src/entities/opening/opening_candidate_schedule.entity';
 import { TokenEntity } from 'src/entities/token.entity';
+import { GithubService } from 'src/services/github.service';
 import { In } from 'typeorm';
 
 @Injectable()
@@ -11,6 +12,7 @@ export class AssessmentService {
     private readonly assessmentRepository: AssessmentRepository,
     private readonly openingCandidateRepository: OpeningCandidateRepository,
     private readonly openingScheduleRepository: OpeningCandidateScheduleRepository,
+    private readonly githubService: GithubService,
   ) {}
 
   async getScheduledAssessment(
@@ -91,6 +93,21 @@ export class AssessmentService {
       throw new UnauthorizedException('Candidate not found or access denied');
     }
 
+    let repository;
+    if (candidate.talent.user.github_username) {
+      repository = await this.githubService.getUserRepo(
+        candidate.talent.user.github_username,
+        assessment.uid,
+      );
+
+      if (!repository) {
+        repository = await this.githubService.createUserRepo(
+          candidate.talent.user.github_username,
+          assessment.uid,
+        );
+      }
+    }
+
     return {
       ...assessment,
       candidate: {
@@ -111,6 +128,7 @@ export class AssessmentService {
           password: undefined,
         },
       },
+      repository,
     };
   }
 }

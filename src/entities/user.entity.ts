@@ -37,6 +37,12 @@ export class UserEntity {
   @Column()
   entity_role: string;
 
+  @Column({ nullable: true })
+  github_url: string;
+
+  @Column({ nullable: true })
+  github_username: string;
+
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;
 

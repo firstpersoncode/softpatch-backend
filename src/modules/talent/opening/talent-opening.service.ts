@@ -22,7 +22,6 @@ export class TalentOpeningService {
   ) {}
 
   async getOpenings(session: TokenEntity, filters: OpeningFiltersDto) {
-    console.log('Filters:', filters);
     const page = Number(filters.page || 1);
     const limit = Number(filters.limit || 10);
 

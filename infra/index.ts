@@ -89,20 +89,16 @@ const environment = [
     value: process.env.GOOGLE_CLIENT_SECRET,
   },
   {
-    name: 'GOOGLE_REDIRECT_URI',
-    value: process.env.GOOGLE_REDIRECT_URI,
+    name: 'GITHUB_CLIENT_ID',
+    value: process.env.GITHUB_CLIENT_ID,
   },
   {
-    name: 'LINKEDIN_CLIENT_ID',
-    value: process.env.LINKEDIN_CLIENT_ID,
+    name: 'GITHUB_CLIENT_SECRET',
+    value: process.env.GITHUB_CLIENT_SECRET,
   },
   {
-    name: 'LINKEDIN_CLIENT_SECRET',
-    value: process.env.LINKEDIN_CLIENT_SECRET,
-  },
-  {
-    name: 'LINKEDIN_REDIRECT_URI',
-    value: process.env.LINKEDIN_REDIRECT_URI,
+    name: 'GITHUB_ACCESS_TOKEN',
+    value: process.env.GITHUB_ACCESS_TOKEN,
   },
   {
     name: 'DOMAIN',

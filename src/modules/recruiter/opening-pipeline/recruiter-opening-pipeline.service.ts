@@ -38,6 +38,7 @@ import {
 import { AgencyTalentEntity } from 'src/entities/agency/agency_talent.entity';
 import { RecruiterCalendarEntity } from 'src/entities/recruiter/recruiter_calendar.entity';
 import { GoogleService } from 'src/services/google.service';
+import { GithubService } from 'src/services/github.service';
 
 export class OpeningPipelineDto {
   id?: number;
@@ -58,6 +59,7 @@ export class RecruiterOpeningPipelineService {
     private readonly openingCandidateNoteRepository: OpeningCandidateNoteRepository,
     private readonly s3UploaderService: S3UploaderService,
     private readonly googleService: GoogleService,
+    private readonly githubService: GithubService,
   ) {}
 
   async getPipelineSchedules(
@@ -1223,24 +1225,6 @@ export class RecruiterOpeningPipelineService {
         OpeningCandidateAssessmentEntity,
       );
 
-      let recruiterCalendar = await recruiterCalendarRepository.findOne({
-        where: { recruiter: { id: recruiter.id } },
-      });
-
-      if (!recruiterCalendar) {
-        const calendar = await this.googleService.createCalendar({
-          tokens: session,
-          name: `${recruiter.profile.name}'s Recruitment Calendar`,
-        });
-
-        const calendarId = calendar.data.id;
-
-        recruiterCalendar = await recruiterCalendarRepository.save({
-          recruiter,
-          calendarId,
-        });
-      }
-
       const schedule = await openingCandidateScheduleRepository.save({
         candidate,
         owner: session.user,
@@ -1258,6 +1242,7 @@ export class RecruiterOpeningPipelineService {
         },
         owner: session.user,
       });
+
       let assessment: AssessmentEntity;
       if (data.type === 'assessment') {
         if (!data.assessment_id) {
@@ -1277,6 +1262,45 @@ export class RecruiterOpeningPipelineService {
         await openingCandidateAssessmentRepository.save({
           schedule,
           assessment,
+        });
+
+        // TODO: move github repo creation to queue
+        if (candidate.talent.user.github_username) {
+          const repoExists = await this.githubService.getUserRepo(
+            candidate.talent.user.github_username,
+            assessment.uid,
+          );
+
+          if (!repoExists) {
+            await this.githubService.createUserRepo(
+              candidate.talent.user.github_username,
+              assessment.uid,
+            );
+          } else {
+            await this.githubService.unarchiveUserRepo(
+              candidate.talent.user.github_username,
+              assessment.uid,
+            );
+          }
+        }
+      }
+
+      // TODO: move calendar event creation to queue
+      let recruiterCalendar = await recruiterCalendarRepository.findOne({
+        where: { recruiter: { id: recruiter.id } },
+      });
+
+      if (!recruiterCalendar) {
+        const calendar = await this.googleService.createCalendar({
+          tokens: session,
+          name: `${recruiter.profile.name}'s Recruitment Calendar`,
+        });
+
+        const calendarId = calendar.data.id;
+
+        recruiterCalendar = await recruiterCalendarRepository.save({
+          recruiter,
+          calendarId,
         });
       }
 
@@ -1376,6 +1400,7 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
 
     const candidate = await this.openingCandidateRepository.findOne({
       where: { id: candidateId },
+      relations: { talent: { user: true } },
     });
 
     if (!candidate) {
@@ -1386,6 +1411,11 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
       where: {
         id: scheduleId,
         candidate: { id: candidate.id },
+      },
+      relations: {
+        assessment: {
+          assessment: true,
+        },
       },
     });
 
@@ -1423,6 +1453,19 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
         throw new NotFoundException('Recruiter calendar not found.');
       }
 
+      // TODO: move github repo archive to queue
+      if (
+        schedule.type === 'assessment' &&
+        candidate.talent.user.github_username &&
+        schedule.assessment?.assessment
+      ) {
+        await this.githubService.archiveUserRepo(
+          candidate.talent.user.github_username,
+          schedule.assessment.assessment.uid,
+        );
+      }
+
+      // TODO: move calendar event cancellation to queue
       await this.googleService.cancelCalendarEvent({
         tokens: session,
         calendarId: recruiterCalendar.calendarId,
@@ -1468,6 +1511,7 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
 
     const candidate = await this.openingCandidateRepository.findOne({
       where: { id: candidateId },
+      relations: { talent: { user: true } },
     });
 
     if (!candidate) {
@@ -1479,6 +1523,11 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
         id: scheduleId,
         candidate: { id: candidate.id },
       },
+      relations: {
+        assessment: {
+          assessment: true,
+        },
+      },
     });
 
     if (!schedule) {
@@ -1489,5 +1538,17 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
       { id: schedule.id },
       { status: 'finished' },
     );
+
+    // TODO: move github repo archive to queue
+    if (
+      schedule.type === 'assessment' &&
+      candidate.talent.user.github_username &&
+      schedule.assessment?.assessment
+    ) {
+      await this.githubService.archiveUserRepo(
+        candidate.talent.user.github_username,
+        schedule.assessment.assessment.uid,
+      );
+    }
   }
 }

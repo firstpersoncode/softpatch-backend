@@ -19,6 +19,7 @@ import {
 } from 'src/utils/const';
 import { SessionService } from './session.service';
 import { SessionGoogleService } from './session-google.service';
+import { SessionGithubService } from './session-github.service';
 import { TokenEntity } from 'src/entities/token.entity';
 
 @Controller('api/session')
@@ -26,6 +27,7 @@ export class SessionController {
   constructor(
     private readonly sessionService: SessionService,
     private readonly sessionGoogleService: SessionGoogleService,
+    private readonly sessionGithubService: SessionGithubService,
   ) {}
 
   @UseGuards(SessionGuard)
@@ -160,5 +162,58 @@ export class SessionController {
     });
 
     return { message: 'Google session validated successfully' };
+  }
+
+  @UseGuards(SessionGuard)
+  @Post('signin/github')
+  async githubSignIn(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+    @Body()
+    body: {
+      frontendUrl: string;
+      entityRole: string;
+    },
+  ): Promise<MessageDto> {
+    const redirectUrl = await this.sessionGithubService.signIn(session, body);
+
+    return {
+      message: 'Github authentication initiated successfully',
+      data: redirectUrl,
+    };
+  }
+
+  @Get('signin/github/callback')
+  async githubCallback(
+    @Query('code') code: string,
+    @Query('state') state: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const redirectUrl = await this.sessionGithubService.handleCallback(
+      code,
+      state,
+    );
+
+    res.redirect(redirectUrl);
+  }
+
+  @Get('signin/github/validate')
+  async githubValidateSession(
+    @Query('token') token: string,
+    @Query('maxAge') maxAge: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MessageDto> {
+    const validatedToken =
+      await this.sessionGithubService.validateSession(token);
+
+    res.cookie(USER_COOKIE_NAME, validatedToken, {
+      maxAge: Number(maxAge) * 1000,
+      httpOnly: true,
+      secure: isNotDev(),
+      sameSite: isNotDev() ? 'none' : 'lax',
+      domain: isNotDev() ? `.${process.env.DOMAIN}` : undefined,
+      path: '/',
+    });
+
+    return { message: 'Github session validated successfully' };
   }
 }

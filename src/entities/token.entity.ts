@@ -43,6 +43,12 @@ export class TokenEntity {
   @Column({ nullable: true })
   refresh_token: string;
 
+  @Column({ nullable: true })
+  github_access_token: string;
+
+  @Column({ nullable: true })
+  github_refresh_token: string;
+
   @Column({
     type: 'jsonb',
     array: false,

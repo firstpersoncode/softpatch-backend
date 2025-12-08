@@ -59,22 +59,7 @@ export class GoogleService {
       'email',
       'profile',
       'https://www.googleapis.com/auth/calendar.app.created',
-      // 'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
     ];
-
-    // const oauthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    // oauthUrl.searchParams.append('client_id', this.clientId);
-    // oauthUrl.searchParams.append('redirect_uri', authState.callbackUrl);
-    // oauthUrl.searchParams.append('response_type', 'code');
-    // oauthUrl.searchParams.append('scope', scopes.join(' '));
-    // oauthUrl.searchParams.append(
-    //   'state',
-    //   JSON.stringify({ state, ...authState }),
-    // );
-    // oauthUrl.searchParams.append('access_type', 'offline');
-    // oauthUrl.searchParams.append('prompt', 'consent');
-
-    // return oauthUrl.toString();
 
     const oauthUrl = this.oauth2Client.generateAuthUrl({
       access_type: 'offline',
@@ -89,15 +74,7 @@ export class GoogleService {
 
   async getAuthToken(code: string, authState: AuthStateDto) {
     try {
-      // Exchange authorization code for access token
-      // const tokens = await this.exchangeCodeForToken(
-      //   code,
-      //   this.oauthCallbackUrl,
-      // );
-
       const { tokens } = await this.oauth2Client.getToken(code);
-      // this.oauth2Client.setCredentials(tokens);
-
       // Get user info from Google
       const userInfo = await this.getUserInfo(tokens.access_token);
 

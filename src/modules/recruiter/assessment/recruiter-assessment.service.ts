@@ -9,6 +9,8 @@ import {
 import { AssessmentFileEntity } from 'src/entities/assessment/assessment_file.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
+import { GithubService } from 'src/services/github.service';
+import { randomUUID } from 'crypto';
 
 export class AssessmentDto {
   id?: number;
@@ -40,6 +42,7 @@ export class RecruiterAssessmentService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly recruiterAssessmentRepository: AssessmentRepository,
     private readonly s3UploaderService: S3UploaderService,
+    private readonly githubService: GithubService,
   ) {}
 
   async getAssessments(session: TokenEntity, filters: AssessmentFiltersDto) {
@@ -198,8 +201,16 @@ export class RecruiterAssessmentService {
         labels.push(...newLabels);
       }
 
+      const uid = randomUUID()
+        .toString()
+        .split('-')
+        .sort(() => Math.random() - 0.5)
+        .join('')
+        .slice(0, 8);
+
       const newAssessment = await recruiterAssessmentRepository.save({
         title: assessmentData.title,
+        uid,
         prerequisites: assessmentData.prerequisites,
         description: assessmentData.description,
         level: assessmentData.level,
@@ -209,6 +220,15 @@ export class RecruiterAssessmentService {
         agency: selectedAgency,
         labels,
       });
+
+      // TODO: move to queue
+      await this.githubService.createAssessmentTemplate(
+        {
+          username: session.user.github_username,
+          access_token: session.github_access_token,
+        },
+        newAssessment.uid,
+      );
 
       return newAssessment;
     });
@@ -317,6 +337,24 @@ export class RecruiterAssessmentService {
 
     await this.recruiterAssessmentRepository.delete({
       id: existingAssessment.id,
+    });
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const recruiterAssessmentRepository =
+        entityManager.getRepository(AssessmentEntity);
+
+      await recruiterAssessmentRepository.delete({
+        id: existingAssessment.id,
+      });
+
+      // TODO: move to queue
+      await this.githubService.deleteAssessmentTemplate(
+        {
+          username: session.user.github_username,
+          access_token: session.github_access_token,
+        },
+        existingAssessment.uid,
+      );
     });
   }
 

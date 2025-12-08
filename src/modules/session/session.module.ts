@@ -9,15 +9,18 @@ import { SessionService } from './session.service';
 import { SessionGoogleService } from './session-google.service';
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { GoogleService } from 'src/services/google.service';
+import { GithubService } from 'src/services/github.service';
+import { SessionGithubService } from './session-github.service';
 
 const ENTITIES = [UserEntity, TokenEntity];
 const REPOSITORIES = [UserRepository, TokenRepository];
-const SERVICES = [SessionService, SessionGoogleService];
+const SERVICES = [SessionService, SessionGoogleService, SessionGithubService];
 const ADD_ONS = [
   EntityTransactionService,
   ResendService,
   JWTService,
   GoogleService,
+  GithubService,
 ];
 
 @Module({

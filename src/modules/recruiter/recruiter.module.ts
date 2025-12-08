@@ -38,6 +38,7 @@ import { agencyEntities, agencyRepositories } from 'src/entities/agency';
 import { RecruiterAgencyController } from './agency/recruiter-agency.controller';
 import { RecruiterAgencyService } from './agency/recruiter-agency.service';
 import { GoogleService } from 'src/services/google.service';
+import { GithubService } from 'src/services/github.service';
 
 const ENTITIES = [
   UserEntity,
@@ -77,6 +78,7 @@ const ADD_ONS = [
   JWTService,
   S3UploaderService,
   GoogleService,
+  GithubService,
 ];
 
 @Module({
