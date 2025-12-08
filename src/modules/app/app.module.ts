@@ -11,12 +11,14 @@ import { TalentModule } from '../talent/talent.module';
 import { UserModule } from '../user/user.module';
 import { RecruiterModule } from '../recruiter/recruiter.module';
 import { OpeningModule } from '../opening/opening.module';
+import { AssessmentModule } from '../assessment/assessment.module';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot(ORMConfig),
     UserModule,
     SessionModule,
+    AssessmentModule,
     OpeningModule,
     TalentModule,
     RecruiterModule,

@@ -13,6 +13,7 @@ import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
 export class AssessmentDto {
   id?: number;
   title: string;
+  prerequisites: string;
   description: string;
   level: string;
   min_score?: number;
@@ -199,6 +200,7 @@ export class RecruiterAssessmentService {
 
       const newAssessment = await recruiterAssessmentRepository.save({
         title: assessmentData.title,
+        prerequisites: assessmentData.prerequisites,
         description: assessmentData.description,
         level: assessmentData.level,
         min_score: assessmentData.min_score,
@@ -272,6 +274,7 @@ export class RecruiterAssessmentService {
       const updatedAssessment = await recruiterAssessmentRepository.save({
         id: existingAssessment.id,
         title: assessmentData.title,
+        prerequisites: assessmentData.prerequisites,
         description: assessmentData.description,
         level: assessmentData.level,
         min_score: assessmentData.min_score,

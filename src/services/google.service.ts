@@ -332,17 +332,17 @@ export class GoogleService {
             ...(user.registered_at ? {} : { registered_at: now }),
           },
         );
-        if (!user[entityRole].profile?.name) {
+        if (!user[user.entity_role].profile?.name) {
           const firstName = userInfo.given_name || '';
           const lastName = userInfo.family_name || '';
           const fullName = userInfo.name || `${firstName} ${lastName}`.trim();
 
-          if (entityRole === 'talent') {
+          if (user.entity_role === 'talent') {
             await talentProfileRepository.save({
               name: fullName,
               talent: user.talent,
             });
-          } else if (entityRole === 'recruiter') {
+          } else if (user.entity_role === 'recruiter') {
             await recruiterProfileRepository.save({
               name: fullName,
               recruiter: user.recruiter,
@@ -350,6 +350,11 @@ export class GoogleService {
           }
         }
       } else {
+        if (!entityRole) {
+          throw new UnauthorizedException(
+            'Entity role is required for new users',
+          );
+        }
         // Create new user
         user = await userRepository.save({
           email: userInfo.email,

@@ -1,0 +1,29 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { JWTService } from 'src/services/jwt.service';
+import { EntityTransactionService } from 'src/services/entity-transaction.service';
+import { ResendService } from 'src/services/resend.service';
+import { AssessmentService } from './assessment.service';
+import { AssessmentController } from './assessment.controller';
+import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
+import { openingEntities, openingRepositories } from 'src/entities/opening';
+import {
+  assessmentEntities,
+  assessmentRepositories,
+} from 'src/entities/assessment';
+
+const ENTITIES = [TokenEntity, ...assessmentEntities, ...openingEntities];
+const REPOSITORIES = [
+  TokenRepository,
+  ...assessmentRepositories,
+  ...openingRepositories,
+];
+const SERVICES = [AssessmentService];
+const ADD_ONS = [EntityTransactionService, ResendService, JWTService];
+
+@Module({
+  controllers: [AssessmentController],
+  imports: [TypeOrmModule.forFeature(ENTITIES)],
+  providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
+})
+export class AssessmentModule {}

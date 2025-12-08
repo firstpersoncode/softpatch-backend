@@ -29,6 +29,9 @@ export class AssessmentEntity {
   @Column()
   title: string;
 
+  @Column({ nullable: true })
+  prerequisites: string;
+
   @Column()
   description: string;
 
