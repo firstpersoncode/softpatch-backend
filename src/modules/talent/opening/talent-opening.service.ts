@@ -22,8 +22,9 @@ export class TalentOpeningService {
   ) {}
 
   async getOpenings(session: TokenEntity, filters: OpeningFiltersDto) {
-    const page = filters.page || 1;
-    const limit = filters.limit || 10;
+    console.log('Filters:', filters);
+    const page = Number(filters.page || 1);
+    const limit = Number(filters.limit || 10);
 
     const talent = await this.talentService.getEntity(session.user);
 
@@ -45,19 +46,34 @@ export class TalentOpeningService {
           },
         },
         notes: true,
+        schedules: {
+          assessment: {
+            assessment: true,
+          },
+        },
       },
       order: {
         created_at: 'DESC',
-        notes: { created_at: 'DESC' },
+        // notes: { created_at: 'DESC' },
+        // schedules: { created_at: 'DESC' },
       },
       skip: (page - 1) * limit,
       take: limit,
     });
 
     candidates.forEach((candidate) => {
-      const logs = candidate.notes.filter((note) => note.type === 'log');
+      const logs = candidate.notes
+        .filter((note) => note.type === 'log')
+        .sort((a, b) => b.created_at.getTime() - a.created_at.getTime());
       const latestLog = logs[0];
       candidate.notes = latestLog ? [latestLog] : [];
+      const upcomingSchedules = candidate.schedules
+        .filter((schedule) =>
+          ['pending', 'confirmed'].includes(schedule.status),
+        )
+        .sort((a, b) => a.created_at.getTime() - b.created_at.getTime());
+      const latestSchedule = upcomingSchedules[0];
+      candidate.schedules = latestSchedule ? [latestSchedule] : [];
     });
 
     return candidates;

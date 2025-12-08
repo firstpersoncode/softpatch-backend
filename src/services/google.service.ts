@@ -249,27 +249,34 @@ export class GoogleService {
     });
   }
 
-  /**
-   * Exchanges authorization code for access token
-   */
-  private async exchangeCodeForToken(
-    code: string,
-    callbackUrl: string,
-  ): Promise<{
-    access_token: string;
-    refresh_token: string;
-  }> {
-    const tokenUrl = 'https://oauth2.googleapis.com/token';
-
-    const response = await axios.post(tokenUrl, {
-      client_id: this.clientId,
-      client_secret: this.clientSecret,
-      code,
-      grant_type: 'authorization_code',
-      redirect_uri: callbackUrl,
+  async getCalendarEvent({
+    tokens,
+    calendarId,
+    eventId,
+  }: {
+    tokens: { access_token: string; refresh_token: string };
+    calendarId: string;
+    eventId: string;
+  }) {
+    if (!calendarId) {
+      throw new Error('Calendar ID is required to get an event');
+    }
+    if (!eventId) {
+      throw new Error('Event ID is required to get an event');
+    }
+    if (!tokens || !tokens.access_token || !tokens.refresh_token) {
+      throw new Error('Valid OAuth tokens are required to get an event');
+    }
+    this.oauth2Client.setCredentials(tokens);
+    const calendar = google.calendar({
+      version: 'v3',
+      auth: this.oauth2Client,
     });
 
-    return response.data;
+    return calendar.events.get({
+      calendarId,
+      eventId,
+    });
   }
 
   /**

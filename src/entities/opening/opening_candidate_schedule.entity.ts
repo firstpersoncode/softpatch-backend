@@ -58,6 +58,9 @@ export class OpeningCandidateScheduleEntity {
 
   @Column({ nullable: true })
   googleCalendarEventId: string;
+
+  @Column({ nullable: true })
+  googleConferenceLink: string;
 }
 
 @Injectable()

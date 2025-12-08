@@ -1328,7 +1328,13 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
 
       await openingCandidateScheduleRepository.update(
         { id: schedule.id },
-        { googleCalendarEventId: calendarEvent.data.id },
+        {
+          googleCalendarEventId: calendarEvent.data.id,
+          googleConferenceLink:
+            calendarEvent.data.conferenceData?.entryPoints?.find(
+              (entryPoint) => entryPoint.entryPointType === 'video',
+            )?.uri,
+        },
       );
     });
   }
