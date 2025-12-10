@@ -90,191 +90,6 @@ export class GithubService {
     }
   }
 
-  async createAssessmentTemplate(
-    tokens: {
-      username: string;
-      access_token: string;
-    },
-    assessmentUid: string,
-  ) {
-    const templateRepoName = `assessment-${assessmentUid}`;
-
-    const res = await axios.post(
-      `https://api.github.com/repos/${this.org}/${this.masterTemplate}/generate`,
-      {
-        owner: this.org,
-        name: templateRepoName,
-        private: true,
-        include_all_branches: false,
-        // is_template: true,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.baptiste-preview+json',
-        },
-      },
-    );
-
-    await axios.patch(
-      `https://api.github.com/repos/${this.org}/${templateRepoName}`,
-      {
-        is_template: true,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.baptiste-preview+json',
-        },
-      },
-    );
-
-    return res.data;
-  }
-
-  async deleteAssessmentTemplate(
-    tokens: {
-      username: string;
-      access_token: string;
-    },
-    assessmentUid: string,
-  ) {
-    const templateRepoName = `assessment-${assessmentUid}`;
-
-    await axios.delete(
-      `https://api.github.com/repos/${this.org}/${templateRepoName}`,
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.v3+json',
-        },
-      },
-    );
-  }
-
-  async getUserRepo(username: string, assessmentUid: string) {
-    try {
-      const userRepoName = `assessment-${assessmentUid}-${username}`;
-      const res = await axios.get(
-        `https://api.github.com/repos/${this.org}/${userRepoName}`,
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-            'X-GitHub-Api-Version': '2022-11-28',
-            // Accept: 'application/vnd.github.v3+json',
-          },
-        },
-      );
-
-      return res.data;
-    } catch (err) {
-      if (err.response && err.response.status === 404) {
-        return null;
-      }
-      throw err;
-    }
-  }
-
-  async createUserRepo(username: string, assessmentUid: string) {
-    const templateRepoName = `assessment-${assessmentUid}`;
-    const userRepoName = `assessment-${assessmentUid}-${username}`;
-    const res = await axios.post(
-      `https://api.github.com/repos/${this.org}/${templateRepoName}/generate`,
-      {
-        owner: this.org,
-        name: userRepoName,
-        private: true,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.baptiste-preview+json',
-        },
-      },
-    );
-
-    await axios.put(
-      `https://api.github.com/repos/${this.org}/${userRepoName}/collaborators/${username}`,
-      {
-        permission: 'push',
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.v3+json',
-        },
-      },
-    );
-
-    return res.data;
-  }
-
-  async archiveUserRepo(username: string, assessmentUid: string) {
-    const userRepoName = `assessment-${assessmentUid}-${username}`;
-
-    await axios.patch(
-      `https://api.github.com/repos/${this.org}/${userRepoName}`,
-      {
-        archived: true,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.v3+json',
-        },
-      },
-    );
-
-    await axios.delete(
-      `https://api.github.com/repos/${this.org}/${userRepoName}/collaborators/${username}`,
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.v3+json',
-        },
-      },
-    );
-  }
-
-  async unarchiveUserRepo(username: string, assessmentUid: string) {
-    const userRepoName = `assessment-${assessmentUid}-${username}`;
-
-    await axios.patch(
-      `https://api.github.com/repos/${this.org}/${userRepoName}`,
-      {
-        archived: false,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.v3+json',
-        },
-      },
-    );
-
-    await axios.put(
-      `https://api.github.com/repos/${this.org}/${userRepoName}/collaborators/${username}`,
-      {
-        permission: 'push',
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.v3+json',
-        },
-      },
-    );
-  }
-
   private async saveAccessToken(
     userInfo: GithubUserInfo,
     sessionId: number,
@@ -342,6 +157,235 @@ export class GithubService {
 
       return { token, maxAge };
     });
+  }
+
+  async createAssessmentTemplate(
+    tokens: {
+      username: string;
+      access_token: string;
+    },
+    assessmentUid: string,
+  ) {
+    const templateRepoName = `assessment-${assessmentUid}`;
+
+    const res = await axios.post(
+      `https://api.github.com/repos/${this.org}/${this.masterTemplate}/generate`,
+      {
+        owner: this.org,
+        name: templateRepoName,
+        private: true,
+        include_all_branches: false,
+        // is_template: true,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          // Accept: 'application/vnd.github.baptiste-preview+json',
+        },
+      },
+    );
+
+    await axios.patch(
+      `https://api.github.com/repos/${this.org}/${templateRepoName}`,
+      {
+        is_template: true,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          // Accept: 'application/vnd.github.baptiste-preview+json',
+        },
+      },
+    );
+
+    return res.data;
+  }
+
+  async deleteAssessmentTemplate(
+    tokens: {
+      username: string;
+      access_token: string;
+    },
+    assessmentUid: string,
+  ) {
+    const templateRepoName = `assessment-${assessmentUid}`;
+
+    await axios.delete(
+      `https://api.github.com/repos/${this.org}/${templateRepoName}`,
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          // Accept: 'application/vnd.github.v3+json',
+        },
+      },
+    );
+  }
+
+  async getUserRepo(entityId: number, assessmentUid: string) {
+    try {
+      const userRepoName = `assessment-${assessmentUid}-${entityId.toString()}`;
+      const res = await axios.get(
+        `https://api.github.com/repos/${this.org}/${userRepoName}`,
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            // Accept: 'application/vnd.github.v3+json',
+          },
+        },
+      );
+
+      return res.data;
+    } catch (err) {
+      if (err.response && err.response.status === 404) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  async createUserRepo(entityId: number, assessmentUid: string) {
+    const templateRepoName = `assessment-${assessmentUid}`;
+    const userRepoName = `assessment-${assessmentUid}-${entityId.toString()}`;
+    const res = await axios.post(
+      `https://api.github.com/repos/${this.org}/${templateRepoName}/generate`,
+      {
+        owner: this.org,
+        name: userRepoName,
+        private: true,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          // Accept: 'application/vnd.github.baptiste-preview+json',
+        },
+      },
+    );
+
+    return res.data;
+  }
+
+  async archiveUserRepo(entityId: number, assessmentUid: string) {
+    try {
+      const userRepoName = `assessment-${assessmentUid}-${entityId.toString()}`;
+
+      await axios.patch(
+        `https://api.github.com/repos/${this.org}/${userRepoName}`,
+        {
+          archived: true,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            // Accept: 'application/vnd.github.v3+json',
+          },
+        },
+      );
+    } catch {
+      // Handle error if needed
+    }
+  }
+
+  async unarchiveUserRepo(entityId: number, assessmentUid: string) {
+    try {
+      const userRepoName = `assessment-${assessmentUid}-${entityId.toString()}`;
+
+      await axios.patch(
+        `https://api.github.com/repos/${this.org}/${userRepoName}`,
+        {
+          archived: false,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            // Accept: 'application/vnd.github.v3+json',
+          },
+        },
+      );
+    } catch {
+      // Handle error if needed
+    }
+  }
+
+  async addCollaborator(username: string, repoName: string) {
+    try {
+      await axios.put(
+        `https://api.github.com/repos/${this.org}/${repoName}/collaborators/${username}`,
+        {
+          permission: 'push',
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            // Accept: 'application/vnd.github.v3+json',
+          },
+        },
+      );
+
+      await this.acceptInvitation(username, repoName);
+    } catch {
+      // Handle error if needed
+    }
+  }
+
+  async removeCollaborator(username: string, repoName: string) {
+    try {
+      await axios.delete(
+        `https://api.github.com/repos/${this.org}/${repoName}/collaborators/${username}`,
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            // Accept: 'application/vnd.github.v3+json',
+          },
+        },
+      );
+    } catch {
+      // Handle error if needed
+    }
+  }
+
+  async acceptInvitation(username: string, repoName: string) {
+    const invitations = await axios.get(
+      `https://api.github.com/repos/${this.org}/${repoName}/invitations`,
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          // Accept: 'application/vnd.github.v3+json',
+        },
+      },
+    );
+
+    if (
+      invitations.data &&
+      Array.isArray(invitations.data) &&
+      invitations.data.length > 0
+    ) {
+      const invitation = invitations.data.find(
+        (inv: any) => inv.invitee.login === username,
+      );
+
+      if (invitation)
+        await axios.patch(
+          `https://api.github.com/user/repository_invitations/${invitation.id}`,
+          {},
+          {
+            headers: {
+              Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+              'X-GitHub-Api-Version': '2022-11-28',
+              // Accept: 'application/vnd.github.v3+json',
+            },
+          },
+        );
+    }
   }
 
   /**

@@ -1265,23 +1265,44 @@ export class RecruiterOpeningPipelineService {
         });
 
         // TODO: move github repo creation to queue
-        if (candidate.talent.user.github_username) {
-          const repoExists = await this.githubService.getUserRepo(
-            candidate.talent.user.github_username,
+        let repository = await this.githubService.getUserRepo(
+          candidate.id,
+          assessment.uid,
+        );
+
+        if (!repository) {
+          repository = await this.githubService.createUserRepo(
+            candidate.id,
             assessment.uid,
           );
 
-          if (!repoExists) {
-            await this.githubService.createUserRepo(
-              candidate.talent.user.github_username,
-              assessment.uid,
-            );
-          } else {
-            await this.githubService.unarchiveUserRepo(
-              candidate.talent.user.github_username,
-              assessment.uid,
+          if (!session.user.github_username) {
+            throw new ForbiddenException(
+              'Recruiter must have a GitHub username set when creating candidate assessment repositories.',
             );
           }
+
+          await this.githubService.addCollaborator(
+            session.user.github_username,
+            repository.name,
+          );
+
+          if (candidate.talent.user.github_username)
+            await this.githubService.addCollaborator(
+              candidate.talent.user.github_username,
+              repository.name,
+            );
+        } else {
+          await this.githubService.unarchiveUserRepo(
+            candidate.id,
+            assessment.uid,
+          );
+
+          if (candidate.talent.user.github_username)
+            await this.githubService.addCollaborator(
+              candidate.talent.user.github_username,
+              repository.name,
+            );
         }
       }
 
@@ -1454,15 +1475,18 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
       }
 
       // TODO: move github repo archive to queue
-      if (
-        schedule.type === 'assessment' &&
-        candidate.talent.user.github_username &&
-        schedule.assessment?.assessment
-      ) {
+      if (schedule.type === 'assessment' && schedule.assessment?.assessment) {
         await this.githubService.archiveUserRepo(
-          candidate.talent.user.github_username,
+          candidate.id,
           schedule.assessment.assessment.uid,
         );
+
+        if (candidate.talent.user.github_username) {
+          await this.githubService.removeCollaborator(
+            candidate.talent.user.github_username,
+            schedule.assessment.assessment.uid,
+          );
+        }
       }
 
       // TODO: move calendar event cancellation to queue
@@ -1540,15 +1564,25 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
     );
 
     // TODO: move github repo archive to queue
-    if (
-      schedule.type === 'assessment' &&
-      candidate.talent.user.github_username &&
-      schedule.assessment?.assessment
-    ) {
+    if (schedule.type === 'assessment' && schedule.assessment?.assessment) {
       await this.githubService.archiveUserRepo(
-        candidate.talent.user.github_username,
+        candidate.id,
         schedule.assessment.assessment.uid,
       );
+
+      if (candidate.talent.user.github_username) {
+        await this.githubService.removeCollaborator(
+          candidate.talent.user.github_username,
+          schedule.assessment.assessment.uid,
+        );
+      }
+
+      // if (session.user.github_username) {
+      //   await this.githubService.removeCollaborator(
+      //     session.user.github_username,
+      //     schedule.assessment.assessment.uid,
+      //   );
+      // }
     }
   }
 }
