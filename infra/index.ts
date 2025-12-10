@@ -67,19 +67,8 @@ const environment = [
   { name: 'ZOHO_CONSUMER_URI', value: process.env.ZOHO_CONSUMER_URI },
   { name: 'ZOHO_CONSUMER_KEY', value: process.env.ZOHO_CONSUMER_KEY },
 
-  { name: 'APP_FRONTEND_ADMIN_URI', value: process.env.APP_FRONTEND_ADMIN_URI },
-  {
-    name: 'APP_FRONTEND_AGENCY_URI',
-    value: process.env.APP_FRONTEND_AGENCY_URI,
-  },
-  {
-    name: 'APP_FRONTEND_DEVELOPER_URI',
-    value: process.env.APP_FRONTEND_DEVELOPER_URI,
-  },
-  {
-    name: 'APP_FRONTEND_CLIENT_URI',
-    value: process.env.APP_FRONTEND_CLIENT_URI,
-  },
+  { name: 'APP_FRONTEND_URI', value: process.env.APP_FRONTEND_URI },
+
   {
     name: 'GOOGLE_CLIENT_ID',
     value: process.env.GOOGLE_CLIENT_ID,
