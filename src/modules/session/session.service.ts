@@ -212,6 +212,12 @@ export class SessionService {
   }> {
     const currUser = await this.userRepository.findOne({
       where: { email: body.email },
+      select: {
+        password: true,
+        id: true,
+        entity_role: true,
+        registered_at: true,
+      },
     });
 
     if (!currUser)

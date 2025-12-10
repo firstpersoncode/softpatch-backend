@@ -108,7 +108,7 @@ export class RecruiterOpeningPipelineService {
     });
 
     schedules.forEach((schedule) => {
-      if (schedule.owner) schedule.owner.password = undefined;
+      if (schedule.owner) delete schedule.owner.password;
     });
 
     return schedules;

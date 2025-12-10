@@ -9,7 +9,7 @@ import { EntityTransactionService } from 'src/services/entity-transaction.servic
 import { generateOTP } from 'src/utils/helper';
 import { TokenEntity } from 'src/entities/token.entity';
 import { ResendService } from 'src/services/resend.service';
-import { comparePassword, encodePassword } from 'src/utils/bcrypt';
+import { encodePassword } from 'src/utils/bcrypt';
 
 @Injectable()
 export class UserService {
@@ -137,16 +137,16 @@ export class UserService {
   }
 
   async changePassword(session: TokenEntity, password: string): Promise<void> {
-    const user = session.user;
-    const newPasswordIsSame = await comparePassword(
-      password,
-      user.password || '',
-    );
+    // const user = session.user;
+    // const newPasswordIsSame = await comparePassword(
+    //   password,
+    //   user.password || '',
+    // );
 
-    if (newPasswordIsSame)
-      throw new UnauthorizedException(
-        'Unable to create new password using old password',
-      );
+    // if (newPasswordIsSame)
+    //   throw new UnauthorizedException(
+    //     'Unable to create new password using old password',
+    //   );
 
     const encryptedPassword = await encodePassword(password);
 
