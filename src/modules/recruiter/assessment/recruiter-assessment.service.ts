@@ -174,11 +174,11 @@ export class RecruiterAssessmentService {
       throw new NotFoundException('No agency selected.');
     }
 
-    const isOwner = (selectedAgency as any).member.role === 'owner';
+    // const isOwner = (selectedAgency as any).member.role === 'owner';
 
-    if (!isOwner) {
-      throw new NotFoundException('You do not have permission.');
-    }
+    // if (!isOwner) {
+    //   throw new NotFoundException('You do not have permission.');
+    // }
 
     return this.entityTransactionService.transaction(async (entityManager) => {
       const recruiterAssessmentRepository =
@@ -223,10 +223,7 @@ export class RecruiterAssessmentService {
 
       // TODO: move to queue
       await this.githubService.createAssessmentTemplate(
-        {
-          username: session.user.github_username,
-          access_token: session.github_access_token,
-        },
+        selectedAgency,
         newAssessment.uid,
       );
 
@@ -242,11 +239,11 @@ export class RecruiterAssessmentService {
       throw new NotFoundException('No agency selected.');
     }
 
-    const isOwner = (selectedAgency as any).member.role === 'owner';
+    // const isOwner = (selectedAgency as any).member.role === 'owner';
 
-    if (!isOwner) {
-      throw new NotFoundException('You do not have permission.');
-    }
+    // if (!isOwner) {
+    //   throw new NotFoundException('You do not have permission.');
+    // }
 
     const existingAssessment = await this.recruiterAssessmentRepository.findOne(
       {
@@ -349,10 +346,7 @@ export class RecruiterAssessmentService {
 
       // TODO: move to queue
       await this.githubService.deleteAssessmentTemplate(
-        {
-          username: session.user.github_username,
-          access_token: session.github_access_token,
-        },
+        selectedAgency,
         existingAssessment.uid,
       );
     });
@@ -370,11 +364,11 @@ export class RecruiterAssessmentService {
       throw new NotFoundException('No agency selected.');
     }
 
-    const isOwner = (selectedAgency as any).member.role === 'owner';
+    // const isOwner = (selectedAgency as any).member.role === 'owner';
 
-    if (!isOwner) {
-      throw new NotFoundException('You do not have permission.');
-    }
+    // if (!isOwner) {
+    //   throw new NotFoundException('You do not have permission.');
+    // }
 
     const existingAssessment = await this.recruiterAssessmentRepository.findOne(
       {

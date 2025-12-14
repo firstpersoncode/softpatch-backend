@@ -128,6 +128,36 @@ export class RecruiterAgencyService {
     return labels;
   }
 
+  async saveGithub(
+    session: TokenEntity,
+    githubDto: {
+      github_org_slug: string;
+      github_access_token: string;
+    },
+  ) {
+    const recruiter = await this.recruiterService.getEntity(session);
+    const selectedAgency = recruiter.agency;
+    if (!selectedAgency) {
+      throw new NotFoundException('No agency selected.');
+    }
+
+    const isOwner = (selectedAgency as any).member.role === 'owner';
+
+    if (!isOwner) {
+      throw new ForbiddenException(
+        'You do not have permission to update this agency.',
+      );
+    }
+
+    await this.agencyRepository.update(
+      { id: selectedAgency.id },
+      {
+        github_org_slug: githubDto.github_org_slug,
+        github_access_token: githubDto.github_access_token,
+      },
+    );
+  }
+
   // async inviteMember(
   //   session: TokenEntity,
   //   recipient: { role: string; email: string },

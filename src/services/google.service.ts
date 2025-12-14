@@ -98,6 +98,185 @@ export class GoogleService {
     }
   }
 
+  /**
+   * Gets user information from Google using access token
+   */
+  private async getUserInfo(accessToken: string): Promise<GoogleUserInfo> {
+    const userInfoUrl = `https://www.googleapis.com/oauth2/v2/userinfo?access_token=${accessToken}`;
+
+    const response = await axios.get(userInfoUrl);
+    return response.data;
+  }
+
+  /**
+   * Creates a new user or signs in existing user
+   */
+  private async createOrSignInUser(
+    userInfo: GoogleUserInfo,
+    entityRole: string,
+    accessToken: string,
+    refreshToken: string,
+  ) {
+    const now = new Date();
+
+    return this.entityTransactionService.transaction<{
+      token: string;
+      maxAge: number;
+      isNewUser: boolean;
+    }>(async (entityManager) => {
+      const userRepository = entityManager.getRepository(UserEntity);
+      const tokenRepository = entityManager.getRepository(TokenEntity);
+      const talentRepository = entityManager.getRepository(TalentEntity);
+      const talentProfileRepository =
+        entityManager.getRepository(TalentProfileEntity);
+      const recruiterRepository = entityManager.getRepository(RecruiterEntity);
+      const recruiterProfileRepository = entityManager.getRepository(
+        RecruiterProfileEntity,
+      );
+
+      // Check if user already exists
+      const existingUser = await userRepository.findOne({
+        where: { email: userInfo.email },
+        relations: {
+          recruiter: {
+            profile: true,
+          },
+          talent: {
+            profile: true,
+          },
+        },
+      });
+
+      let user: UserEntity = existingUser as UserEntity;
+      let isNewUser = false;
+      if (user) {
+        // Update last login time for existing user
+        await userRepository.update(
+          { id: user.id },
+          {
+            last_login_at: now,
+            ...(user.registered_at ? {} : { registered_at: now }),
+          },
+        );
+        if (!user[user.entity_role].profile?.name) {
+          const firstName = userInfo.given_name || '';
+          const lastName = userInfo.family_name || '';
+          const fullName = userInfo.name || `${firstName} ${lastName}`.trim();
+
+          if (user.entity_role === 'talent') {
+            await talentProfileRepository.save({
+              name: fullName,
+              talent: user.talent,
+            });
+          } else if (user.entity_role === 'recruiter') {
+            await recruiterProfileRepository.save({
+              name: fullName,
+              recruiter: user.recruiter,
+            });
+          }
+        }
+      } else {
+        if (!entityRole) {
+          throw new UnauthorizedException(
+            'Entity role is required for new users',
+          );
+        }
+        // Create new user
+        user = await userRepository.save({
+          email: userInfo.email,
+          entity_role: entityRole,
+          registered_at: now,
+          last_login_at: now,
+        });
+        isNewUser = true;
+
+        // Create developer profile
+        const firstName = userInfo.given_name || '';
+        const lastName = userInfo.family_name || '';
+        const fullName = userInfo.name || `${firstName} ${lastName}`.trim();
+
+        if (entityRole === 'talent') {
+          const talent = await talentRepository.save({ user });
+          await talentProfileRepository.save({
+            name: fullName,
+            talent,
+          });
+        } else if (entityRole === 'recruiter') {
+          const agencyRepository = entityManager.getRepository(AgencyEntity);
+          const agencyProfileRepository =
+            entityManager.getRepository(AgencyProfileEntity);
+          const agencyMemberRepository =
+            entityManager.getRepository(AgencyMemberEntity);
+          const companyRepository = entityManager.getRepository(CompanyEntity);
+          const companyProfileRepository =
+            entityManager.getRepository(CompanyProfileEntity);
+
+          const defaultAgency = await agencyRepository.save({});
+          const agencyName =
+            (fullName ? fullName.split(' ')[0] : userInfo.email.split('@')[0]) +
+            ' Org';
+
+          await agencyProfileRepository.save({
+            name: agencyName,
+            agency: defaultAgency,
+          });
+          const defaultCompany = await companyRepository.save({
+            agency: defaultAgency,
+          });
+
+          const companyName =
+            (fullName ? fullName.split(' ')[0] : userInfo.email.split('@')[0]) +
+            ' Co';
+
+          await companyProfileRepository.save({
+            name: companyName,
+            company: defaultCompany,
+          });
+
+          const recruiter = await recruiterRepository.save({ user });
+
+          await agencyMemberRepository.save({
+            agency: defaultAgency,
+            recruiter,
+            role: 'owner',
+          });
+
+          await recruiterProfileRepository.save({
+            name: fullName,
+            recruiter,
+          });
+        }
+      }
+
+      // in case there are any existing session tokens, delete them
+      await tokenRepository.delete({ user: { id: user.id }, key: 'session' });
+
+      const maxAge = 60 * 60 * 24 * 30;
+
+      const _token = await tokenRepository.save({
+        user,
+        key: 'session',
+        created_at: now,
+        expired_at: new Date(now.getTime() + maxAge * 1000),
+        provider: 'google',
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+
+      const token = this.jwtService.createToken(
+        {
+          payload: {
+            sub: _token.id,
+            role: user.entity_role,
+          },
+        },
+        maxAge,
+      );
+
+      return { token, maxAge, isNewUser };
+    });
+  }
+
   async createCalendar({
     tokens,
     name,
@@ -253,180 +432,6 @@ export class GoogleService {
     return calendar.events.get({
       calendarId,
       eventId,
-    });
-  }
-
-  /**
-   * Gets user information from Google using access token
-   */
-  private async getUserInfo(accessToken: string): Promise<GoogleUserInfo> {
-    const userInfoUrl = `https://www.googleapis.com/oauth2/v2/userinfo?access_token=${accessToken}`;
-
-    const response = await axios.get(userInfoUrl);
-    return response.data;
-  }
-
-  /**
-   * Creates a new user or signs in existing user
-   */
-  private async createOrSignInUser(
-    userInfo: GoogleUserInfo,
-    entityRole: string,
-    accessToken: string,
-    refreshToken: string,
-  ) {
-    const now = new Date();
-
-    return this.entityTransactionService.transaction<{
-      token: string;
-      maxAge: number;
-      isNewUser: boolean;
-    }>(async (entityManager) => {
-      const userRepository = entityManager.getRepository(UserEntity);
-      const tokenRepository = entityManager.getRepository(TokenEntity);
-      const talentRepository = entityManager.getRepository(TalentEntity);
-      const talentProfileRepository =
-        entityManager.getRepository(TalentProfileEntity);
-      const recruiterRepository = entityManager.getRepository(RecruiterEntity);
-      const recruiterProfileRepository = entityManager.getRepository(
-        RecruiterProfileEntity,
-      );
-
-      // Check if user already exists
-      const existingUser = await userRepository.findOne({
-        where: { email: userInfo.email },
-        relations: {
-          recruiter: {
-            profile: true,
-          },
-          talent: {
-            profile: true,
-          },
-        },
-      });
-
-      let user: UserEntity = existingUser as UserEntity;
-      let isNewUser = false;
-      if (user) {
-        // Update last login time for existing user
-        await userRepository.update(
-          { id: user.id },
-          {
-            last_login_at: now,
-            ...(user.registered_at ? {} : { registered_at: now }),
-          },
-        );
-        if (!user[user.entity_role].profile?.name) {
-          const firstName = userInfo.given_name || '';
-          const lastName = userInfo.family_name || '';
-          const fullName = userInfo.name || `${firstName} ${lastName}`.trim();
-
-          if (user.entity_role === 'talent') {
-            await talentProfileRepository.save({
-              name: fullName,
-              talent: user.talent,
-            });
-          } else if (user.entity_role === 'recruiter') {
-            await recruiterProfileRepository.save({
-              name: fullName,
-              recruiter: user.recruiter,
-            });
-          }
-        }
-      } else {
-        if (!entityRole) {
-          throw new UnauthorizedException(
-            'Entity role is required for new users',
-          );
-        }
-        // Create new user
-        user = await userRepository.save({
-          email: userInfo.email,
-          entity_role: entityRole,
-          registered_at: now,
-          last_login_at: now,
-        });
-        isNewUser = true;
-
-        // Create developer profile
-        const firstName = userInfo.given_name || '';
-        const lastName = userInfo.family_name || '';
-        const fullName = userInfo.name || `${firstName} ${lastName}`.trim();
-
-        if (entityRole === 'talent') {
-          const talent = await talentRepository.save({ user });
-          await talentProfileRepository.save({
-            name: fullName,
-            talent,
-          });
-        } else if (entityRole === 'recruiter') {
-          const agencyRepository = entityManager.getRepository(AgencyEntity);
-          const agencyProfileRepository =
-            entityManager.getRepository(AgencyProfileEntity);
-          const agencyMemberRepository =
-            entityManager.getRepository(AgencyMemberEntity);
-          const companyRepository = entityManager.getRepository(CompanyEntity);
-          const companyProfileRepository =
-            entityManager.getRepository(CompanyProfileEntity);
-
-          const defaultAgency = await agencyRepository.save({});
-          await agencyProfileRepository.save({
-            name: fullName
-              ? fullName.split(' ')[0] + "'s Agency"
-              : userInfo.email.split('@')[0] + "'s Agency",
-            agency: defaultAgency,
-          });
-          const defaultCompany = await companyRepository.save({
-            agency: defaultAgency,
-          });
-          await companyProfileRepository.save({
-            name: fullName
-              ? fullName.split(' ')[0] + "'s Company"
-              : userInfo.email.split('@')[0] + "'s Company",
-            company: defaultCompany,
-          });
-
-          const recruiter = await recruiterRepository.save({ user });
-
-          await agencyMemberRepository.save({
-            agency: defaultAgency,
-            recruiter,
-            role: 'owner',
-          });
-
-          await recruiterProfileRepository.save({
-            name: fullName,
-            recruiter,
-          });
-        }
-      }
-
-      // in case there are any existing session tokens, delete them
-      await tokenRepository.delete({ user: { id: user.id }, key: 'session' });
-
-      const maxAge = 60 * 60 * 24 * 30;
-
-      const _token = await tokenRepository.save({
-        user,
-        key: 'session',
-        created_at: now,
-        expired_at: new Date(now.getTime() + maxAge * 1000),
-        provider: 'google',
-        access_token: accessToken,
-        refresh_token: refreshToken,
-      });
-
-      const token = this.jwtService.createToken(
-        {
-          payload: {
-            sub: _token.id,
-            role: user.entity_role,
-          },
-        },
-        maxAge,
-      );
-
-      return { token, maxAge, isNewUser };
     });
   }
 

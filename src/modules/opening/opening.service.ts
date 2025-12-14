@@ -61,6 +61,9 @@ export class OpeningService {
     const page = filters.page || 1;
     const limit = filters.limit || 10;
 
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
     const queryBuilder = this.openingRepository
       .createQueryBuilder('opening')
       .leftJoinAndSelect('opening.frameworks', 'frameworks')
@@ -69,7 +72,11 @@ export class OpeningService {
       .leftJoinAndSelect('company.profile', 'company_profile')
       .leftJoinAndSelect('opening.pipelines', 'pipelines')
       .where('pipelines.id IS NOT NULL')
-      .andWhere('pipelines.finished_at IS NULL');
+      .andWhere('pipelines.finished_at IS NULL')
+      .andWhere('pipelines.start_date <= :today', { today })
+      .andWhere('(pipelines.end_date IS NULL OR pipelines.end_date > :today)', {
+        today,
+      });
 
     if (filters.frameworks) {
       const frameworkIds = filters.frameworks.split(',').map(Number);
@@ -148,13 +155,20 @@ export class OpeningService {
   }
 
   async countOpenings(filters: OpeningFiltersDto) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
     const queryBuilder = this.openingRepository
       .createQueryBuilder('opening')
       .leftJoin('opening.company', 'company')
       .leftJoin('company.profile', 'company_profile')
       .leftJoin('opening.pipelines', 'pipelines')
       .where('pipelines.id IS NOT NULL')
-      .andWhere('pipelines.finished_at IS NULL');
+      .andWhere('pipelines.finished_at IS NULL')
+      .andWhere('pipelines.start_date <= :today', { today })
+      .andWhere('(pipelines.end_date IS NULL OR pipelines.end_date > :today)', {
+        today,
+      });
 
     if (filters.frameworks) {
       const frameworkIds = filters.frameworks.split(',').map(Number);

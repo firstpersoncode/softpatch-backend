@@ -5,6 +5,10 @@ import { MoreThan } from 'typeorm';
 import { TokenEntity } from 'src/entities/token.entity';
 import axios from 'axios';
 import { UserEntity } from 'src/entities/user.entity';
+import {
+  AgencyEntity,
+  AgencyRepository,
+} from 'src/entities/agency/agency.entity';
 
 type GithubUserInfo = {
   id: number;
@@ -24,13 +28,9 @@ export class GithubService {
   private readonly clientId = process.env.GITHUB_CLIENT_ID;
   private readonly clientSecret = process.env.GITHUB_CLIENT_SECRET;
   private readonly oauthCallbackUrl = `${process.env.APP_URI}/api/session/signin/github/callback`;
-  //   private readonly sdk = new Octokit({
-  //     auth: process.env.GITHUB_ACCESS_TOKEN,
-  //   });
-  private readonly org = 'Softpatch-Org';
-  private readonly masterTemplate = 'assessment-template';
 
   constructor(
+    private readonly agencyRepository: AgencyRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
   ) {}
@@ -39,7 +39,7 @@ export class GithubService {
     const qs = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.oauthCallbackUrl,
-      scope: 'read:user',
+      scope: 'repo,repo:invite,delete_repo,read:user',
       state: JSON.stringify({
         state: this.generateRandomState(),
         ...authState,
@@ -134,6 +134,31 @@ export class GithubService {
         },
       );
 
+      // if (user.entity_role === 'recruiter') {
+      //   const agencyRepository = entityManager.getRepository(AgencyEntity);
+      //   const agency = await agencyRepository.findOne({
+      //     where: {
+      //       members: { recruiter: { user: { id: user.id } }, role: 'owner' },
+      //     },
+      //     relations: { profile: true },
+      //   });
+      //   if (agency) {
+      //     let teamSlug = agency.github_team_slug;
+      //     if (!teamSlug) {
+      //       const team = await this.createTeam(
+      //         accessToken,
+      //         agency.profile.name,
+      //       );
+      //       teamSlug = team.slug;
+      //       await agencyRepository.update(
+      //         { id: agency.id },
+      //         { github_team_slug: teamSlug },
+      //       );
+      //       await this.addTeamMember(accessToken, teamSlug, userInfo.login);
+      //     }
+      //   }
+      // }
+
       const maxAge = 60 * 60 * 24 * 30;
       await tokenRepository.update(
         {
@@ -159,41 +184,38 @@ export class GithubService {
     });
   }
 
-  async createAssessmentTemplate(
-    tokens: {
-      username: string;
-      access_token: string;
-    },
-    assessmentUid: string,
-  ) {
+  async createAssessmentTemplate(agency: AgencyEntity, assessmentUid: string) {
+    if (!agency.github_org_slug) {
+      throw new UnauthorizedException(
+        'Agency GitHub organization not configured.',
+      );
+    }
+
+    const { github_access_token } = await this.agencyRepository.findOne({
+      where: { id: agency.id },
+      select: { github_access_token: true },
+    });
+
+    if (!github_access_token) {
+      throw new UnauthorizedException(
+        'Agency GitHub access token not configured.',
+      );
+    }
+
     const templateRepoName = `assessment-${assessmentUid}`;
 
     const res = await axios.post(
-      `https://api.github.com/repos/${this.org}/${this.masterTemplate}/generate`,
+      `https://api.github.com/orgs/${agency.github_org_slug}/repos`,
       {
-        owner: this.org,
+        owner: agency.github_org_slug,
         name: templateRepoName,
         private: true,
-        include_all_branches: false,
-        // is_template: true,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          // Accept: 'application/vnd.github.baptiste-preview+json',
-        },
-      },
-    );
-
-    await axios.patch(
-      `https://api.github.com/repos/${this.org}/${templateRepoName}`,
-      {
         is_template: true,
+        auto_init: true,
       },
       {
         headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          Authorization: `Bearer ${github_access_token}`,
           'X-GitHub-Api-Version': '2022-11-28',
           // Accept: 'application/vnd.github.baptiste-preview+json',
         },
@@ -203,20 +225,31 @@ export class GithubService {
     return res.data;
   }
 
-  async deleteAssessmentTemplate(
-    tokens: {
-      username: string;
-      access_token: string;
-    },
-    assessmentUid: string,
-  ) {
+  async deleteAssessmentTemplate(agency: AgencyEntity, assessmentUid: string) {
+    if (!agency.github_org_slug) {
+      throw new UnauthorizedException(
+        'Agency GitHub organization not configured.',
+      );
+    }
+
+    const { github_access_token } = await this.agencyRepository.findOne({
+      where: { id: agency.id },
+      select: { github_access_token: true },
+    });
+
+    if (!github_access_token) {
+      throw new UnauthorizedException(
+        'Agency GitHub access token not configured.',
+      );
+    }
+
     const templateRepoName = `assessment-${assessmentUid}`;
 
     await axios.delete(
-      `https://api.github.com/repos/${this.org}/${templateRepoName}`,
+      `https://api.github.com/repos/${agency.github_org_slug}/${templateRepoName}`,
       {
         headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          Authorization: `Bearer ${agency.github_access_token}`,
           'X-GitHub-Api-Version': '2022-11-28',
           // Accept: 'application/vnd.github.v3+json',
         },
@@ -224,124 +257,226 @@ export class GithubService {
     );
   }
 
-  async getUserRepo(entityId: number, assessmentUid: string) {
+  async getUserRepo(
+    agency: AgencyEntity,
+    assessmentUid: string,
+    entityId: number,
+    username?: string,
+  ) {
+    if (!agency.github_org_slug) {
+      throw new UnauthorizedException(
+        'Agency GitHub organization not configured.',
+      );
+    }
+
+    const { github_access_token } = await this.agencyRepository.findOne({
+      where: { id: agency.id },
+      select: { github_access_token: true },
+    });
+
+    if (!github_access_token) {
+      throw new UnauthorizedException(
+        'Agency GitHub access token not configured.',
+      );
+    }
+
     try {
       const userRepoName = `assessment-${assessmentUid}-${entityId.toString()}`;
       const res = await axios.get(
-        `https://api.github.com/repos/${this.org}/${userRepoName}`,
+        `https://api.github.com/repos/${agency.github_org_slug}/${userRepoName}`,
         {
           headers: {
-            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            Authorization: `Bearer ${github_access_token}`,
             'X-GitHub-Api-Version': '2022-11-28',
             // Accept: 'application/vnd.github.v3+json',
           },
         },
       );
 
-      return res.data;
+      const repository = res.data;
+
+      if (!repository) {
+        throw new Error('not found');
+      }
+
+      await this.unarchiveUserRepo(
+        { ...agency, github_access_token },
+        assessmentUid,
+        entityId,
+        username,
+      );
+
+      return repository;
     } catch (err) {
-      if (err.response && err.response.status === 404) {
-        return null;
+      if (
+        err === 'not found' ||
+        (err.response && err.response.status === 404)
+      ) {
+        // return null;
+        const repository = await this.createUserRepo(
+          { ...agency, github_access_token },
+          assessmentUid,
+          entityId,
+          username,
+        );
+
+        return repository;
       }
       throw err;
     }
   }
 
-  async createUserRepo(entityId: number, assessmentUid: string) {
+  private async createUserRepo(
+    agency: AgencyEntity,
+    assessmentUid: string,
+    entityId: number,
+    username?: string,
+  ) {
     const templateRepoName = `assessment-${assessmentUid}`;
-    const userRepoName = `assessment-${assessmentUid}-${entityId.toString()}`;
+    const userRepoName = `${templateRepoName}-${entityId.toString()}`;
     const res = await axios.post(
-      `https://api.github.com/repos/${this.org}/${templateRepoName}/generate`,
+      `https://api.github.com/repos/${agency.github_org_slug}/${templateRepoName}/generate`,
       {
-        owner: this.org,
+        owner: agency.github_org_slug,
         name: userRepoName,
         private: true,
       },
       {
         headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          Authorization: `Bearer ${agency.github_access_token}`,
           'X-GitHub-Api-Version': '2022-11-28',
           // Accept: 'application/vnd.github.baptiste-preview+json',
         },
       },
     );
 
+    if (username) {
+      await this.addCollaborator(agency, username, userRepoName);
+    }
+
     return res.data;
   }
 
-  async archiveUserRepo(entityId: number, assessmentUid: string) {
+  async archiveUserRepo(
+    agency: AgencyEntity,
+    assessmentUid: string,
+    entityId: number,
+    username?: string,
+  ) {
+    if (!agency.github_org_slug) {
+      throw new UnauthorizedException(
+        'Agency GitHub organization not configured.',
+      );
+    }
+
+    const { github_access_token } = await this.agencyRepository.findOne({
+      where: { id: agency.id },
+      select: { github_access_token: true },
+    });
+
+    if (!github_access_token) {
+      throw new UnauthorizedException(
+        'Agency GitHub access token not configured.',
+      );
+    }
+
     try {
       const userRepoName = `assessment-${assessmentUid}-${entityId.toString()}`;
 
       await axios.patch(
-        `https://api.github.com/repos/${this.org}/${userRepoName}`,
+        `https://api.github.com/repos/${agency.github_org_slug}/${userRepoName}`,
         {
           archived: true,
         },
         {
           headers: {
-            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            Authorization: `Bearer ${agency.github_access_token}`,
             'X-GitHub-Api-Version': '2022-11-28',
             // Accept: 'application/vnd.github.v3+json',
           },
         },
       );
+
+      if (username) {
+        await this.removeCollaborator(
+          { ...agency, github_access_token },
+          username,
+          userRepoName,
+        );
+      }
     } catch {
       // Handle error if needed
     }
   }
 
-  async unarchiveUserRepo(entityId: number, assessmentUid: string) {
+  private async unarchiveUserRepo(
+    agency: AgencyEntity,
+    assessmentUid: string,
+    entityId: number,
+    username?: string,
+  ) {
     try {
       const userRepoName = `assessment-${assessmentUid}-${entityId.toString()}`;
 
       await axios.patch(
-        `https://api.github.com/repos/${this.org}/${userRepoName}`,
+        `https://api.github.com/repos/${agency.github_org_slug}/${userRepoName}`,
         {
           archived: false,
         },
         {
           headers: {
-            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            Authorization: `Bearer ${agency.github_access_token}`,
             'X-GitHub-Api-Version': '2022-11-28',
             // Accept: 'application/vnd.github.v3+json',
           },
         },
       );
+
+      if (username) {
+        await this.addCollaborator(agency, username, userRepoName);
+      }
     } catch {
       // Handle error if needed
     }
   }
 
-  async addCollaborator(username: string, repoName: string) {
+  private async addCollaborator(
+    agency: AgencyEntity,
+    username: string,
+    repoName: string,
+  ) {
     try {
       await axios.put(
-        `https://api.github.com/repos/${this.org}/${repoName}/collaborators/${username}`,
+        `https://api.github.com/repos/${agency.github_org_slug}/${repoName}/collaborators/${username}`,
         {
           permission: 'push',
         },
         {
           headers: {
-            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            Authorization: `Bearer ${agency.github_access_token}`,
             'X-GitHub-Api-Version': '2022-11-28',
             // Accept: 'application/vnd.github.v3+json',
           },
         },
       );
 
-      await this.acceptInvitation(username, repoName);
+      await this.acceptInvitation(agency, username, repoName);
     } catch {
       // Handle error if needed
     }
   }
 
-  async removeCollaborator(username: string, repoName: string) {
+  private async removeCollaborator(
+    agency: AgencyEntity,
+    username: string,
+    repoName: string,
+  ) {
     try {
       await axios.delete(
-        `https://api.github.com/repos/${this.org}/${repoName}/collaborators/${username}`,
+        `https://api.github.com/repos/${agency.github_org_slug}/${repoName}/collaborators/${username}`,
         {
           headers: {
-            Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+            Authorization: `Bearer ${agency.github_access_token}`,
             'X-GitHub-Api-Version': '2022-11-28',
             // Accept: 'application/vnd.github.v3+json',
           },
@@ -352,12 +487,16 @@ export class GithubService {
     }
   }
 
-  async acceptInvitation(username: string, repoName: string) {
+  private async acceptInvitation(
+    agency: AgencyEntity,
+    username: string,
+    repoName: string,
+  ) {
     const invitations = await axios.get(
-      `https://api.github.com/repos/${this.org}/${repoName}/invitations`,
+      `https://api.github.com/repos/${agency.github_org_slug}/${repoName}/invitations`,
       {
         headers: {
-          Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+          Authorization: `Bearer ${agency.github_access_token}`,
           'X-GitHub-Api-Version': '2022-11-28',
           // Accept: 'application/vnd.github.v3+json',
         },
@@ -379,7 +518,7 @@ export class GithubService {
           {},
           {
             headers: {
-              Authorization: `Bearer ${process.env.GITHUB_ACCESS_TOKEN}`,
+              Authorization: `Bearer ${agency.github_access_token}`,
               'X-GitHub-Api-Version': '2022-11-28',
               // Accept: 'application/vnd.github.v3+json',
             },

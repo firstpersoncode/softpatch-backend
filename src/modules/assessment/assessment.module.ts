@@ -12,10 +12,17 @@ import {
   assessmentRepositories,
 } from 'src/entities/assessment';
 import { GithubService } from 'src/services/github.service';
+import { agencyEntities, agencyRepositories } from 'src/entities/agency';
 
-const ENTITIES = [TokenEntity, ...assessmentEntities, ...openingEntities];
+const ENTITIES = [
+  TokenEntity,
+  ...agencyEntities,
+  ...assessmentEntities,
+  ...openingEntities,
+];
 const REPOSITORIES = [
   TokenRepository,
+  ...agencyRepositories,
   ...assessmentRepositories,
   ...openingRepositories,
 ];

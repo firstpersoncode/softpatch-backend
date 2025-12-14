@@ -57,11 +57,11 @@ export class RecruiterCompanyService {
       throw new NotFoundException('No agency selected.');
     }
 
-    const isOwner = (selectedAgency as any).member.role === 'owner';
+    // const isOwner = (selectedAgency as any).member.role === 'owner';
 
-    if (!isOwner) {
-      throw new ForbiddenException('You do not have permission.');
-    }
+    // if (!isOwner) {
+    //   throw new ForbiddenException('You do not have permission.');
+    // }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
       const companyRepository = entityManager.getRepository(CompanyEntity);
@@ -96,11 +96,11 @@ export class RecruiterCompanyService {
       throw new NotFoundException('No agency selected.');
     }
 
-    const isOwner = (selectedAgency as any).member.role === 'owner';
+    // const isOwner = (selectedAgency as any).member.role === 'owner';
 
-    if (!isOwner) {
-      throw new ForbiddenException('You do not have permission.');
-    }
+    // if (!isOwner) {
+    //   throw new ForbiddenException('You do not have permission.');
+    // }
 
     const company = await this.companyRepository.findOne({
       where: {

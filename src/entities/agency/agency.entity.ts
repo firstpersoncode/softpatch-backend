@@ -5,6 +5,7 @@ import {
   UpdateDateColumn,
   OneToMany,
   OneToOne,
+  Column,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -24,6 +25,12 @@ export class AgencyEntity {
     nullable: true,
   })
   profile: AgencyProfileEntity;
+
+  @Column({ nullable: true })
+  github_org_slug: string;
+
+  @Column({ nullable: true, select: false })
+  github_access_token: string;
 
   @CreateDateColumn({ type: 'timestamp with time zone' })
   created_at: Date;

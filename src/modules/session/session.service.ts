@@ -149,15 +149,17 @@ export class SessionService {
           const companyProfileRepository =
             entityManager.getRepository(CompanyProfileEntity);
           const defaultAgency = await agencyRepository.save({});
+          const agencyName = body.email.split('@')[0] + ' Org';
           await agencyProfileRepository.save({
-            name: body.email.split('@')[0] + "'s Agency",
+            name: agencyName,
             agency: defaultAgency,
           });
           const defaultCompany = await companyRepository.save({
             agency: defaultAgency,
           });
+          const companyName = body.email.split('@')[0] + ' Co';
           await companyProfileRepository.save({
-            name: body.email.split('@')[0] + "'s Company",
+            name: companyName,
             company: defaultCompany,
           });
 

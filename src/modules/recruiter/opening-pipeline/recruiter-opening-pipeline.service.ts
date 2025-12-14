@@ -315,11 +315,11 @@ export class RecruiterOpeningPipelineService {
       throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedAgency as any).member.role !== 'owner') {
-      throw new ForbiddenException(
-        'You do not have permission to create an opening pipeline.',
-      );
-    }
+    // if ((selectedAgency as any).member.role !== 'owner') {
+    //   throw new ForbiddenException(
+    //     'You do not have permission to create an opening pipeline.',
+    //   );
+    // }
 
     const selectedCompany = recruiter.company;
 
@@ -420,9 +420,9 @@ export class RecruiterOpeningPipelineService {
       throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedAgency as any).member.role !== 'owner') {
-      throw new ForbiddenException('You do not have permission.');
-    }
+    // if ((selectedAgency as any).member.role !== 'owner') {
+    //   throw new ForbiddenException('You do not have permission.');
+    // }
 
     const selectedCompany = recruiter.company;
 
@@ -1265,44 +1265,15 @@ export class RecruiterOpeningPipelineService {
         });
 
         // TODO: move github repo creation to queue
-        let repository = await this.githubService.getUserRepo(
-          candidate.id,
+        const repository = await this.githubService.getUserRepo(
+          selectedAgency,
           assessment.uid,
+          candidate.id,
+          candidate.talent.user.github_username,
         );
 
         if (!repository) {
-          repository = await this.githubService.createUserRepo(
-            candidate.id,
-            assessment.uid,
-          );
-
-          if (!session.user.github_username) {
-            throw new ForbiddenException(
-              'Recruiter must have a GitHub username set when creating candidate assessment repositories.',
-            );
-          }
-
-          await this.githubService.addCollaborator(
-            session.user.github_username,
-            repository.name,
-          );
-
-          if (candidate.talent.user.github_username)
-            await this.githubService.addCollaborator(
-              candidate.talent.user.github_username,
-              repository.name,
-            );
-        } else {
-          await this.githubService.unarchiveUserRepo(
-            candidate.id,
-            assessment.uid,
-          );
-
-          if (candidate.talent.user.github_username)
-            await this.githubService.addCollaborator(
-              candidate.talent.user.github_username,
-              repository.name,
-            );
+          throw new NotFoundException('GitHub repository not found.');
         }
       }
 
@@ -1477,16 +1448,11 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
       // TODO: move github repo archive to queue
       if (schedule.type === 'assessment' && schedule.assessment?.assessment) {
         await this.githubService.archiveUserRepo(
-          candidate.id,
+          selectedAgency,
           schedule.assessment.assessment.uid,
+          candidate.id,
+          candidate.talent.user.github_username,
         );
-
-        if (candidate.talent.user.github_username) {
-          await this.githubService.removeCollaborator(
-            candidate.talent.user.github_username,
-            schedule.assessment.assessment.uid,
-          );
-        }
       }
 
       // TODO: move calendar event cancellation to queue
@@ -1566,23 +1532,11 @@ Assessment URL: ${process.env.APP_FRONTEND_URI}/assessments/scheduled/${assessme
     // TODO: move github repo archive to queue
     if (schedule.type === 'assessment' && schedule.assessment?.assessment) {
       await this.githubService.archiveUserRepo(
-        candidate.id,
+        selectedAgency,
         schedule.assessment.assessment.uid,
+        candidate.id,
+        candidate.talent.user.github_username,
       );
-
-      if (candidate.talent.user.github_username) {
-        await this.githubService.removeCollaborator(
-          candidate.talent.user.github_username,
-          schedule.assessment.assessment.uid,
-        );
-      }
-
-      // if (session.user.github_username) {
-      //   await this.githubService.removeCollaborator(
-      //     session.user.github_username,
-      //     schedule.assessment.assessment.uid,
-      //   );
-      // }
     }
   }
 }

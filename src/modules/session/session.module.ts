@@ -11,9 +11,10 @@ import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { GoogleService } from 'src/services/google.service';
 import { GithubService } from 'src/services/github.service';
 import { SessionGithubService } from './session-github.service';
+import { agencyEntities, agencyRepositories } from 'src/entities/agency';
 
-const ENTITIES = [UserEntity, TokenEntity];
-const REPOSITORIES = [UserRepository, TokenRepository];
+const ENTITIES = [UserEntity, TokenEntity, ...agencyEntities];
+const REPOSITORIES = [UserRepository, TokenRepository, ...agencyRepositories];
 const SERVICES = [SessionService, SessionGoogleService, SessionGithubService];
 const ADD_ONS = [
   EntityTransactionService,

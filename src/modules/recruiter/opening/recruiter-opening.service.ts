@@ -323,11 +323,11 @@ export class RecruiterOpeningService {
       throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedAgency as any).member.role !== 'owner') {
-      throw new ForbiddenException(
-        'You do not have permission to create an opening.',
-      );
-    }
+    // if ((selectedAgency as any).member.role !== 'owner') {
+    //   throw new ForbiddenException(
+    //     'You do not have permission to create an opening.',
+    //   );
+    // }
 
     const selectedCompany = recruiter.company;
     if (!selectedCompany) {
@@ -395,11 +395,11 @@ export class RecruiterOpeningService {
       throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedAgency as any).member.role !== 'owner') {
-      throw new ForbiddenException(
-        'You do not have permission to update this opening.',
-      );
-    }
+    // if ((selectedAgency as any).member.role !== 'owner') {
+    //   throw new ForbiddenException(
+    //     'You do not have permission to update this opening.',
+    //   );
+    // }
 
     const selectedCompany = recruiter.company;
 

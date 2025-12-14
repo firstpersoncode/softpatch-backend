@@ -67,4 +67,19 @@ export class RecruiterAgencyController {
   ): Promise<AgencyLabelEntity[]> {
     return this.recruiterAgencyService.getAgencyLabels(session);
   }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @Put('github')
+  async saveGithub(
+    @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
+    @Body()
+    github: {
+      github_org_slug: string;
+      github_access_token: string;
+    },
+  ): Promise<MessageDto> {
+    await this.recruiterAgencyService.saveGithub(session, github);
+    return { message: 'Agency Github updated successfully.' };
+  }
 }

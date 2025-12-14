@@ -296,9 +296,9 @@ export class RecruiterTalentGroupService {
       throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedAgency as any).member.role !== 'owner') {
-      throw new ForbiddenException('You do not have permission.');
-    }
+    // if ((selectedAgency as any).member.role !== 'owner') {
+    //   throw new ForbiddenException('You do not have permission.');
+    // }
 
     await this.entityTransactionService.transaction(async (entityManager) => {
       const recruiterTalentGroupRepository = entityManager.getRepository(
@@ -355,9 +355,9 @@ export class RecruiterTalentGroupService {
       throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedAgency as any).member.role !== 'owner') {
-      throw new ForbiddenException('You do not have permission.');
-    }
+    // if ((selectedAgency as any).member.role !== 'owner') {
+    //   throw new ForbiddenException('You do not have permission.');
+    // }
 
     const existingTalentGroup = await this.agencyTalentGroupRepository.findOne({
       where: {
@@ -449,9 +449,9 @@ export class RecruiterTalentGroupService {
       throw new ForbiddenException('You must select an agency.');
     }
 
-    if ((selectedAgency as any).member.role !== 'owner') {
-      throw new ForbiddenException('You do not have permission.');
-    }
+    // if ((selectedAgency as any).member.role !== 'owner') {
+    //   throw new ForbiddenException('You do not have permission.');
+    // }
 
     const existingTalentGroup = await this.agencyTalentGroupRepository.findOne({
       where: {

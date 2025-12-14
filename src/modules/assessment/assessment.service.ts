@@ -55,15 +55,6 @@ export class AssessmentService {
       throw new UnauthorizedException('Assessment not found or access denied');
     }
 
-    const repository = await this.githubService.getUserRepo(
-      candidateId,
-      assessment.uid,
-    );
-
-    if (!repository) {
-      throw new UnauthorizedException('Assessment repository not found.');
-    }
-
     let where: any;
 
     if (session.user.entity_role === 'talent') {
@@ -102,14 +93,16 @@ export class AssessmentService {
       throw new UnauthorizedException('Candidate not found or access denied');
     }
 
-    if (
-      session.user.entity_role === 'talent' &&
-      candidate.talent.user.github_username
-    )
-      await this.githubService.addCollaborator(
-        candidate.talent.user.github_username,
-        repository.name,
-      );
+    const repository = await this.githubService.getUserRepo(
+      assessment.agency,
+      assessment.uid,
+      candidateId,
+      candidate.talent.user.github_username,
+    );
+
+    if (!repository) {
+      throw new UnauthorizedException('Assessment repository not found.');
+    }
 
     return {
       ...assessment,
