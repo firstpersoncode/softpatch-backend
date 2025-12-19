@@ -128,7 +128,7 @@ const subnets = [defaultAz1.id, defaultAz2.id, defaultAz3.id];
 
 // Create a security group for the ECS tasks
 const ecsSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-sg`, {
-  description: 'Security group for Softpatch ECS tasks',
+  description: 'Security group for ECS tasks',
   vpcId: vpc.id,
   ingress: [
     {

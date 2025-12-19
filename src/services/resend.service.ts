@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Resend } from 'resend';
+import { APP_NAME } from 'src/utils/const';
 
 interface HtmlLayout {
   header: string;
@@ -29,7 +30,7 @@ export class ResendService {
     }
 
     const message = {
-      from: `Softpatch <${process.env.RESEND_VALID_SENDER}>`,
+      from: `${APP_NAME} <${process.env.RESEND_VALID_SENDER}>`,
       to: Array.isArray(mail.to) ? mail.to : [mail.to],
       subject: mail.subject,
       html: this.htmlLayout(mail.html),
@@ -68,13 +69,13 @@ export class ResendService {
     </div>`;
 
     const banner = html.banner
-      ? `<div style="text-align: center;"><img src="https://${process.env.APP_AWS_S3_NAME}.s3.${process.env.APP_AWS_REGION}.amazonaws.com/notifications/${html.banner}" alt="Opportunity" style="margin: 0 auto; width: 100%; max-width: 600px;"></div>`
+      ? `<div style="text-align: center;"><img src="https://${process.env.APP_AWS_S3_NAME}.s3.${process.env.APP_AWS_REGION}.amazonaws.com/notifications/${html.banner}" alt="banner" style="margin: 0 auto; width: 100%; max-width: 600px;"></div>`
       : '';
 
     const footer = `
       <div style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 20px;">
         <p style="font-size: 12px; color: #999;">This is a system-generated email, please do not reply.</p>
-        <p style="font-size: 12px; color: #999;">&copy; ${new Date().getFullYear()} Softpatch. All rights reserved.</p>
+        <p style="font-size: 12px; color: #999;">&copy; ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.</p>
       </div>
     `;
 
