@@ -79,7 +79,12 @@ export class RecruiterOpeningService {
       .leftJoinAndSelect('opening.labels', 'labels')
       .leftJoinAndSelect('opening.company', 'company')
       .leftJoinAndSelect('opening.pipelines', 'pipelines')
-      .leftJoinAndSelect('pipelines.candidates', 'candidates')
+      .leftJoinAndSelect(
+        'pipelines.candidates',
+        'candidates',
+        'candidates.status != :rejectedStatus',
+        { rejectedStatus: 'rejected' },
+      )
       .where(
         'opening.agency.id = :agencyId AND opening.company.id = :companyId',
         {

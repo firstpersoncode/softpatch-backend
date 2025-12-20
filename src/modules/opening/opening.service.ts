@@ -332,15 +332,25 @@ export class OpeningService {
         (candidate) => candidate.talent.id === talent.id,
       );
 
-      if (existingCandidate) {
+      if (existingCandidate && existingCandidate.status !== 'rejected') {
         throw new Error('Already applied to this opening.');
       }
 
-      const candidate = await openingPipelineCandidateRepository.save({
-        pipeline,
-        talent,
-        self_apply: true,
-      });
+      let candidate = existingCandidate;
+
+      if (candidate) {
+        // re-apply: reset status to pending
+        await openingPipelineCandidateRepository.update(
+          { id: candidate.id },
+          { status: 'pending', self_apply: true },
+        );
+      } else {
+        candidate = await openingPipelineCandidateRepository.save({
+          pipeline,
+          talent,
+          self_apply: true,
+        });
+      }
 
       // create initial log
       await openingPipelineCandidateNoteRepository.save({
