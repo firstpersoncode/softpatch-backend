@@ -146,11 +146,13 @@ export class SessionController {
   @Get('signin/google/validate')
   async googleValidateSession(
     @Query('token') token: string,
-    @Query('maxAge') maxAge: string,
+    // @Query('maxAge') maxAge: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
     const validatedToken =
       await this.sessionGoogleService.validateSession(token);
+
+    const maxAge = 60 * 60 * 24 * 30;
 
     res.cookie(USER_COOKIE_NAME, validatedToken, {
       maxAge: Number(maxAge) * 1000,

@@ -96,7 +96,16 @@ export class RecruiterAssessmentService {
 
     const assessments = await queryBuilder.getMany();
 
-    return assessments;
+    const assessmentsWithRepo = [];
+    for (const assessment of assessments) {
+      const repository = await this.githubService.getAssessmentRepo(
+        selectedAgency,
+        assessment.uid,
+      );
+      assessmentsWithRepo.push({ ...assessment, repository });
+    }
+
+    return assessmentsWithRepo;
   }
 
   async countAssessments(session: TokenEntity, filters: AssessmentFiltersDto) {
@@ -163,7 +172,12 @@ export class RecruiterAssessmentService {
       throw new NotFoundException('Assessment not found.');
     }
 
-    return assessment;
+    const repository = await this.githubService.getAssessmentRepo(
+      selectedAgency,
+      assessment.uid,
+    );
+
+    return { ...assessment, repository };
   }
 
   async createAssessment(session: TokenEntity, assessmentData: AssessmentDto) {
@@ -222,7 +236,7 @@ export class RecruiterAssessmentService {
       });
 
       // TODO: move to queue
-      await this.githubService.createAssessmentTemplate(
+      await this.githubService.getAssessmentRepo(
         selectedAgency,
         newAssessment.uid,
       );
@@ -345,7 +359,7 @@ export class RecruiterAssessmentService {
       });
 
       // TODO: move to queue
-      await this.githubService.deleteAssessmentTemplate(
+      await this.githubService.deleteAssessmentRepo(
         selectedAgency,
         existingAssessment.uid,
       );

@@ -155,6 +155,7 @@ export class GoogleService {
           { id: user.id },
           {
             last_login_at: now,
+            email_verified: true,
             ...(user.registered_at ? {} : { registered_at: now }),
           },
         );
@@ -187,6 +188,7 @@ export class GoogleService {
           entity_role: entityRole,
           registered_at: now,
           last_login_at: now,
+          email_verified: true,
         });
         isNewUser = true;
 

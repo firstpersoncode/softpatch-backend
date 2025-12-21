@@ -40,6 +40,7 @@ export class SessionGoogleService {
       where: {
         id: _token.payload.sub,
         user: { active: true, entity_role: _token.payload.role as any },
+        provider: 'google',
       },
       relations: { user: true },
     });

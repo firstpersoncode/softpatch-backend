@@ -6,13 +6,27 @@ import {
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { RecruiterService } from '../recruiter.service';
 import { TokenEntity } from 'src/entities/token.entity';
-import { TalentRepository } from 'src/entities/talent/talent.entity';
+import {
+  TalentEntity,
+  TalentRepository,
+} from 'src/entities/talent/talent.entity';
 import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
 import {
   AgencyTalentGroupEntity,
   AgencyTalentGroupRepository,
 } from 'src/entities/agency/agency_talent_group.entity';
 import { AgencyTalentEntity } from 'src/entities/agency/agency_talent.entity';
+import { UserEntity, UserRepository } from 'src/entities/user.entity';
+import { TalentProfileEntity } from 'src/entities/talent/talent_profile.entity';
+import { TalentExperienceEntity } from 'src/entities/talent/talent_experience.entity';
+import { TalentProjectEntity } from 'src/entities/talent/talent_project.entity';
+import { TalentSkillEntity } from 'src/entities/talent/talent_skill.entity';
+import { FrameworkEntity } from 'src/entities/framework.entity';
+import { TalentResumeEntity } from 'src/entities/talent/talent_resume.entity';
+import { S3UploaderService } from 'src/services/s3-uploader.service';
+import { JWTService } from 'src/services/jwt.service';
+import { ResendService } from 'src/services/resend.service';
+import { THEME_PRIMARY_COLOR } from 'src/utils/const';
 
 export class TalentGroupDto {
   id?: number;
@@ -40,6 +54,37 @@ export class TalentGroupFiltersDto {
   labels?: string;
 }
 
+export class InvitedUserDto {
+  email: string;
+  phonenumber?: string;
+  name: string;
+  country?: string;
+  nationality?: string;
+  dob?: string;
+  title?: string;
+  experiences?: {
+    title: string;
+    company: string;
+    start_year: string;
+    end_year?: string;
+    is_current?: boolean;
+    description?: string;
+    frameworks?: FrameworkEntity[];
+  }[];
+  projects?: {
+    name: string;
+    description?: string;
+    start_year: string;
+    end_year?: string;
+    is_current?: boolean;
+    link?: string;
+    frameworks?: FrameworkEntity[];
+  }[];
+  skills?: {
+    self_score: string;
+    frameworks?: FrameworkEntity[];
+  }[];
+}
 @Injectable()
 export class RecruiterTalentGroupService {
   constructor(
@@ -48,6 +93,10 @@ export class RecruiterTalentGroupService {
 
     private readonly talentRepository: TalentRepository,
     private readonly agencyTalentGroupRepository: AgencyTalentGroupRepository,
+    private readonly userRepository: UserRepository,
+    private readonly s3UploaderService: S3UploaderService,
+    private readonly jwtService: JWTService,
+    private readonly resendService: ResendService,
   ) {}
 
   async searchTalents(session: TokenEntity, filters: TalentFiltersDto) {
@@ -467,5 +516,186 @@ export class RecruiterTalentGroupService {
     await this.agencyTalentGroupRepository.delete({
       id: existingTalentGroup.id,
     });
+  }
+
+  async inviteTalent(userTalent: InvitedUserDto) {
+    const existingTalent = await this.userRepository.findOne({
+      where: {
+        email: userTalent.email,
+      },
+    });
+
+    if (existingTalent) {
+      throw new ForbiddenException('Talent with this email already exists.');
+    }
+
+    const now = new Date();
+    const maxAge = 7 * 24 * 60 * 60; // 7 days in seconds
+    let token: string;
+    let talent: TalentEntity;
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const userRepository = entityManager.getRepository(UserEntity);
+
+      const talentRepository = entityManager.getRepository(TalentEntity);
+
+      const talentProfileRepository =
+        entityManager.getRepository(TalentProfileEntity);
+
+      const talentExperienceRepository = entityManager.getRepository(
+        TalentExperienceEntity,
+      );
+
+      const talentProjectRepository =
+        entityManager.getRepository(TalentProjectEntity);
+
+      const talentSkillRepository =
+        entityManager.getRepository(TalentSkillEntity);
+
+      const user = await userRepository.save({
+        email: userTalent.email,
+        phonenumber: userTalent.phonenumber,
+        entity_role: 'talent',
+        email_verified: true,
+      });
+
+      talent = await talentRepository.save({
+        user,
+      });
+
+      await talentProfileRepository.save({
+        talent,
+        name: userTalent.name,
+        dob: userTalent.dob ? new Date(userTalent.dob) : null,
+        country: userTalent.country || null,
+        nationality: userTalent.nationality || null,
+        title: userTalent.title || null,
+      });
+
+      if (userTalent.experiences && userTalent.experiences.length > 0) {
+        for (const exp of userTalent.experiences) {
+          await talentExperienceRepository.save({
+            talent,
+            title: exp.title,
+            company: exp.company,
+            start_year: exp.start_year,
+            end_year: exp.end_year,
+            is_current: exp.is_current || false,
+            description: exp.description || null,
+            frameworks: exp.frameworks || [],
+          });
+        }
+      }
+
+      if (userTalent.projects && userTalent.projects.length > 0) {
+        for (const proj of userTalent.projects) {
+          await talentProjectRepository.save({
+            talent,
+            name: proj.name,
+            description: proj.description || null,
+            start_year: proj.start_year,
+            end_year: proj.end_year,
+            is_current: proj.is_current || false,
+            link: proj.link || null,
+            frameworks: proj.frameworks || [],
+          });
+        }
+      }
+
+      if (userTalent.skills && userTalent.skills.length > 0) {
+        for (const skill of userTalent.skills) {
+          await talentSkillRepository.save({
+            talent,
+            self_score: Number(skill.self_score),
+            frameworks: skill.frameworks || [],
+          });
+        }
+      }
+
+      const tokenRepository = entityManager.getRepository(TokenEntity);
+
+      const _token = await tokenRepository.save({
+        user,
+        key: 'session',
+        created_at: now,
+        expired_at: new Date(now.getTime() + maxAge * 1000),
+      });
+
+      token = this.jwtService.createToken(
+        {
+          payload: {
+            sub: _token.id,
+            role: 'talent',
+          },
+        },
+        maxAge,
+      );
+    });
+
+    // TODO: Move email sending to a queue worker
+    try {
+      await this.resendService.send({
+        subject: 'You are invited!',
+        to: userTalent.email,
+        html: {
+          header: 'You are invited to join as a Talent!',
+          body: `<p style="text-align: center;">Hello ${userTalent.name},<br/><br/>You have been invited to join our platform as a Talent. Please click the button below to get started.</p>
+          <div style="text-align: center; margin: 20px;">
+            <a href="${process.env.FRONTEND_URL}/talent/profile/get-started#stoken=${token}" style="background-color: ${THEME_PRIMARY_COLOR}; color: white; padding: 10px 20px; text-align: center; text-decoration: none; display: inline-block; border-radius: 5px;">Get Started</a>
+          </div>
+          <p style="margin-top: 20px; text-align: center; font-size: 14px; color: #666">If you did not expect this invitation, please ignore this email.</p>`,
+          banner: 'invitation.png',
+        },
+      });
+    } catch (err) {
+      console.error(err);
+    }
+
+    return { talent: talent.id };
+  }
+
+  async inviteTalentUploadResume(talentId: number, file: any): Promise<void> {
+    if (!file) {
+      throw new ForbiddenException('No file provided.');
+    }
+
+    const talent = await this.talentRepository.findOne({
+      where: {
+        id: talentId,
+      },
+    });
+
+    if (!talent) {
+      throw new NotFoundException('Talent not found.');
+    }
+
+    await this.entityTransactionService.transaction(async (entityManager) => {
+      const talentResumeRepository =
+        entityManager.getRepository(TalentResumeEntity);
+
+      try {
+        const fileLocation = await this.s3UploaderService.uploadFile(file);
+
+        await talentResumeRepository.save({
+          name: file.originalname,
+          location: fileLocation,
+          talent,
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    });
+  }
+
+  async inviteTalentCheckEmail(email: string) {
+    const existingTalent = await this.userRepository.findOne({
+      where: {
+        email,
+      },
+    });
+
+    if (existingTalent) {
+      throw new ForbiddenException('Talent with this email already exists.');
+    }
   }
 }

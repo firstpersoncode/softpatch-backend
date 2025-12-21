@@ -7,7 +7,9 @@ import {
   Post,
   Put,
   Query,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { MessageDto } from 'src/dtos/response.dtos';
 import { TokenEntity } from 'src/entities/token.entity';
@@ -16,6 +18,7 @@ import { SessionGuard } from 'src/modules/session/session.guard';
 import { UserRole, UserRoleGuard } from 'src/modules/user/user-role.guard';
 import { USER_COOKIE_NAME } from 'src/utils/const';
 import {
+  InvitedUserDto,
   RecruiterTalentGroupService,
   TalentFiltersDto,
   TalentGroupDto,
@@ -23,6 +26,7 @@ import {
 } from './recruiter-talent-group.service';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
 import { AgencyTalentGroupEntity } from 'src/entities/agency/agency_talent_group.entity';
+import { FilesInterceptor } from '@nestjs/platform-express';
 @Controller('api/recruiter/talent-group')
 export class RecruiterTalentGroupController {
   constructor(
@@ -115,5 +119,45 @@ export class RecruiterTalentGroupController {
       session,
       filters,
     );
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @Post('invite-talent')
+  async inviteTalent(
+    @Body()
+    body: InvitedUserDto,
+  ): Promise<MessageDto> {
+    const { talent } =
+      await this.recruiterTalentGroupService.inviteTalent(body);
+    return { message: 'Talent invited successfully.', data: talent };
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @UseInterceptors(FilesInterceptor('files', 1))
+  @Post('invite-talent/:id/resume')
+  async inviteTalentUploadResume(
+    @UploadedFiles() files: Array<any>,
+    @Param('id') talentId: string,
+  ): Promise<MessageDto> {
+    await this.recruiterTalentGroupService.inviteTalentUploadResume(
+      Number(talentId),
+      files[0],
+    );
+    return { message: 'Talent resume uploaded successfully' };
+  }
+
+  @UserRole('recruiter')
+  @UseGuards(SessionGuard, UserRoleGuard)
+  @Post('invite-talent-check-email')
+  async inviteTalentCheckEmail(
+    @Body()
+    body: {
+      email: string;
+    },
+  ): Promise<MessageDto> {
+    await this.recruiterTalentGroupService.inviteTalentCheckEmail(body.email);
+    return { message: 'Talent invitation email check completed.' };
   }
 }

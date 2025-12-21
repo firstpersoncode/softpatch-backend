@@ -34,6 +34,9 @@ export class UserEntity {
   @Column({ default: false })
   email_verified: boolean;
 
+  @Column({ default: false })
+  invited: boolean;
+
   @Column()
   entity_role: string;
 
