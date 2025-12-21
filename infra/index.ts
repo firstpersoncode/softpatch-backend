@@ -86,8 +86,8 @@ const environment = [
     value: process.env.GITHUB_CLIENT_SECRET,
   },
   {
-    name: 'GITHUB_ACCESS_TOKEN',
-    value: process.env.GITHUB_ACCESS_TOKEN,
+    name: 'RABBITMQ_URL',
+    value: process.env.RABBITMQ_URL,
   },
   {
     name: 'DOMAIN',
@@ -201,20 +201,17 @@ const logGroup = new aws.cloudwatch.LogGroup(`${namespace}-logs`, {
 // Create a task definition
 const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
   family: `${namespace}-task`,
-  // cpu: stack === 'production' ? '1024' : '256', // Uncomment this line
-  // memory: stack === 'production' ? '2048' : '512', // Uncomment this line
-  cpu: '256',
-  memory: '512',
+  cpu: '512', // ✅ Increased to support 2 containers
+  memory: '1024', // ✅ Increased to support 2 containers
   networkMode: 'awsvpc',
   requiresCompatibilities: ['FARGATE'],
   executionRoleArn: taskExecutionRole.arn,
   taskRoleArn: taskExecutionRole.arn,
   containerDefinitions: JSON.stringify([
+    // API Container
     {
       name: `${namespace}-container`,
       image: image,
-      // cpu: stack === 'production' ? 1024 : 256, // Uncomment this line
-      // memory: stack === 'production' ? 2048 : 512, // Uncomment this line
       cpu: 256,
       memory: 512,
       essential: true,
@@ -244,7 +241,26 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
         options: {
           'awslogs-group': `${namespace}-logs`,
           'awslogs-region': awsRegion,
-          'awslogs-stream-prefix': 'ecs',
+          'awslogs-stream-prefix': 'api',
+          'awslogs-create-group': 'true',
+        },
+      },
+    },
+    // Worker Container
+    {
+      name: `${namespace}-worker`,
+      image: image, // ✅ Uses same image but different CMD via Dockerfile.worker
+      cpu: 256,
+      memory: 512,
+      essential: true, // ✅ Set to true so task fails if worker crashes
+      environment,
+      command: ['node', 'dist/src/worker/main.js'], // ✅ Override CMD to run worker
+      logConfiguration: {
+        logDriver: 'awslogs',
+        options: {
+          'awslogs-group': `${namespace}-logs`,
+          'awslogs-region': awsRegion,
+          'awslogs-stream-prefix': 'worker',
           'awslogs-create-group': 'true',
         },
       },

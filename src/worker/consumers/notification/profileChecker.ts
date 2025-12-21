@@ -3,7 +3,7 @@ import { UserEntity } from 'src/entities/user.entity';
 import { RabbitMQService } from 'src/services/rabbitmq.service';
 import { ResendService } from 'src/services/resend.service';
 import { THEME_PRIMARY_COLOR } from 'src/utils/const';
-import { getDelayMsUntil, sleep } from 'src/worker/libs/utils';
+import { getDelayUntilNextMonday, sleep } from 'src/worker/libs/utils';
 import { DataSource } from 'typeorm';
 import { getProfileScore } from './utils';
 
@@ -71,8 +71,8 @@ export const profileCheckerInit =
       );
       console.log('Timestamp:', payload.timestamp);
 
-      // const delayMs = getDelayUntilNextMonday();
-      const delayMs = getDelayMsUntil(1);
+      const delayMs = getDelayUntilNextMonday();
+      // const delayMs = getDelayMsUntil(1);
       await scheduleProfileCheckerNotification(rabbit, ch, delayMs);
 
       ch.ack(msg);
@@ -159,8 +159,8 @@ export const profileChecker =
       // CRITICAL: Reschedule FIRST before doing work
       // This ensures next Monday is scheduled even if processing fails
       if (payload.autoReschedule) {
-        // const delayMs = getDelayUntilNextMonday();
-        const delayMs = getDelayMsUntil(1);
+        const delayMs = getDelayUntilNextMonday();
+        // const delayMs = getDelayMsUntil(1);
         const nextScheduleDate = new Date(Date.now() + delayMs);
 
         console.log('🔄 Rescheduling for next execution...');

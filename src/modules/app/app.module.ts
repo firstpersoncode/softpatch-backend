@@ -12,7 +12,7 @@ import { UserModule } from '../user/user.module';
 import { RecruiterModule } from '../recruiter/recruiter.module';
 import { OpeningModule } from '../opening/opening.module';
 import { AssessmentModule } from '../assessment/assessment.module';
-// import { NotificationModule } from '../notification/notification.module';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
   imports: [
@@ -24,7 +24,7 @@ import { AssessmentModule } from '../assessment/assessment.module';
     TalentModule,
     RecruiterModule,
     FrameworkModule,
-    // NotificationModule,
+    NotificationModule,
 
     // ThrottlerModule.forRoot([
     //   {

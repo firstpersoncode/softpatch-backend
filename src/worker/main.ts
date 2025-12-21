@@ -16,7 +16,9 @@ const AppDataSource = new DataSource({
   username: process.env.DB_USERNAME,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-  entities: ['**/*.entity{.ts,.js}'],
+  entities: isProduction()
+    ? ['dist/**/*.entity{.ts,.js}']
+    : ['src/**/*.entity{.ts,.js}'],
   synchronize: false,
   logging: false,
   ssl: isProduction() ? { rejectUnauthorized: false } : false,

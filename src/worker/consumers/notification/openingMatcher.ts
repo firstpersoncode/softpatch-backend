@@ -4,7 +4,7 @@ import { UserEntity } from 'src/entities/user.entity';
 import { RabbitMQService } from 'src/services/rabbitmq.service';
 import { ResendService } from 'src/services/resend.service';
 import { THEME_PRIMARY_COLOR } from 'src/utils/const';
-import { getDelayMsUntil, sleep } from 'src/worker/libs/utils';
+import { getDelayUntilNextFriday, sleep } from 'src/worker/libs/utils';
 import { DataSource, IsNull, LessThanOrEqual, MoreThan, Or } from 'typeorm';
 import { getProfileScore } from './utils';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
@@ -73,8 +73,8 @@ export const openingMatcherInit =
       );
       console.log('Timestamp:', payload.timestamp);
 
-      // const delayMs = getDelayUntilNextMonday();
-      const delayMs = getDelayMsUntil(1);
+      const delayMs = getDelayUntilNextFriday();
+      // const delayMs = getDelayMsUntil(1);
       await scheduleOpeningMatcherNotification(rabbit, ch, delayMs);
 
       ch.ack(msg);
@@ -348,8 +348,8 @@ export const openingMatcher =
       // CRITICAL: Reschedule FIRST before doing work
       // This ensures next Monday is scheduled even if processing fails
       if (payload.autoReschedule) {
-        // const delayMs = getDelayUntilNextMonday();
-        const delayMs = getDelayMsUntil(1);
+        const delayMs = getDelayUntilNextFriday();
+        // const delayMs = getDelayMsUntil(1);
         const nextScheduleDate = new Date(Date.now() + delayMs);
 
         console.log('🔄 Rescheduling for next execution...');

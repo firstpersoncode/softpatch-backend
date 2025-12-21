@@ -22,6 +22,25 @@ export function getDelayUntilNextMonday(): number {
   return nextMonday.getTime() - now.getTime();
 }
 
+export function getDelayUntilNextFriday(): number {
+  const now = new Date();
+  const nextFriday = new Date();
+
+  // Calculate days until Friday (0=Sunday, 5=Friday, etc.)
+  const currentDay = now.getDay();
+  const daysUntilFriday = (5 - currentDay + 7) % 7 || 7;
+
+  nextFriday.setDate(now.getDate() + daysUntilFriday);
+  nextFriday.setHours(9, 0, 0, 0); // Set to 9:00 AM
+
+  // If we're already past Friday 9 AM this week, schedule for next week
+  if (nextFriday.getTime() <= now.getTime()) {
+    nextFriday.setDate(nextFriday.getDate() + 7);
+  }
+
+  return nextFriday.getTime() - now.getTime();
+}
+
 export function getDelayMsUntil(minutes: number): number {
   const now = new Date();
   const nextDate = new Date();
