@@ -225,6 +225,7 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
         },
       ],
       environment,
+      command: ['node', 'dist/src/main.js'], // ✅ Override CMD to run nestjs api
       // Add health check for container
       healthCheck: {
         command: [

@@ -40,4 +40,4 @@ ENV HOSTNAME "0.0.0.0"
 
 USER nestjs
 
-CMD ["node", "dist/src/main.js"]
+# CMD ["node", "dist/src/main.js"]
