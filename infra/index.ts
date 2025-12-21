@@ -127,38 +127,44 @@ const defaultAz3 = new aws.ec2.DefaultSubnet(`${namespace}-az3`, {
 const subnets = [defaultAz1.id, defaultAz2.id, defaultAz3.id];
 
 // Create a security group for the ECS tasks
-const ecsSecurityGroup = new aws.ec2.SecurityGroup(`${namespace}-sg`, {
-  description: 'Security group for ECS tasks',
-  vpcId: vpc.id,
-  ingress: [
-    {
-      protocol: 'tcp',
-      fromPort: appPort,
-      toPort: appPort,
-      cidrBlocks: ['0.0.0.0/0'], // Allow ALB to reach ECS
-    },
-    {
-      protocol: 'tcp',
-      fromPort: 80,
-      toPort: 80,
-      cidrBlocks: ['0.0.0.0/0'], // HTTP redirect
-    },
-    {
-      protocol: 'tcp',
-      fromPort: 443,
-      toPort: 443,
-      cidrBlocks: ['0.0.0.0/0'], // HTTPS
-    },
-  ],
-  egress: [
-    {
-      protocol: '-1',
-      fromPort: 0,
-      toPort: 0,
-      cidrBlocks: ['0.0.0.0/0'],
-    },
-  ],
-});
+const ecsSecurityGroup = new aws.ec2.SecurityGroup(
+  `${namespace}-sg`,
+  {
+    description: 'Security group for ECS tasks',
+    vpcId: vpc.id,
+    ingress: [
+      {
+        protocol: 'tcp',
+        fromPort: appPort,
+        toPort: appPort,
+        cidrBlocks: ['0.0.0.0/0'], // Allow ALB to reach ECS
+      },
+      {
+        protocol: 'tcp',
+        fromPort: 80,
+        toPort: 80,
+        cidrBlocks: ['0.0.0.0/0'], // HTTP redirect
+      },
+      {
+        protocol: 'tcp',
+        fromPort: 443,
+        toPort: 443,
+        cidrBlocks: ['0.0.0.0/0'], // HTTPS
+      },
+    ],
+    egress: [
+      {
+        protocol: '-1',
+        fromPort: 0,
+        toPort: 0,
+        cidrBlocks: ['0.0.0.0/0'],
+      },
+    ],
+  },
+  {
+    ignoreChanges: ['description'],
+  },
+);
 
 // Create an ECS cluster
 const cluster = new aws.ecs.Cluster(`${namespace}-cluster`, {
