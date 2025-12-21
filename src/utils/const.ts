@@ -15,4 +15,4 @@ export const REQUEST_CHANGE_PASSWORD_VERIFIED_COOKIE_NAME =
 export const EMAIL_VERIFICATION_COOKIE_NAME = '__softpatch-ev__';
 
 export const THEME_PRIMARY_COLOR = '#6E8F59';
-export const THEME_SECONDARY_COLOR = '#af3400ff';
+export const THEME_SECONDARY_COLOR = '#b96900ff';
