@@ -11,7 +11,7 @@ import {
   OpeningPipelineEntity,
   OpeningPipelineRepository,
 } from 'src/entities/opening/opening_pipeline.entity';
-import { In, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { In, IsNull, LessThanOrEqual, MoreThanOrEqual, Not } from 'typeorm';
 import {
   OpeningCandidateScheduleEntity,
   OpeningCandidateScheduleRepository,
@@ -83,6 +83,7 @@ export class RecruiterOpeningPipelineService {
     const schedules = await this.openingCandidateScheduleRepository.find({
       where: {
         candidate: {
+          status: Not(In(['candidate', 'rejected'])),
           pipeline: {
             opening: {
               agency: { id: selectedAgency.id },
