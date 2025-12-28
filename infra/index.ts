@@ -254,39 +254,42 @@ const apiTaskDefinition = new aws.ecs.TaskDefinition(`${namespace}-api-task`, {
   ]),
 });
 
-// Create Worker task definition (separate from API)
-const workerTaskDefinition = new aws.ecs.TaskDefinition(
-  `${namespace}-worker-task`,
-  {
-    family: `${namespace}-worker-task`,
-    cpu: '256',
-    memory: '512',
-    networkMode: 'awsvpc',
-    requiresCompatibilities: ['FARGATE'],
-    executionRoleArn: taskExecutionRole.arn,
-    taskRoleArn: taskExecutionRole.arn,
-    containerDefinitions: JSON.stringify([
-      {
-        name: `${namespace}-worker-container`,
-        image: image,
-        cpu: 256,
-        memory: 512,
-        essential: true,
-        environment,
-        command: ['node', 'dist/src/worker/main.js'],
-        logConfiguration: {
-          logDriver: 'awslogs',
-          options: {
-            'awslogs-group': `${namespace}-worker-logs`,
-            'awslogs-region': awsRegion,
-            'awslogs-stream-prefix': 'worker',
-            'awslogs-create-group': 'true',
+let workerTaskDefinition: aws.ecs.TaskDefinition | undefined;
+if (stack === 'production') {
+  // Create Worker task definition (separate from API)
+  workerTaskDefinition = new aws.ecs.TaskDefinition(
+    `${namespace}-worker-task`,
+    {
+      family: `${namespace}-worker-task`,
+      cpu: '256',
+      memory: '512',
+      networkMode: 'awsvpc',
+      requiresCompatibilities: ['FARGATE'],
+      executionRoleArn: taskExecutionRole.arn,
+      taskRoleArn: taskExecutionRole.arn,
+      containerDefinitions: JSON.stringify([
+        {
+          name: `${namespace}-worker-container`,
+          image: image,
+          cpu: 256,
+          memory: 512,
+          essential: true,
+          environment,
+          command: ['node', 'dist/src/worker/main.js'],
+          logConfiguration: {
+            logDriver: 'awslogs',
+            options: {
+              'awslogs-group': `${namespace}-worker-logs`,
+              'awslogs-region': awsRegion,
+              'awslogs-stream-prefix': 'worker',
+              'awslogs-create-group': 'true',
+            },
           },
         },
-      },
-    ]),
-  },
-);
+      ]),
+    },
+  );
+}
 
 // Load balancer (Production only - saves ~$16-20/month in staging)
 let alb: aws.lb.LoadBalancer | undefined;
@@ -439,28 +442,30 @@ const apiService = new aws.ecs.Service(
     : { dependsOn: [apiTaskDefinition] },
 );
 
-// Create an ECS service for Worker (no load balancer needed)
-const workerService = new aws.ecs.Service(
-  `${namespace}-worker-service`,
-  {
-    name: `${namespace}-worker-service`,
-    cluster: cluster.arn,
-    taskDefinition: workerTaskDefinition.arn,
-    desiredCount: 1,
-    launchType: 'FARGATE',
-    platformVersion: 'LATEST',
-    networkConfiguration: {
-      subnets,
-      assignPublicIp: true,
-      securityGroups: [ecsSecurityGroup.id],
+// Create an ECS service for Worker (Production only - no worker needed in staging)
+let workerService: aws.ecs.Service | undefined;
+if (stack === 'production' && workerTaskDefinition) {
+  workerService = new aws.ecs.Service(
+    `${namespace}-worker-service`,
+    {
+      name: `${namespace}-worker-service`,
+      cluster: cluster.arn,
+      taskDefinition: workerTaskDefinition.arn,
+      desiredCount: 1,
+      launchType: 'FARGATE',
+      platformVersion: 'LATEST',
+      networkConfiguration: {
+        subnets,
+        assignPublicIp: true,
+        securityGroups: [ecsSecurityGroup.id],
+      },
+      deploymentMaximumPercent: 100,
+      deploymentMinimumHealthyPercent: 0,
+      enableExecuteCommand: true,
     },
-    // No load balancer for worker - it doesn't serve HTTP traffic
-    deploymentMaximumPercent: 100, // Worker doesn't need rolling updates
-    deploymentMinimumHealthyPercent: 0, // Allow full restart
-    enableExecuteCommand: true,
-  },
-  { dependsOn: [workerTaskDefinition] },
-);
+    { dependsOn: [workerTaskDefinition] },
+  );
+}
 
 // Create Route 53 record for the subdomain
 if (stack === 'production' && alb) {
@@ -684,4 +689,6 @@ export const apiLogGroupName = apiLogGroup.name;
 export const workerLogGroupName = workerLogGroup.name;
 export const clusterName = cluster.name;
 export const apiServiceName = apiService.name;
-export const workerServiceName = workerService.name;
+export const workerServiceName = workerService
+  ? workerService.name
+  : 'Not defined';
