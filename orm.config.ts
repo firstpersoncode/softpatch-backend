@@ -1,5 +1,5 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
-import { isProduction } from './src/utils/helper';
+import { isProduction, isNotDev } from './src/utils/helper';
 
 export const ORMConfig: TypeOrmModuleOptions = {
   type: 'postgres',
@@ -28,7 +28,7 @@ export const ORMConfig: TypeOrmModuleOptions = {
     keepAliveInitialDelayMillis: 10000,
   },
   // Enable SSL for production
-  ssl: isProduction() ? { rejectUnauthorized: false } : false,
+  ssl: isNotDev() ? { rejectUnauthorized: false } : false,
   // Connection retry configuration
   retryAttempts: isProduction() ? 5 : 3,
   retryDelay: isProduction() ? 1000 : 3000,
