@@ -639,14 +639,16 @@ exports.handler = async (event) => {
   const ecsEventRule = new aws.cloudwatch.EventRule(
     `${namespace}-task-change`,
     {
-      eventPattern: JSON.stringify({
-        source: ['aws.ecs'],
-        'detail-type': ['ECS Task State Change'],
-        detail: {
-          clusterArn: [cluster.arn],
-          lastStatus: ['RUNNING'],
-        },
-      }),
+      eventPattern: cluster.arn.apply((arn) =>
+        JSON.stringify({
+          source: ['aws.ecs'],
+          'detail-type': ['ECS Task State Change'],
+          detail: {
+            clusterArn: [arn],
+            lastStatus: ['RUNNING'],
+          },
+        }),
+      ),
     },
   );
 
@@ -662,17 +664,14 @@ exports.handler = async (event) => {
     sourceArn: ecsEventRule.arn,
   });
 
-  // Create initial DNS record (will be updated by Lambda)
-  new aws.route53.Record(`${namespace}-dns`, {
-    name: subdomain,
-    zoneId: hostedZoneId,
-    type: 'A',
-    ttl: 60,
-    records: ['127.0.0.1'], // Placeholder, Lambda will update
-  });
+  // No initial DNS record needed - Lambda will create it on first task start
+  // Lambda uses UPSERT which creates the record if it doesn't exist
 
   console.log(
     `Staging: DNS auto-update enabled. Access via: http://${subdomain}.${domain}:8000`,
+  );
+  console.log(
+    `Note: DNS record will be created automatically when first task starts (5-10 seconds after deployment)`,
   );
 }
 
