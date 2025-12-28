@@ -288,122 +288,155 @@ const workerTaskDefinition = new aws.ecs.TaskDefinition(
   },
 );
 
-// Load balancer
-// Create an Application Load Balancer
-const alb = new aws.lb.LoadBalancer(`${namespace}-alb`, {
-  name: `${namespace}-alb`,
-  internal: false,
-  loadBalancerType: 'application',
-  securityGroups: [ecsSecurityGroup.id],
-  subnets,
-  enableDeletionProtection: stack === 'production',
-  tags: {
-    Name: `${namespace}-alb`,
-    Environment: stack,
-  },
-});
+// Load balancer (Production only - saves ~$16-20/month in staging)
+let alb: aws.lb.LoadBalancer | undefined;
+let targetGroup: aws.lb.TargetGroup | undefined;
+let listener: aws.lb.Listener | undefined;
 
-// Create a target group for the ECS service
-const targetGroup = new aws.lb.TargetGroup(`${namespace}-tg`, {
-  port: appPort,
-  protocol: 'HTTP',
-  targetType: 'ip',
-  vpcId: vpc.id,
-  // Load balancer algorithm
-  loadBalancingAlgorithmType: 'round_robin',
-  // ✅ FIX: Optimized health check configuration for faster failure detection
-  healthCheck: {
-    enabled: true,
-    healthyThreshold: 2, // ✅ 2 consecutive successful checks = healthy
-    unhealthyThreshold: 3, // ✅ FIX: Reduced from 5 to 3 for faster failure detection
-    timeout: 5, // ✅ FIX: Reduced from 10s to 5s for faster response
-    interval: 30, // ✅ FIX: Reduced from 60s to 30s for more frequent checks
-    path: '/health', // ✅ Keep existing health endpoint
-    matcher: '200', // ✅ Only 200 status is considered healthy
+if (stack === 'production') {
+  // Create an Application Load Balancer
+  alb = new aws.lb.LoadBalancer(`${namespace}-alb`, {
+    name: `${namespace}-alb`,
+    internal: false,
+    loadBalancerType: 'application',
+    securityGroups: [ecsSecurityGroup.id],
+    subnets,
+    enableDeletionProtection: true,
+    tags: {
+      Name: `${namespace}-alb`,
+      Environment: stack,
+    },
+  });
+
+  // Create a target group for the ECS service
+  targetGroup = new aws.lb.TargetGroup(`${namespace}-tg`, {
+    port: appPort,
     protocol: 'HTTP',
-    port: 'traffic-port',
-  },
-  // Deregistration delay
-  deregistrationDelay: 30,
-  // Connection draining
-  stickiness: {
-    type: 'lb_cookie',
-    enabled: false,
-  },
-});
+    targetType: 'ip',
+    vpcId: vpc.id,
+    loadBalancingAlgorithmType: 'round_robin',
+    healthCheck: {
+      enabled: true,
+      healthyThreshold: 2,
+      unhealthyThreshold: 3,
+      timeout: 5,
+      interval: 30,
+      path: '/health',
+      matcher: '200',
+      protocol: 'HTTP',
+      port: 'traffic-port',
+    },
+    deregistrationDelay: 30,
+    stickiness: {
+      type: 'lb_cookie',
+      enabled: false,
+    },
+  });
 
-// Create an SSL certificate for the ALB
-const certificate = new aws.acm.Certificate(`${namespace}-cert`, {
-  domainName: `${subdomain}.${domain}`,
-  validationMethod: 'DNS',
-});
+  // Create an SSL certificate for the ALB
+  const certificate = new aws.acm.Certificate(`${namespace}-cert`, {
+    domainName: `${subdomain}.${domain}`,
+    validationMethod: 'DNS',
+  });
 
-// Validate the SSL certificate
-const certificateValidation = new aws.route53.Record(
-  `${namespace}-cert-validation`,
-  {
-    name: certificate.domainValidationOptions[0].resourceRecordName!,
-    zoneId: hostedZoneId,
-    type: certificate.domainValidationOptions[0].resourceRecordType!,
-    records: [certificate.domainValidationOptions[0].resourceRecordValue!],
-    ttl: 60,
-  },
-);
+  // Validate the SSL certificate
+  const certificateValidation = new aws.route53.Record(
+    `${namespace}-cert-validation`,
+    {
+      name: certificate.domainValidationOptions[0].resourceRecordName!,
+      zoneId: hostedZoneId,
+      type: certificate.domainValidationOptions[0].resourceRecordType!,
+      records: [certificate.domainValidationOptions[0].resourceRecordValue!],
+      ttl: 60,
+    },
+  );
 
-new aws.acm.CertificateValidation(`${namespace}-cert-validation`, {
-  certificateArn: certificate.arn,
-  validationRecordFqdns: [certificateValidation.fqdn],
-});
-
-// Create a listener for the load balancer
-const listener = new aws.lb.Listener(
-  `${namespace}-listener`,
-  {
-    loadBalancerArn: alb.arn,
-    port: 443,
-    protocol: 'HTTPS',
-    sslPolicy: 'ELBSecurityPolicy-2016-08',
+  new aws.acm.CertificateValidation(`${namespace}-cert-validation`, {
     certificateArn: certificate.arn,
-    defaultActions: [
-      {
-        type: 'forward',
-        targetGroupArn: targetGroup.arn,
-      },
-    ],
-  },
-  {
-    dependsOn: [certificateValidation, targetGroup],
-  },
-);
+    validationRecordFqdns: [certificateValidation.fqdn],
+  });
+
+  // Create a listener for the load balancer
+  listener = new aws.lb.Listener(
+    `${namespace}-listener`,
+    {
+      loadBalancerArn: alb.arn,
+      port: 443,
+      protocol: 'HTTPS',
+      sslPolicy: 'ELBSecurityPolicy-2016-08',
+      certificateArn: certificate.arn,
+      defaultActions: [
+        {
+          type: 'forward',
+          targetGroupArn: targetGroup.arn,
+        },
+      ],
+    },
+    {
+      dependsOn: [certificateValidation, targetGroup],
+    },
+  );
+
+  // Add HTTP listener that redirects to HTTPS
+  // new aws.lb.Listener(
+  //   `${namespace}-http-listener`,
+  //   {
+  //     loadBalancerArn: alb.arn,
+  //     port: 80,
+  //     protocol: 'HTTP',
+  //     defaultActions: [
+  //       {
+  //         type: 'redirect',
+  //         redirect: {
+  //           port: '443',
+  //           protocol: 'HTTPS',
+  //           statusCode: 'HTTP_301',
+  //         },
+  //       },
+  //     ],
+  //   },
+  //   {
+  //     dependsOn: [alb, targetGroup],
+  //   },
+  // );
+}
 
 // Create an ECS service for API
+const apiServiceConfig: aws.ecs.ServiceArgs = {
+  name: `${namespace}-api-service`,
+  cluster: cluster.arn,
+  taskDefinition: apiTaskDefinition.arn,
+  desiredCount: 1,
+  launchType: 'FARGATE',
+  platformVersion: 'LATEST',
+  networkConfiguration: {
+    subnets,
+    assignPublicIp: true,
+    securityGroups: [ecsSecurityGroup.id],
+  },
+  deploymentMaximumPercent: 100,
+  deploymentMinimumHealthyPercent: 0,
+  enableExecuteCommand: true,
+};
+
+// Add load balancer config only for production
+if (stack === 'production' && targetGroup && listener) {
+  apiServiceConfig.loadBalancers = [
+    {
+      targetGroupArn: targetGroup.arn,
+      containerName: `${namespace}-api-container`,
+      containerPort: appPort,
+    },
+  ];
+  apiServiceConfig.healthCheckGracePeriodSeconds = 60;
+}
+
 const apiService = new aws.ecs.Service(
   `${namespace}-api-service`,
-  {
-    name: `${namespace}-api-service`,
-    cluster: cluster.arn,
-    taskDefinition: apiTaskDefinition.arn,
-    desiredCount: 1,
-    launchType: 'FARGATE',
-    platformVersion: 'LATEST',
-    networkConfiguration: {
-      subnets,
-      assignPublicIp: true,
-      securityGroups: [ecsSecurityGroup.id],
-    },
-    loadBalancers: [
-      {
-        targetGroupArn: targetGroup.arn,
-        containerName: `${namespace}-api-container`,
-        containerPort: appPort,
-      },
-    ],
-    healthCheckGracePeriodSeconds: 60,
-    deploymentMaximumPercent: 100,
-    deploymentMinimumHealthyPercent: 100,
-    enableExecuteCommand: true,
-  },
-  { dependsOn: [listener, apiTaskDefinition] },
+  apiServiceConfig,
+  stack === 'production' && listener
+    ? { dependsOn: [listener, apiTaskDefinition] }
+    : { dependsOn: [apiTaskDefinition] },
 );
 
 // Create an ECS service for Worker (no load balancer needed)
@@ -429,74 +462,38 @@ const workerService = new aws.ecs.Service(
   { dependsOn: [workerTaskDefinition] },
 );
 
-// if (stack === 'production') {
-//   // Add Auto Scaling for ECS service (PRODUCTION ONLY)
-//   const autoScalingTarget = new aws.appautoscaling.Target(
-//     `${namespace}-scaling-target`,
-//     {
-//       maxCapacity: 4, // Maximum number of tasks
-//       minCapacity: 2, // Minimum number of tasks
-//       resourceId: pulumi.interpolate`service/${cluster.name}/${service.name}`,
-//       scalableDimension: 'ecs:service:DesiredCount',
-//       serviceNamespace: 'ecs',
-//     },
-//   );
-
-//   // ✅ FIX: Memory-based scaling (primary) - faster response
-//   new aws.appautoscaling.Policy(`${namespace}-memory-scaling`, {
-//     name: `${namespace}-memory-scaling`,
-//     policyType: 'TargetTrackingScaling',
-//     resourceId: autoScalingTarget.resourceId,
-//     scalableDimension: autoScalingTarget.scalableDimension,
-//     serviceNamespace: autoScalingTarget.serviceNamespace,
-//     targetTrackingScalingPolicyConfiguration: {
-//       targetValue: 75.0, // ✅ Lower threshold for faster scaling
-//       predefinedMetricSpecification: {
-//         predefinedMetricType: 'ECSServiceAverageMemoryUtilization',
-//       },
-//       scaleOutCooldown: 120, // ✅ 2 minutes - faster response
-//       scaleInCooldown: 300, // ✅ 5 minutes - prevent rapid scaling
-//     },
-//   });
-
-//   // ✅ FIX: CPU-based scaling (secondary) - higher threshold
-//   new aws.appautoscaling.Policy(`${namespace}-cpu-scaling`, {
-//     name: `${namespace}-cpu-scaling`,
-//     policyType: 'TargetTrackingScaling',
-//     resourceId: autoScalingTarget.resourceId,
-//     scalableDimension: autoScalingTarget.scalableDimension,
-//     serviceNamespace: autoScalingTarget.serviceNamespace,
-//     targetTrackingScalingPolicyConfiguration: {
-//       targetValue: 85.0, // ✅ Higher threshold to avoid conflicts
-//       predefinedMetricSpecification: {
-//         predefinedMetricType: 'ECSServiceAverageCPUUtilization',
-//       },
-//       scaleOutCooldown: 180, // ✅ 3 minutes
-//       scaleInCooldown: 300, // ✅ 5 minutes
-//     },
-//   });
-// } else {
-//   // Staging environment - No auto-scaling, fixed task count
-//   console.log(`Auto-scaling disabled for ${stack} environment`);
-// }
-
 // Create Route 53 record for the subdomain
-new aws.route53.Record(
-  `${namespace}-subdomain-record`,
-  {
-    name: subdomain,
-    zoneId: hostedZoneId,
-    type: aws.route53.RecordType.CNAME,
-    ttl: 300,
-    records: [alb.dnsName],
-  },
-  {
-    // Delete the record if it already exists
-    replaceOnChanges: ['records'],
-  },
-);
+if (stack === 'production' && alb) {
+  // Production: Point to ALB
+  new aws.route53.Record(
+    `${namespace}-subdomain-record`,
+    {
+      name: subdomain,
+      zoneId: hostedZoneId,
+      type: aws.route53.RecordType.CNAME,
+      ttl: 300,
+      records: [alb.dnsName],
+    },
+    {
+      replaceOnChanges: ['records'],
+    },
+  );
+} else {
+  // Staging: Use CloudMap for service discovery (no ALB)
+  // Note: For staging, you'll access via: http://<task-public-ip>:8000
+  // To get the IP, run: aws ecs list-tasks --cluster <cluster-name> --service-name <service-name>
+  console.log(
+    `Staging environment: No ALB. Access API via ECS task public IP on port ${appPort}`,
+  );
+}
 
-export const url = `https://${subdomain}.${domain}`;
-export const buildNumber = ciImageTag;
-export const logGroupName = apiLogGroup.name;
+export const url =
+  stack === 'production'
+    ? `https://${subdomain}.${domain}`
+    : `Staging: Get public IP from ECS console`;
+export const buildNumber = ciImageTag || 'latest';
+export const apiLogGroupName = apiLogGroup.name;
 export const workerLogGroupName = workerLogGroup.name;
+export const clusterName = cluster.name;
+export const apiServiceName = apiService.name;
+export const workerServiceName = workerService.name;
