@@ -207,8 +207,8 @@ const workerLogGroup = new aws.cloudwatch.LogGroup(`${namespace}-worker-logs`, {
 // Create API task definition (separate from worker)
 const apiTaskDefinition = new aws.ecs.TaskDefinition(`${namespace}-api-task`, {
   family: `${namespace}-api-task`,
-  cpu: '256',
-  memory: '512',
+  cpu: stack === 'production' ? '512' : '256',
+  memory: stack === 'production' ? '1024' : '512',
   networkMode: 'awsvpc',
   requiresCompatibilities: ['FARGATE'],
   executionRoleArn: taskExecutionRole.arn,
@@ -217,8 +217,8 @@ const apiTaskDefinition = new aws.ecs.TaskDefinition(`${namespace}-api-task`, {
     {
       name: `${namespace}-api-container`,
       image: image,
-      cpu: 256,
-      memory: 512,
+      cpu: stack === 'production' ? 512 : 256,
+      memory: stack === 'production' ? 1024 : 512,
       essential: true,
       portMappings: [
         {
