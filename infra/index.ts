@@ -193,24 +193,29 @@ new aws.iam.RolePolicyAttachment(`${namespace}-task-execution-policy`, {
   policyArn: aws.iam.ManagedPolicy.AmazonECSTaskExecutionRolePolicy,
 });
 
-// Create a CloudWatch Logs group
-const logGroup = new aws.cloudwatch.LogGroup(`${namespace}-logs`, {
-  name: `${namespace}-logs`,
+// Create CloudWatch Logs groups
+const apiLogGroup = new aws.cloudwatch.LogGroup(`${namespace}-api-logs`, {
+  name: `${namespace}-api-logs`,
+  retentionInDays: 7,
 });
 
-// Create a task definition
-const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
-  family: `${namespace}-task`,
-  cpu: '512', // ✅ Increased to support 2 containers
-  memory: '1024', // ✅ Increased to support 2 containers
+const workerLogGroup = new aws.cloudwatch.LogGroup(`${namespace}-worker-logs`, {
+  name: `${namespace}-worker-logs`,
+  retentionInDays: 7,
+});
+
+// Create API task definition (separate from worker)
+const apiTaskDefinition = new aws.ecs.TaskDefinition(`${namespace}-api-task`, {
+  family: `${namespace}-api-task`,
+  cpu: '256',
+  memory: '512',
   networkMode: 'awsvpc',
   requiresCompatibilities: ['FARGATE'],
   executionRoleArn: taskExecutionRole.arn,
   taskRoleArn: taskExecutionRole.arn,
   containerDefinitions: JSON.stringify([
-    // API Container
     {
-      name: `${namespace}-container`,
+      name: `${namespace}-api-container`,
       image: image,
       cpu: 256,
       memory: 512,
@@ -225,8 +230,7 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
         },
       ],
       environment,
-      command: ['node', 'dist/src/main.js'], // ✅ Override CMD to run nestjs api
-      // Add health check for container
+      command: ['node', 'dist/src/main.js'],
       healthCheck: {
         command: [
           'CMD-SHELL',
@@ -240,34 +244,49 @@ const taskDefinition = new aws.ecs.TaskDefinition(`${namespace}-task`, {
       logConfiguration: {
         logDriver: 'awslogs',
         options: {
-          'awslogs-group': `${namespace}-logs`,
+          'awslogs-group': `${namespace}-api-logs`,
           'awslogs-region': awsRegion,
           'awslogs-stream-prefix': 'api',
           'awslogs-create-group': 'true',
         },
       },
     },
-    // Worker Container
-    {
-      name: `${namespace}-worker`,
-      image: image, // ✅ Uses same image but different CMD via Dockerfile.worker
-      cpu: 256,
-      memory: 512,
-      essential: true, // ✅ Set to true so task fails if worker crashes
-      environment,
-      command: ['node', 'dist/src/worker/main.js'], // ✅ Override CMD to run worker
-      logConfiguration: {
-        logDriver: 'awslogs',
-        options: {
-          'awslogs-group': `${namespace}-logs`,
-          'awslogs-region': awsRegion,
-          'awslogs-stream-prefix': 'worker',
-          'awslogs-create-group': 'true',
-        },
-      },
-    },
   ]),
 });
+
+// Create Worker task definition (separate from API)
+const workerTaskDefinition = new aws.ecs.TaskDefinition(
+  `${namespace}-worker-task`,
+  {
+    family: `${namespace}-worker-task`,
+    cpu: '256',
+    memory: '512',
+    networkMode: 'awsvpc',
+    requiresCompatibilities: ['FARGATE'],
+    executionRoleArn: taskExecutionRole.arn,
+    taskRoleArn: taskExecutionRole.arn,
+    containerDefinitions: JSON.stringify([
+      {
+        name: `${namespace}-worker-container`,
+        image: image,
+        cpu: 256,
+        memory: 512,
+        essential: true,
+        environment,
+        command: ['node', 'dist/src/worker/main.js'],
+        logConfiguration: {
+          logDriver: 'awslogs',
+          options: {
+            'awslogs-group': `${namespace}-worker-logs`,
+            'awslogs-region': awsRegion,
+            'awslogs-stream-prefix': 'worker',
+            'awslogs-create-group': 'true',
+          },
+        },
+      },
+    ]),
+  },
+);
 
 // Load balancer
 // Create an Application Load Balancer
@@ -357,15 +376,14 @@ const listener = new aws.lb.Listener(
   },
 );
 
-// Create an ECS service
-const service = new aws.ecs.Service(
-  `${namespace}-service`,
+// Create an ECS service for API
+const apiService = new aws.ecs.Service(
+  `${namespace}-api-service`,
   {
-    name: `${namespace}-service`,
+    name: `${namespace}-api-service`,
     cluster: cluster.arn,
-    taskDefinition: taskDefinition.arn,
+    taskDefinition: apiTaskDefinition.arn,
     desiredCount: 1,
-    // desiredCount: stack === 'production' ? 2 : 1,
     launchType: 'FARGATE',
     platformVersion: 'LATEST',
     networkConfiguration: {
@@ -376,45 +394,40 @@ const service = new aws.ecs.Service(
     loadBalancers: [
       {
         targetGroupArn: targetGroup.arn,
-        containerName: `${namespace}-container`,
+        containerName: `${namespace}-api-container`,
         containerPort: appPort,
       },
     ],
-    // ✅ FIX: Optimized health check grace period for faster recovery
-    healthCheckGracePeriodSeconds: 60, // ✅ Reduced from 120s to 60s for faster health check start
-    // ✅ FIX: Optimized deployment configuration for better availability
-    deploymentMaximumPercent: 200, // ✅ Allow 200% during deployments (2x capacity)
+    healthCheckGracePeriodSeconds: 60,
+    deploymentMaximumPercent: 100,
     deploymentMinimumHealthyPercent: 100,
-    // Enable service discovery and monitoring
     enableExecuteCommand: true,
   },
-  { dependsOn: [listener, taskDefinition] },
+  { dependsOn: [listener, apiTaskDefinition] },
 );
 
-if (stack === 'production') {
-  // Add HTTP listener that redirects to HTTPS
-  new aws.lb.Listener(
-    `${namespace}-http-listener`,
-    {
-      loadBalancerArn: alb.arn,
-      port: 80,
-      protocol: 'HTTP',
-      defaultActions: [
-        {
-          type: 'redirect',
-          redirect: {
-            port: '443',
-            protocol: 'HTTPS',
-            statusCode: 'HTTP_301',
-          },
-        },
-      ],
+// Create an ECS service for Worker (no load balancer needed)
+const workerService = new aws.ecs.Service(
+  `${namespace}-worker-service`,
+  {
+    name: `${namespace}-worker-service`,
+    cluster: cluster.arn,
+    taskDefinition: workerTaskDefinition.arn,
+    desiredCount: 1,
+    launchType: 'FARGATE',
+    platformVersion: 'LATEST',
+    networkConfiguration: {
+      subnets,
+      assignPublicIp: true,
+      securityGroups: [ecsSecurityGroup.id],
     },
-    {
-      dependsOn: [alb, targetGroup],
-    },
-  );
-}
+    // No load balancer for worker - it doesn't serve HTTP traffic
+    deploymentMaximumPercent: 100, // Worker doesn't need rolling updates
+    deploymentMinimumHealthyPercent: 0, // Allow full restart
+    enableExecuteCommand: true,
+  },
+  { dependsOn: [workerTaskDefinition] },
+);
 
 // if (stack === 'production') {
 //   // Add Auto Scaling for ECS service (PRODUCTION ONLY)
@@ -485,4 +498,5 @@ new aws.route53.Record(
 
 export const url = `https://${subdomain}.${domain}`;
 export const buildNumber = ciImageTag;
-export const logGroupName = logGroup.name;
+export const logGroupName = apiLogGroup.name;
+export const workerLogGroupName = workerLogGroup.name;
