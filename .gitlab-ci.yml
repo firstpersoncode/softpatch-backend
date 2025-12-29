@@ -5,7 +5,7 @@ services:
 stages:
   - build
   - push
-  - staging
+  # - staging
   - production
 
 .before_script_docker_login: &before_script_docker_login
@@ -33,7 +33,7 @@ build:
     - docker push $CI_REGISTRY_IMAGE:$CI_PIPELINE_IID
   only:
     - main
-    - staging
+    # - staging
 
 push_to_ecr:
   stage: push
@@ -45,31 +45,30 @@ push_to_ecr:
     - docker push $AWS_ECR_REPOSITORY/softpatch:$CI_PIPELINE_IID
   only:
     - main
-    - staging
+    # - staging
 
-deploy_staging:
-  stage: staging
-  <<: *before_script_install_pulumi
-  environment: staging
-  script:
-    - pulumi stack select staging
-    - pulumi up -y
-  only:
-    - staging
+# deploy_staging:
+#   stage: staging
+#   <<: *before_script_install_pulumi
+#   environment: staging
+#   script:
+#     - pulumi stack select staging
+#     - pulumi up -y
+#   only:
+#     - staging
 
-destroy_staging:
-  stage: staging
-  <<: *before_script_install_pulumi
-  script:
-    - pulumi stack select staging
-    - pulumi down -y
-  environment: staging
-  only:
-    - staging
-  when: manual
-  needs:
-    - deploy_staging
-
+# destroy_staging:
+#   stage: staging
+#   <<: *before_script_install_pulumi
+#   script:
+#     - pulumi stack select staging
+#     - pulumi down -y
+#   environment: staging
+#   only:
+#     - staging
+#   when: manual
+#   needs:
+#     - deploy_staging
 
 deploy_production:
   stage: production
@@ -81,7 +80,7 @@ deploy_production:
   only:
     - main
   # when: manual
-
+  
 # destroy_production:
 #   stage: production
 #   <<: *before_script_install_pulumi
@@ -94,4 +93,3 @@ deploy_production:
 #   when: manual
 #   needs:
 #     - deploy_production
-  

@@ -477,199 +477,177 @@ if (stack === 'production' && alb) {
   );
 } else {
   // Staging: Auto-update DNS with task IP using Lambda
-
   // Create IAM role for Lambda
-  const lambdaRole = new aws.iam.Role(`${namespace}-dns-updater-role`, {
-    assumeRolePolicy: JSON.stringify({
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Action: 'sts:AssumeRole',
-          Principal: { Service: 'lambda.amazonaws.com' },
-          Effect: 'Allow',
-        },
-      ],
-    }),
-  });
-
-  // Attach policies to Lambda role
-  new aws.iam.RolePolicyAttachment(`${namespace}-dns-updater-basic`, {
-    role: lambdaRole.name,
-    policyArn:
-      'arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
-  });
-
-  new aws.iam.RolePolicyAttachment(`${namespace}-dns-updater-ecs`, {
-    role: lambdaRole.name,
-    policyArn: 'arn:aws:iam::aws:policy/AmazonECS_FullAccess',
-  });
-
-  // Inline policy for Route53 updates
-  new aws.iam.RolePolicy(`${namespace}-dns-updater-route53`, {
-    role: lambdaRole.id,
-    policy: JSON.stringify({
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Effect: 'Allow',
-          Action: [
-            'route53:ChangeResourceRecordSets',
-            'route53:ListResourceRecordSets',
-          ],
-          Resource: `arn:aws:route53:::hostedzone/${hostedZoneId}`,
-        },
-        {
-          Effect: 'Allow',
-          Action: ['ec2:DescribeNetworkInterfaces'],
-          Resource: '*',
-        },
-      ],
-    }),
-  });
-
-  // Lambda function to update DNS
-  const dnsUpdaterLambda = new aws.lambda.Function(`${namespace}-dns-updater`, {
-    runtime: 'nodejs20.x',
-    role: lambdaRole.arn,
-    handler: 'index.handler',
-    timeout: 60,
-    environment: {
-      variables: {
-        HOSTED_ZONE_ID: hostedZoneId,
-        DOMAIN_NAME: `${subdomain}.${domain}`,
-        CLUSTER_NAME: cluster.name,
-        SERVICE_NAME: apiService.name,
-      },
-    },
-    code: new pulumi.asset.AssetArchive({
-      'index.js': new pulumi.asset.StringAsset(`
-const { ECSClient, ListTasksCommand, DescribeTasksCommand } = require('@aws-sdk/client-ecs');
-const { EC2Client, DescribeNetworkInterfacesCommand } = require('@aws-sdk/client-ec2');
-const { Route53Client, ChangeResourceRecordSetsCommand } = require('@aws-sdk/client-route-53');
-
-const ecs = new ECSClient();
-const ec2 = new EC2Client();
-const route53 = new Route53Client();
-
-exports.handler = async (event) => {
-  console.log('Event:', JSON.stringify(event));
-  
-  const cluster = process.env.CLUSTER_NAME;
-  const service = process.env.SERVICE_NAME;
-  const hostedZoneId = process.env.HOSTED_ZONE_ID;
-  const domainName = process.env.DOMAIN_NAME;
-  
-  try {
-    // Get running tasks
-    const tasksResponse = await ecs.send(new ListTasksCommand({
-      cluster,
-      serviceName: service,
-      desiredStatus: 'RUNNING'
-    }));
-    
-    if (!tasksResponse.taskArns || tasksResponse.taskArns.length === 0) {
-      console.log('No running tasks found');
-      return { statusCode: 200, body: 'No tasks running' };
-    }
-    
-    // Get task details
-    const taskDetails = await ecs.send(new DescribeTasksCommand({
-      cluster,
-      tasks: [tasksResponse.taskArns[0]]
-    }));
-    
-    // Find network interface ID
-    let eniId = null;
-    const task = taskDetails.tasks[0];
-    for (const attachment of task.attachments || []) {
-      if (attachment.type === 'ElasticNetworkInterface') {
-        for (const detail of attachment.details || []) {
-          if (detail.name === 'networkInterfaceId') {
-            eniId = detail.value;
-            break;
-          }
-        }
-      }
-    }
-    
-    if (!eniId) {
-      console.log('Network interface not found');
-      return { statusCode: 404, body: 'ENI not found' };
-    }
-    
-    // Get public IP
-    const eniResponse = await ec2.send(new DescribeNetworkInterfacesCommand({
-      NetworkInterfaceIds: [eniId]
-    }));
-    
-    const publicIp = eniResponse.NetworkInterfaces[0].Association.PublicIp;
-    console.log(\`Found public IP: \${publicIp}\`);
-    
-    // Update Route53
-    await route53.send(new ChangeResourceRecordSetsCommand({
-      HostedZoneId: hostedZoneId,
-      ChangeBatch: {
-        Changes: [{
-          Action: 'UPSERT',
-          ResourceRecordSet: {
-            Name: domainName,
-            Type: 'A',
-            TTL: 60,
-            ResourceRecords: [{ Value: publicIp }]
-          }
-        }]
-      }
-    }));
-    
-    console.log(\`DNS updated: \${domainName} -> \${publicIp}\`);
-    return { statusCode: 200, body: \`Updated \${domainName} to \${publicIp}\` };
-  } catch (error) {
-    console.error('Error:', error);
-    throw error;
-  }
-};
-`),
-    }),
-  });
-
-  // EventBridge rule to trigger Lambda on ECS task state changes
-  const ecsEventRule = new aws.cloudwatch.EventRule(
-    `${namespace}-task-change`,
-    {
-      eventPattern: cluster.arn.apply((arn) =>
-        JSON.stringify({
-          source: ['aws.ecs'],
-          'detail-type': ['ECS Task State Change'],
-          detail: {
-            clusterArn: [arn],
-            lastStatus: ['RUNNING'],
-          },
-        }),
-      ),
-    },
-  );
-
-  new aws.cloudwatch.EventTarget(`${namespace}-task-change-target`, {
-    rule: ecsEventRule.name,
-    arn: dnsUpdaterLambda.arn,
-  });
-
-  new aws.lambda.Permission(`${namespace}-eventbridge-invoke`, {
-    action: 'lambda:InvokeFunction',
-    function: dnsUpdaterLambda.name,
-    principal: 'events.amazonaws.com',
-    sourceArn: ecsEventRule.arn,
-  });
-
-  // No initial DNS record needed - Lambda will create it on first task start
-  // Lambda uses UPSERT which creates the record if it doesn't exist
-
-  console.log(
-    `Staging: DNS auto-update enabled. Access via: http://${subdomain}.${domain}:8000`,
-  );
-  console.log(
-    `Note: DNS record will be created automatically when first task starts (5-10 seconds after deployment)`,
-  );
+  //   const lambdaRole = new aws.iam.Role(`${namespace}-dns-updater-role`, {
+  //     assumeRolePolicy: JSON.stringify({
+  //       Version: '2012-10-17',
+  //       Statement: [
+  //         {
+  //           Action: 'sts:AssumeRole',
+  //           Principal: { Service: 'lambda.amazonaws.com' },
+  //           Effect: 'Allow',
+  //         },
+  //       ],
+  //     }),
+  //   });
+  //   // Attach policies to Lambda role
+  //   new aws.iam.RolePolicyAttachment(`${namespace}-dns-updater-basic`, {
+  //     role: lambdaRole.name,
+  //     policyArn:
+  //       'arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole',
+  //   });
+  //   new aws.iam.RolePolicyAttachment(`${namespace}-dns-updater-ecs`, {
+  //     role: lambdaRole.name,
+  //     policyArn: 'arn:aws:iam::aws:policy/AmazonECS_FullAccess',
+  //   });
+  //   // Inline policy for Route53 updates
+  //   new aws.iam.RolePolicy(`${namespace}-dns-updater-route53`, {
+  //     role: lambdaRole.id,
+  //     policy: JSON.stringify({
+  //       Version: '2012-10-17',
+  //       Statement: [
+  //         {
+  //           Effect: 'Allow',
+  //           Action: [
+  //             'route53:ChangeResourceRecordSets',
+  //             'route53:ListResourceRecordSets',
+  //           ],
+  //           Resource: `arn:aws:route53:::hostedzone/${hostedZoneId}`,
+  //         },
+  //         {
+  //           Effect: 'Allow',
+  //           Action: ['ec2:DescribeNetworkInterfaces'],
+  //           Resource: '*',
+  //         },
+  //       ],
+  //     }),
+  //   });
+  //   // Lambda function to update DNS
+  //   const dnsUpdaterLambda = new aws.lambda.Function(`${namespace}-dns-updater`, {
+  //     runtime: 'nodejs20.x',
+  //     role: lambdaRole.arn,
+  //     handler: 'index.handler',
+  //     timeout: 60,
+  //     environment: {
+  //       variables: {
+  //         HOSTED_ZONE_ID: hostedZoneId,
+  //         DOMAIN_NAME: `${subdomain}.${domain}`,
+  //         CLUSTER_NAME: cluster.name,
+  //         SERVICE_NAME: apiService.name,
+  //       },
+  //     },
+  //     code: new pulumi.asset.AssetArchive({
+  //       'index.js': new pulumi.asset.StringAsset(`
+  // const { ECSClient, ListTasksCommand, DescribeTasksCommand } = require('@aws-sdk/client-ecs');
+  // const { EC2Client, DescribeNetworkInterfacesCommand } = require('@aws-sdk/client-ec2');
+  // const { Route53Client, ChangeResourceRecordSetsCommand } = require('@aws-sdk/client-route-53');
+  // const ecs = new ECSClient();
+  // const ec2 = new EC2Client();
+  // const route53 = new Route53Client();
+  // exports.handler = async (event) => {
+  //   console.log('Event:', JSON.stringify(event));
+  //   const cluster = process.env.CLUSTER_NAME;
+  //   const service = process.env.SERVICE_NAME;
+  //   const hostedZoneId = process.env.HOSTED_ZONE_ID;
+  //   const domainName = process.env.DOMAIN_NAME;
+  //   try {
+  //     // Get running tasks
+  //     const tasksResponse = await ecs.send(new ListTasksCommand({
+  //       cluster,
+  //       serviceName: service,
+  //       desiredStatus: 'RUNNING'
+  //     }));
+  //     if (!tasksResponse.taskArns || tasksResponse.taskArns.length === 0) {
+  //       console.log('No running tasks found');
+  //       return { statusCode: 200, body: 'No tasks running' };
+  //     }
+  //     // Get task details
+  //     const taskDetails = await ecs.send(new DescribeTasksCommand({
+  //       cluster,
+  //       tasks: [tasksResponse.taskArns[0]]
+  //     }));
+  //     // Find network interface ID
+  //     let eniId = null;
+  //     const task = taskDetails.tasks[0];
+  //     for (const attachment of task.attachments || []) {
+  //       if (attachment.type === 'ElasticNetworkInterface') {
+  //         for (const detail of attachment.details || []) {
+  //           if (detail.name === 'networkInterfaceId') {
+  //             eniId = detail.value;
+  //             break;
+  //           }
+  //         }
+  //       }
+  //     }
+  //     if (!eniId) {
+  //       console.log('Network interface not found');
+  //       return { statusCode: 404, body: 'ENI not found' };
+  //     }
+  //     // Get public IP
+  //     const eniResponse = await ec2.send(new DescribeNetworkInterfacesCommand({
+  //       NetworkInterfaceIds: [eniId]
+  //     }));
+  //     const publicIp = eniResponse.NetworkInterfaces[0].Association.PublicIp;
+  //     console.log(\`Found public IP: \${publicIp}\`);
+  //     // Update Route53
+  //     await route53.send(new ChangeResourceRecordSetsCommand({
+  //       HostedZoneId: hostedZoneId,
+  //       ChangeBatch: {
+  //         Changes: [{
+  //           Action: 'UPSERT',
+  //           ResourceRecordSet: {
+  //             Name: domainName,
+  //             Type: 'A',
+  //             TTL: 60,
+  //             ResourceRecords: [{ Value: publicIp }]
+  //           }
+  //         }]
+  //       }
+  //     }));
+  //     console.log(\`DNS updated: \${domainName} -> \${publicIp}\`);
+  //     return { statusCode: 200, body: \`Updated \${domainName} to \${publicIp}\` };
+  //   } catch (error) {
+  //     console.error('Error:', error);
+  //     throw error;
+  //   }
+  // };
+  // `),
+  //     }),
+  //   });
+  //   // EventBridge rule to trigger Lambda on ECS task state changes
+  //   const ecsEventRule = new aws.cloudwatch.EventRule(
+  //     `${namespace}-task-change`,
+  //     {
+  //       eventPattern: cluster.arn.apply((arn) =>
+  //         JSON.stringify({
+  //           source: ['aws.ecs'],
+  //           'detail-type': ['ECS Task State Change'],
+  //           detail: {
+  //             clusterArn: [arn],
+  //             lastStatus: ['RUNNING'],
+  //           },
+  //         }),
+  //       ),
+  //     },
+  //   );
+  //   new aws.cloudwatch.EventTarget(`${namespace}-task-change-target`, {
+  //     rule: ecsEventRule.name,
+  //     arn: dnsUpdaterLambda.arn,
+  //   });
+  //   new aws.lambda.Permission(`${namespace}-eventbridge-invoke`, {
+  //     action: 'lambda:InvokeFunction',
+  //     function: dnsUpdaterLambda.name,
+  //     principal: 'events.amazonaws.com',
+  //     sourceArn: ecsEventRule.arn,
+  //   });
+  //   // No initial DNS record needed - Lambda will create it on first task start
+  //   // Lambda uses UPSERT which creates the record if it doesn't exist
+  //   console.log(
+  //     `Staging: DNS auto-update enabled. Access via: http://${subdomain}.${domain}:8000`,
+  //   );
+  //   console.log(
+  //     `Note: DNS record will be created automatically when first task starts (5-10 seconds after deployment)`,
+  //   );
 }
 
 export const url =
