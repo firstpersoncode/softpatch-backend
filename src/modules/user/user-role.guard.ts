@@ -10,6 +10,8 @@ import { JWTService } from 'src/services/jwt.service';
 import { USER_COOKIE_NAME } from 'src/utils/const';
 import { TokenRepository } from 'src/entities/token.entity';
 import { MoreThan } from 'typeorm';
+import { CacheService } from 'src/services/cache.service';
+import { tokenCacheKey } from 'src/utils/cacheKeys';
 
 export const UserRole = Reflector.createDecorator<string>();
 
@@ -19,6 +21,7 @@ export class UserRoleGuard implements CanActivate {
     private readonly tokenRepository: TokenRepository,
     private reflector: Reflector,
     private readonly jwtService: JWTService,
+    private readonly cacheService: CacheService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -38,17 +41,29 @@ export class UserRoleGuard implements CanActivate {
     }>(token as string);
     if (!_token?.payload) throw new UnauthorizedException('Session not found.');
 
-    const session = await this.tokenRepository.findOne({
-      where: {
-        id: _token.payload.sub,
-        expired_at: MoreThan(new Date()),
-        user: {
-          active: true,
-          entity_role: _token.payload.role as any,
-        },
+    // Two-tier caching strategy
+    const cacheKey = tokenCacheKey(_token.payload.sub, _token.payload.role);
+
+    // Unified cache service handles L1 → L2 → DB automatically
+    const session = await this.cacheService.getOrSet(
+      cacheKey,
+      async () => {
+        const token = await this.tokenRepository.findOne({
+          where: {
+            id: _token.payload.sub,
+            expired_at: MoreThan(new Date()),
+            user: {
+              active: true,
+              entity_role: _token.payload.role as any,
+            },
+          },
+          relations: { user: true },
+        });
+
+        return token;
       },
-      relations: { user: true },
-    });
+      { logContext: 'Token - Role Guard' },
+    );
 
     if (!session?.user) throw new UnauthorizedException('Unauthorized role.');
 

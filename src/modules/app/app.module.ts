@@ -13,7 +13,6 @@ import { RecruiterModule } from '../recruiter/recruiter.module';
 import { OpeningModule } from '../opening/opening.module';
 import { AssessmentModule } from '../assessment/assessment.module';
 import { NotificationModule } from '../notification/notification.module';
-import { RequestContextService } from 'src/services/request-context.service';
 
 @Module({
   imports: [
@@ -44,8 +43,6 @@ import { RequestContextService } from 'src/services/request-context.service';
   ],
   controllers: [AppController, HealthController],
   providers: [
-    // Global request-scoped cache service
-    RequestContextService,
     //   // Global rate limiting guard
     //   {
     //     provide: APP_GUARD,

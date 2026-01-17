@@ -12,7 +12,8 @@ import { GoogleService } from 'src/services/google.service';
 import { GithubService } from 'src/services/github.service';
 import { SessionGithubService } from './session-github.service';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
-import { RequestContextService } from 'src/services/request-context.service';
+import { CacheModule } from 'src/services/cache.module';
+import { AppCacheService } from 'src/services/app-cache.service';
 
 const ENTITIES = [UserEntity, TokenEntity, ...agencyEntities];
 const REPOSITORIES = [UserRepository, TokenRepository, ...agencyRepositories];
@@ -23,12 +24,13 @@ const ADD_ONS = [
   JWTService,
   GoogleService,
   GithubService,
-  RequestContextService,
+  AppCacheService, // Singleton app-level cache
 ];
 
 @Module({
   controllers: [SessionController],
-  imports: [TypeOrmModule.forFeature(ENTITIES)],
+  imports: [TypeOrmModule.forFeature(ENTITIES), CacheModule],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
+  exports: [AppCacheService], // Export so other modules can use it
 })
 export class SessionModule {}

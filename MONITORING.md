@@ -275,7 +275,11 @@ Further reduce query overhead:
 
 ## **🟢 LOW (Items 11-12) - Future Improvements**
 
-11. ✅ **Add database indexes** - Indexes for pipeline queries (candidates, schedules, notes)
+11. ✅ **Add database indexes** - Complete! Migration `1768665759071-indexes.ts` applied
+   - ✅ Talent relation indexes: `talent_skills`, `talent_experiences`, `talent_projects`, `talent_resumes` (talentId)
+   - ✅ Pipeline indexes: `opening_candidates` (pipelineId)
+   - ✅ Schedule indexes: `opening_candidate_schedules` (candidateId, dates, status, created_at)
+   - ✅ Note/log indexes: `opening_candidate_notes` (candidateId, composite type+created_at)
 12. **Consider Redis** - Only when scaling to multiple instances
 
 **Start with items 1-3** and you'll see immediate improvement in your logs!

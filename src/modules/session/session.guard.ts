@@ -10,8 +10,8 @@ import { USER_COOKIE_NAME } from 'src/utils/const';
 import { TokenRepository } from 'src/entities/token.entity';
 import { MoreThan } from 'typeorm';
 import { Reflector } from '@nestjs/core';
-import { RequestContextService } from 'src/services/request-context.service';
 import { tokenCacheKey } from 'src/utils/cacheKeys';
+import { CacheService } from 'src/services/cache.service';
 
 export const SessionGuardKey = Reflector.createDecorator<{
   key: string;
@@ -24,7 +24,7 @@ export class SessionGuard implements CanActivate {
     private readonly tokenRepository: TokenRepository,
     private reflector: Reflector,
     private readonly jwtService: JWTService,
-    private readonly requestContext: RequestContextService,
+    private readonly cacheService: CacheService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -50,22 +50,32 @@ export class SessionGuard implements CanActivate {
     if (!_token?.payload)
       throw new UnauthorizedException(sessionKey.onError || 'Token not found.');
 
-    // Use request-scoped cache to avoid duplicate token queries
+    // Two-tier caching strategy:
+    // L1: App-level cache (singleton, shared across all requests, 60s TTL)
+    // L2: Request-level cache (per-request, auto-cleared after request)
     const cacheKey = tokenCacheKey(_token.payload.sub, _token.payload.role);
-    const session = await this.requestContext.getOrSet(cacheKey, () =>
-      this.tokenRepository.findOne({
-        where: {
-          id: _token.payload.sub,
-          expired_at: MoreThan(new Date()),
-          user: {
-            active: true,
-            entity_role: _token.payload.role as any,
+
+    // Unified cache service handles L1 → L2 → DB automatically
+    const session = await this.cacheService.getOrSet(
+      cacheKey,
+      async () => {
+        const token = await this.tokenRepository.findOne({
+          where: {
+            id: _token.payload.sub,
+            expired_at: MoreThan(new Date()),
+            user: {
+              active: true,
+              entity_role: _token.payload.role as any,
+            },
           },
-        },
-        relations: {
-          user: true,
-        },
-      }),
+          relations: {
+            user: true,
+          },
+        });
+
+        return token;
+      },
+      { logContext: 'Token' },
     );
 
     if (!session?.user)

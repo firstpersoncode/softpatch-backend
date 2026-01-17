@@ -40,7 +40,8 @@ import { RecruiterAgencyService } from './agency/recruiter-agency.service';
 import { GoogleService } from 'src/services/google.service';
 import { GithubService } from 'src/services/github.service';
 import { RecruiterOpeningPipelineActionService } from './opening-pipeline/recruiter-opening-pipeline-action.service';
-import { RequestContextService } from 'src/services/request-context.service';
+import { CacheModule } from 'src/services/cache.module';
+import { SessionModule } from '../session/session.module';
 
 const ENTITIES = [
   UserEntity,
@@ -82,7 +83,6 @@ const ADD_ONS = [
   S3UploaderService,
   GoogleService,
   GithubService,
-  RequestContextService,
 ];
 
 @Module({
@@ -95,7 +95,7 @@ const ADD_ONS = [
     RecruiterAssessmentController,
     RecruiterOpeningPipelineController,
   ],
-  imports: [TypeOrmModule.forFeature(ENTITIES)],
+  imports: [TypeOrmModule.forFeature(ENTITIES), CacheModule, SessionModule],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
 })
 export class RecruiterModule {}

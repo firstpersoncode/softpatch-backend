@@ -13,7 +13,8 @@ import {
 } from 'src/entities/assessment';
 import { GithubService } from 'src/services/github.service';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
-import { RequestContextService } from 'src/services/request-context.service';
+import { CacheModule } from 'src/services/cache.module';
+import { SessionModule } from '../session/session.module';
 
 const ENTITIES = [
   TokenEntity,
@@ -33,12 +34,11 @@ const ADD_ONS = [
   ResendService,
   JWTService,
   GithubService,
-  RequestContextService,
 ];
 
 @Module({
   controllers: [AssessmentController],
-  imports: [TypeOrmModule.forFeature(ENTITIES)],
+  imports: [TypeOrmModule.forFeature(ENTITIES), CacheModule, SessionModule],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
 })
 export class AssessmentModule {}

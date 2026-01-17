@@ -1,4 +1,16 @@
-import { Injectable, Scope } from '@nestjs/common';
+import { Injectable, Scope, Inject } from '@nestjs/common';
+import { REQUEST } from '@nestjs/core';
+import { Request } from 'express';
+
+// Extend Express Request to include our cache
+declare global {
+  namespace Express {
+    interface Request {
+      _cache?: Map<string, any>;
+      _pendingPromises?: Map<string, Promise<any>>;
+    }
+  }
+}
 
 /**
  * Request-scoped cache service for storing entities loaded during a single HTTP request.
@@ -9,11 +21,11 @@ import { Injectable, Scope } from '@nestjs/common';
  * Usage:
  * ```typescript
  * // In a service constructor
- * constructor(private readonly requestContext: RequestContextService) {}
+ * constructor(private readonly requestCache: RequestCacheService) {}
  *
  * // Cache a value
  * async getEntity(id: number) {
- *   return this.requestContext.getOrSet(
+ *   return this.requestCache.getOrSet(
  *     `entity:${id}`,
  *     () => this.repository.findOne({ where: { id } })
  *   );
@@ -23,9 +35,22 @@ import { Injectable, Scope } from '@nestjs/common';
  * The cache is automatically cleared when the request ends (garbage collected).
  */
 @Injectable({ scope: Scope.REQUEST })
-export class RequestContextService {
-  private readonly cache = new Map<string, any>();
-  private readonly pendingPromises = new Map<string, Promise<any>>();
+export class RequestCacheService {
+  private get cache(): Map<string, any> {
+    if (!this.request._cache) {
+      this.request._cache = new Map<string, any>();
+    }
+    return this.request._cache;
+  }
+
+  private get pendingPromises(): Map<string, Promise<any>> {
+    if (!this.request._pendingPromises) {
+      this.request._pendingPromises = new Map<string, Promise<any>>();
+    }
+    return this.request._pendingPromises;
+  }
+
+  constructor(@Inject(REQUEST) private readonly request: Request) {}
 
   /**
    * Get a cached value by key
@@ -96,21 +121,18 @@ export class RequestContextService {
   async getOrSet<T>(key: string, factory: () => Promise<T>): Promise<T> {
     // Check if already cached
     if (this.cache.has(key)) {
-      console.log(`[Cache HIT] ${key}`);
       return this.cache.get(key);
     }
 
     // Check if there's a pending promise for this key (race condition protection)
     if (this.pendingPromises.has(key)) {
-      console.log(`[Cache PENDING] ${key} - waiting for in-flight request`);
       return this.pendingPromises.get(key);
     }
 
     // Create deferred promise SYNCHRONOUSLY before any async work
-    console.log(`[Cache MISS] ${key} - fetching from database`);
     let resolvePromise: (value: T) => void;
     let rejectPromise: (error: any) => void;
-    
+
     const promise = new Promise<T>((resolve, reject) => {
       resolvePromise = resolve;
       rejectPromise = reject;

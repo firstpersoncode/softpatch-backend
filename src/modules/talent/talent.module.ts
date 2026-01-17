@@ -23,7 +23,8 @@ import { TalentAssessmentService } from './assessment/talent-assessment.service'
 import { TalentOpeningController } from './opening/talent-opening.controller';
 import { openingEntities, openingRepositories } from 'src/entities/opening';
 import { TalentOpeningService } from './opening/talent-opening.service';
-import { RequestContextService } from 'src/services/request-context.service';
+import { CacheModule } from 'src/services/cache.module';
+import { SessionModule } from '../session/session.module';
 
 const ENTITIES = [
   UserEntity,
@@ -52,7 +53,6 @@ const ADD_ONS = [
   ResendService,
   JWTService,
   S3UploaderService,
-  RequestContextService,
 ];
 
 @Module({
@@ -61,7 +61,7 @@ const ADD_ONS = [
     TalentAssessmentController,
     TalentOpeningController,
   ],
-  imports: [TypeOrmModule.forFeature(ENTITIES)],
+  imports: [TypeOrmModule.forFeature(ENTITIES), CacheModule, SessionModule],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
 })
 export class TalentModule {}

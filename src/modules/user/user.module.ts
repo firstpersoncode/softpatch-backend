@@ -7,7 +7,8 @@ import { ResendService } from 'src/services/resend.service';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
-import { RequestContextService } from 'src/services/request-context.service';
+import { CacheModule } from 'src/services/cache.module';
+import { SessionModule } from '../session/session.module';
 
 const ENTITIES = [UserEntity, TokenEntity];
 const REPOSITORIES = [UserRepository, TokenRepository];
@@ -16,12 +17,11 @@ const ADD_ONS = [
   EntityTransactionService,
   ResendService,
   JWTService,
-  RequestContextService,
 ];
 
 @Module({
   controllers: [UserController],
-  imports: [TypeOrmModule.forFeature(ENTITIES)],
+  imports: [TypeOrmModule.forFeature(ENTITIES), CacheModule, SessionModule],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
 })
 export class UserModule {}
