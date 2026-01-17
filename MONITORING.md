@@ -262,8 +262,8 @@ These eliminate **50-80% of duplicate queries** visible in your logs:
 Fix N+1 patterns and add pagination:
 
 4. ✅ **Fix N+1 in getOpeningPipelineCandidates** - Query groups in bulk
-5. **Pagination for getPipelineSchedules** - Unbounded query with deep relations
-6. **Pagination for getOpeningPipelineCandidates** - Heavy joins, no limits
+5. ~~**Pagination for getPipelineSchedules**~~ - Date range filtering is sufficient (natural pagination)
+6. ✅ **Reduce data loaded in getOpeningPipelineCandidates** - Load only latest note/schedule per candidate (was: Pagination)
 
 ## **🟡 MEDIUM (Items 7-10) - Optimizations**
 Further reduce query overhead:
