@@ -11,6 +11,7 @@ import { TokenRepository } from 'src/entities/token.entity';
 import { MoreThan } from 'typeorm';
 import { Reflector } from '@nestjs/core';
 import { RequestContextService } from 'src/services/request-context.service';
+import { tokenCacheKey } from 'src/utils/cacheKeys';
 
 export const SessionGuardKey = Reflector.createDecorator<{
   key: string;
@@ -50,7 +51,7 @@ export class SessionGuard implements CanActivate {
       throw new UnauthorizedException(sessionKey.onError || 'Token not found.');
 
     // Use request-scoped cache to avoid duplicate token queries
-    const cacheKey = `token:${_token.payload.sub}:${_token.payload.role}`;
+    const cacheKey = tokenCacheKey(_token.payload.sub, _token.payload.role);
     const session = await this.requestContext.getOrSet(cacheKey, () =>
       this.tokenRepository.findOne({
         where: {

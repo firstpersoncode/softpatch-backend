@@ -8,6 +8,7 @@ import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { JWTService } from 'src/services/jwt.service';
 import { MoreThan } from 'typeorm';
 import { RequestContextService } from 'src/services/request-context.service';
+import { tokenCacheKey } from 'src/utils/cacheKeys';
 
 @Injectable()
 class ParseSessionTokenPipe implements PipeTransform {
@@ -27,7 +28,7 @@ class ParseSessionTokenPipe implements PipeTransform {
     
     // Use request-scoped cache to avoid duplicate token queries
     // Same cache key as SessionGuard to ensure both use the same cached value
-    const cacheKey = `token:${_token.payload.sub}:${_token.payload.role}`;
+    const cacheKey = tokenCacheKey(_token.payload.sub, _token.payload.role);
     const session = await this.requestContext.getOrSet(cacheKey, () =>
       this.tokenRepository.findOne({
         where: {
