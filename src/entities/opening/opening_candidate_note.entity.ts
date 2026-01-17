@@ -6,6 +6,7 @@ import {
   OneToMany,
   UpdateDateColumn,
   Column,
+  Index,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,6 +17,8 @@ import { UserEntity } from '../user.entity';
 import { OpeningCandidateNoteFileEntity } from './opening_candidate_note_file.entity';
 
 @Entity({ name: 'opening_candidate_notes' })
+@Index(['candidate', 'type', 'created_at']) // For latest note/log queries
+@Index(['candidate']) // For WHERE candidateId = X
 export class OpeningCandidateNoteEntity {
   @PrimaryGeneratedColumn()
   id: number;

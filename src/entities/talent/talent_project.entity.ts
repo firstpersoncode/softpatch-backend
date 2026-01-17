@@ -6,6 +6,7 @@ import {
   ManyToOne,
   JoinTable,
   CreateDateColumn,
+  Index,
 } from 'typeorm';
 import { TalentEntity } from './talent.entity';
 import { FrameworkEntity } from '../framework.entity';
@@ -15,6 +16,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { TransactionalRepository } from 'src/services/transactional-repository.service';
 
 @Entity({ name: 'talent_projects' })
+@Index(['talent'])
 export class TalentProjectEntity {
   @PrimaryGeneratedColumn()
   id: number;

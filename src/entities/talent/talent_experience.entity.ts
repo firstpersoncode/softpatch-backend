@@ -6,6 +6,7 @@ import {
   CreateDateColumn,
   ManyToMany,
   JoinTable,
+  Index,
 } from 'typeorm';
 import { TalentEntity } from './talent.entity';
 import { Injectable } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { TransactionalRepository } from 'src/services/transactional-repository.s
 import { FrameworkEntity } from '../framework.entity';
 
 @Entity({ name: 'talent_experiences' })
+@Index(['talent'])
 export class TalentExperienceEntity {
   @PrimaryGeneratedColumn()
   id: number;

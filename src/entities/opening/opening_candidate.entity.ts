@@ -8,6 +8,7 @@ import {
   UpdateDateColumn,
   ManyToMany,
   JoinTable,
+  Index,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,6 +21,7 @@ import { OpeningCandidateScheduleEntity } from './opening_candidate_schedule.ent
 import { AgencyLabelEntity } from '../agency/agency_label.entity';
 
 @Entity({ name: 'opening_candidates' })
+@Index(['pipeline']) // For WHERE pipelineId = X queries
 export class OpeningCandidateEntity {
   @PrimaryGeneratedColumn()
   id: number;

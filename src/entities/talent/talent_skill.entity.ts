@@ -8,6 +8,7 @@ import {
   ManyToMany,
   JoinTable,
   OneToMany,
+  Index,
 } from 'typeorm';
 import { TalentEntity } from './talent.entity';
 import { Injectable } from '@nestjs/common';
@@ -18,6 +19,7 @@ import { FrameworkEntity } from '../framework.entity';
 import { TalentSkillAssessmentEntity } from './talent_skill_assessment.entity';
 
 @Entity({ name: 'talent_skills' })
+@Index(['talent'])
 export class TalentSkillEntity {
   @PrimaryGeneratedColumn()
   id: number;

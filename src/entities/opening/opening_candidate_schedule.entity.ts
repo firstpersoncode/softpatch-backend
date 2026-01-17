@@ -6,6 +6,7 @@ import {
   Column,
   UpdateDateColumn,
   OneToOne,
+  Index,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,6 +17,10 @@ import { OpeningCandidateAssessmentEntity } from './opening_candidate_assessment
 import { UserEntity } from '../user.entity';
 
 @Entity({ name: 'opening_candidate_schedules' })
+@Index(['candidate']) // For WHERE candidateId = X
+@Index(['start_date', 'end_date']) // For date range queries
+@Index(['status']) // For WHERE status IN ('pending', 'confirmed')
+@Index(['created_at']) // For latest schedule subqueries
 export class OpeningCandidateScheduleEntity {
   @PrimaryGeneratedColumn()
   id: number;

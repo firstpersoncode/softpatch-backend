@@ -275,7 +275,7 @@ Further reduce query overhead:
 
 ## **🟢 LOW (Items 11-12) - Future Improvements**
 
-11. **Add database indexes** - Based on common query patterns
+11. ✅ **Add database indexes** - Indexes for pipeline queries (candidates, schedules, notes)
 12. **Consider Redis** - Only when scaling to multiple instances
 
 **Start with items 1-3** and you'll see immediate improvement in your logs!

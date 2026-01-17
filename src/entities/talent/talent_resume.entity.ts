@@ -4,6 +4,7 @@ import {
   Column,
   CreateDateColumn,
   ManyToOne,
+  Index,
 } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,6 +13,7 @@ import { TransactionalRepository } from 'src/services/transactional-repository.s
 import { TalentEntity } from './talent.entity';
 
 @Entity({ name: 'talent_resumes' })
+@Index(['talent'])
 export class TalentResumeEntity {
   @PrimaryGeneratedColumn()
   id: number;
