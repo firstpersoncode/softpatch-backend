@@ -261,7 +261,7 @@ These eliminate **50-80% of duplicate queries** visible in your logs:
 ## **🟠 HIGH (Items 4-6) - High Impact**
 Fix N+1 patterns and add pagination:
 
-4. **Fix N+1 in getOpeningPipelineCandidates** - Query groups in bulk
+4. ✅ **Fix N+1 in getOpeningPipelineCandidates** - Query groups in bulk
 5. **Pagination for getPipelineSchedules** - Unbounded query with deep relations
 6. **Pagination for getOpeningPipelineCandidates** - Heavy joins, no limits
 
