@@ -7,6 +7,7 @@ import { RabbitMQService } from 'src/services/rabbitmq.service';
 import { isProduction } from 'src/utils/helper';
 import { sleep } from './libs/utils';
 import { notificationConsumers } from './consumers/notification';
+import { emailConsumers } from './consumers/email';
 
 // Initialize TypeORM DataSource for worker
 const AppDataSource = new DataSource({
@@ -46,6 +47,7 @@ async function setup() {
   }
 
   await notificationConsumers(rabbit, ch, AppDataSource);
+  await emailConsumers(rabbit, ch);
   console.log('✅ Worker ready - all consumers attached');
 }
 

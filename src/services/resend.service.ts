@@ -11,6 +11,8 @@ interface HtmlLayout {
 export interface ResendEmailData {
   subject: string;
   to: string | string[];
+  cc?: string[];
+  bcc?: string[];
   html: HtmlLayout;
   from?: string;
   text?: string;
@@ -32,6 +34,8 @@ export class ResendService {
     const message = {
       from: `${APP_NAME} <${process.env.RESEND_VALID_SENDER}>`,
       to: Array.isArray(mail.to) ? mail.to : [mail.to],
+      cc: mail.cc,
+      bcc: mail.bcc,
       subject: mail.subject,
       html: this.htmlLayout(mail.html),
       text: mail.text || '',
