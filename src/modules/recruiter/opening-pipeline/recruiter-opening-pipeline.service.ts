@@ -207,21 +207,51 @@ export class RecruiterOpeningPipelineService {
       50, // Warn if > 50MB
     );
 
-    console.log(
-      `\x1b[36m[Pipeline Candidates]\x1b[0m Loaded ${_candidates.length} candidates`,
-    );
-
     let candidates = [];
 
-    // Track memory for the N+1 query loop
+    // Track memory for bulk group query (fixes N+1)
     await trackMemory(
       async () => {
+        // Step 1: Collect all unique talent IDs
+        const talentIds = _candidates
+          .map((c) => c.talent.id)
+          .filter((id, index, self) => self.indexOf(id) === index); // unique IDs
+
+        // Step 2: Bulk query all groups for all talents at once
+        const allGroups =
+          talentIds.length > 0
+            ? await this.agencyTalentGroupRepository
+                .createQueryBuilder('group')
+                .leftJoinAndSelect('group.talents', 'agencyTalents')
+                .leftJoin('agencyTalents.talent', 'talent')
+                .addSelect(['talent.id']) // Only select the talent ID we need
+                .where('talent.id IN (:...talentIds)', { talentIds })
+                .getMany()
+            : [];
+
+        // Step 3: Create a map of talentId -> groups for O(1) lookup
+        const talentGroupsMap = new Map<
+          number,
+          Array<Omit<(typeof allGroups)[0], 'talents'>>
+        >();
+        for (const group of allGroups) {
+          for (const agencyTalent of group.talents) {
+            const talentId = agencyTalent.talent?.id;
+            if (!talentId) continue; // Skip if talent is undefined
+
+            if (!talentGroupsMap.has(talentId)) {
+              talentGroupsMap.set(talentId, []);
+            }
+            // Add group without the talents relation to avoid circular data
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const { talents: _talents, ...groupWithoutTalents } = group;
+            talentGroupsMap.get(talentId).push(groupWithoutTalents);
+          }
+        }
+
+        // Step 4: Build response with mapped groups (no more queries)
         for (const candidate of _candidates) {
-          const groups = await this.agencyTalentGroupRepository.find({
-            where: {
-              talents: { talent: { id: candidate.talent.id } },
-            },
-          });
+          const groups = talentGroupsMap.get(candidate.talent.id) || [];
 
           const latestResume = candidate.talent.resumes?.[0];
           candidate.talent.resumes = latestResume ? [latestResume] : [];
