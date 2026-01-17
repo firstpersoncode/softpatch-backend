@@ -1,6 +1,5 @@
 import { DataSource } from 'typeorm';
 import { config as dotenvConfig } from 'dotenv';
-import { isProduction } from './src/utils/helper';
 
 dotenvConfig({ path: '.env' });
 
