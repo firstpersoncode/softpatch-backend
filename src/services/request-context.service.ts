@@ -25,6 +25,7 @@ import { Injectable, Scope } from '@nestjs/common';
 @Injectable({ scope: Scope.REQUEST })
 export class RequestContextService {
   private readonly cache = new Map<string, any>();
+  private readonly pendingPromises = new Map<string, Promise<any>>();
 
   /**
    * Get a cached value by key
@@ -99,14 +100,40 @@ export class RequestContextService {
       return this.cache.get(key);
     }
 
-    // Compute value
+    // Check if there's a pending promise for this key (race condition protection)
+    if (this.pendingPromises.has(key)) {
+      console.log(`[Cache PENDING] ${key} - waiting for in-flight request`);
+      return this.pendingPromises.get(key);
+    }
+
+    // Create deferred promise SYNCHRONOUSLY before any async work
     console.log(`[Cache MISS] ${key} - fetching from database`);
-    const value = await factory();
+    let resolvePromise: (value: T) => void;
+    let rejectPromise: (error: any) => void;
+    
+    const promise = new Promise<T>((resolve, reject) => {
+      resolvePromise = resolve;
+      rejectPromise = reject;
+    });
 
-    // Cache for this request
-    this.cache.set(key, value);
+    // Store promise IMMEDIATELY (synchronously) to prevent race conditions
+    this.pendingPromises.set(key, promise);
 
-    return value;
+    // Defer factory execution to next microtask to ensure promise is registered first
+    // This prevents synchronous factory execution from racing with concurrent calls
+    Promise.resolve()
+      .then(() => factory())
+      .then((value) => {
+        this.cache.set(key, value);
+        this.pendingPromises.delete(key);
+        resolvePromise(value);
+      })
+      .catch((error) => {
+        this.pendingPromises.delete(key);
+        rejectPromise(error);
+      });
+
+    return promise;
   }
 
   /**

@@ -13,6 +13,12 @@ import {
   RecruiterRepository,
 } from 'src/entities/recruiter/recruiter.entity';
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
+import { RequestContextService } from 'src/services/request-context.service';
+import {
+  recruiterEntityCacheKey,
+  recruiterAgencyCacheKey,
+  recruiterCompanyCacheKey,
+} from 'src/utils/cacheKeys';
 
 @Injectable()
 export class RecruiterService {
@@ -22,26 +28,48 @@ export class RecruiterService {
     private readonly agencyRepository: AgencyRepository,
     private readonly agencyMemberRepository: AgencyMemberRepository,
     private readonly companyRepository: CompanyRepository,
+    private readonly requestContext: RequestContextService,
   ) {}
 
-  async getEntity(session: TokenEntity) {
+  /**
+   * Get just the recruiter entity (without agency/company) - cached independently
+   */
+  private async getRecruiterEntity(
+    session: TokenEntity,
+  ): Promise<RecruiterEntity> {
     const user = session.user;
-    const entity = await this.recruiterRepository.findOne({
-      where: { user: { id: user.id } },
-      relations: {
-        profile: true,
-        // companies: { company: true },
-      },
-      // order: {
-      //   companies: {
-      //     created_at: 'DESC',
-      //   },
-      // },
-    });
+    const cacheKey = recruiterEntityCacheKey(user.id);
 
-    if (!entity) {
-      throw new NotFoundException('Recruiter entity not found.');
-    }
+    return this.requestContext.getOrSet(cacheKey, async () => {
+      const entity = await this.recruiterRepository.findOne({
+        where: { user: { id: user.id } },
+        relations: {
+          profile: true,
+          // companies: { company: true },
+        },
+        // order: {
+        //   companies: {
+        //     created_at: 'DESC',
+        //   },
+        // },
+      });
+
+      if (!entity) {
+        throw new NotFoundException('Recruiter entity not found.');
+      }
+
+      return entity;
+    });
+  }
+
+  /**
+   * Get full recruiter entity with agency and company
+   */
+  async getEntity(session: TokenEntity) {
+    // Load recruiter entity first (cached)
+    const entity = await this.getRecruiterEntity(session);
+
+    // Then load agency and company (also cached separately)
     let agency: AgencyEntity = null;
     let company: CompanyEntity = null;
     try {
@@ -58,30 +86,34 @@ export class RecruiterService {
     const tokenState = session.state;
 
     if (!recruiter) {
-      recruiter = await this.getEntity(session);
+      recruiter = await this.getRecruiterEntity(session);
     }
 
     if (!tokenState?.agencyId) {
       return this._selectDefaultAgency(session, recruiter);
     }
 
-    const agency = await this.agencyRepository.findOne({
-      where: { id: tokenState.agencyId },
-      relations: { profile: true },
+    const cacheKey = recruiterAgencyCacheKey(tokenState.agencyId, recruiter.id);
+
+    return this.requestContext.getOrSet(cacheKey, async () => {
+      const agency = await this.agencyRepository.findOne({
+        where: { id: tokenState.agencyId },
+        relations: { profile: true },
+      });
+
+      if (!agency) {
+        return this._selectDefaultAgency(session, recruiter);
+      }
+
+      const membership = await this.agencyMemberRepository.findOne({
+        where: {
+          agency: { id: agency.id },
+          recruiter: { id: recruiter.id },
+        },
+      });
+
+      return { ...agency, member: membership };
     });
-
-    if (!agency) {
-      return this._selectDefaultAgency(session, recruiter);
-    }
-
-    const membership = await this.agencyMemberRepository.findOne({
-      where: {
-        agency: { id: agency.id },
-        recruiter: { id: recruiter.id },
-      },
-    });
-
-    return { ...agency, member: membership };
   }
 
   private async _selectDefaultAgency(
@@ -119,16 +151,26 @@ export class RecruiterService {
       return this._selectDefaultCompany(tokenState.agencyId);
     }
 
-    const company = await this.companyRepository.findOne({
-      where: { id: tokenState.companyId, agency: { id: tokenState.agencyId } },
-      relations: { profile: true },
+    const cacheKey = recruiterCompanyCacheKey(
+      tokenState.companyId,
+      tokenState.agencyId,
+    );
+
+    return this.requestContext.getOrSet(cacheKey, async () => {
+      const company = await this.companyRepository.findOne({
+        where: {
+          id: tokenState.companyId,
+          agency: { id: tokenState.agencyId },
+        },
+        relations: { profile: true },
+      });
+
+      if (!company) {
+        return this._selectDefaultCompany(tokenState.agencyId);
+      }
+
+      return company;
     });
-
-    if (!company) {
-      return this._selectDefaultCompany(tokenState.agencyId);
-    }
-
-    return company;
   }
 
   private async _selectDefaultCompany(agencyId: number) {
