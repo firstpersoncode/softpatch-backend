@@ -24,11 +24,13 @@ import { OpeningCandidateScheduleEntity } from 'src/entities/opening/opening_can
 import { OpeningPipelineEntity } from 'src/entities/opening/opening_pipeline.entity';
 import { AgencyTalentGroupEntity } from 'src/entities/agency/agency_talent_group.entity';
 import { AgencyLabelEntity } from 'src/entities/agency/agency_label.entity';
+import { RecruiterOpeningPipelineActionService } from './recruiter-opening-pipeline-action.service';
 
 @Controller('api/recruiter/opening-pipeline')
 export class RecruiterOpeningPipelineController {
   constructor(
     private readonly recruiterOpeningPipelineService: RecruiterOpeningPipelineService,
+    private readonly recruiterOpeningPipelineActionService: RecruiterOpeningPipelineActionService,
   ) {}
 
   @UserRole('recruiter')
@@ -99,7 +101,7 @@ export class RecruiterOpeningPipelineController {
       end_date?: string;
     },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.createOpeningPipeline(
+    await this.recruiterOpeningPipelineActionService.createOpeningPipeline(
       session,
       opening,
     );
@@ -113,7 +115,7 @@ export class RecruiterOpeningPipelineController {
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @Param('id') pipelineId: string,
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.finishOpeningPipeline(
+    await this.recruiterOpeningPipelineActionService.finishOpeningPipeline(
       session,
       Number(pipelineId),
     );
@@ -133,7 +135,7 @@ export class RecruiterOpeningPipelineController {
       end_date?: string;
     },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.updateOpeningPipelineDates(
+    await this.recruiterOpeningPipelineActionService.updateOpeningPipelineDates(
       session,
       Number(pipelineId),
       data,
@@ -149,7 +151,7 @@ export class RecruiterOpeningPipelineController {
     @Param('id') pipelineId: string,
     @Body() body: { talents: number[] },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.addTalentsAsCandidatePipeline(
+    await this.recruiterOpeningPipelineActionService.addTalentsAsCandidatePipeline(
       session,
       Number(pipelineId),
       body.talents,
@@ -165,7 +167,7 @@ export class RecruiterOpeningPipelineController {
     @Param('id') pipelineId: string,
     @Body() body: { candidates: number[] },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.acceptCandidatesPipeline(
+    await this.recruiterOpeningPipelineActionService.acceptCandidatesPipeline(
       session,
       Number(pipelineId),
       body.candidates,
@@ -181,7 +183,7 @@ export class RecruiterOpeningPipelineController {
     @Param('id') pipelineId: string,
     @Body() body: { candidates: number[] },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.rejectCandidatesPipeline(
+    await this.recruiterOpeningPipelineActionService.rejectCandidatesPipeline(
       session,
       Number(pipelineId),
       body.candidates,
@@ -198,7 +200,7 @@ export class RecruiterOpeningPipelineController {
     @Param('candidateId') candidateId: string,
     @Body() body: { status: string },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.updateCandidateStatus(
+    await this.recruiterOpeningPipelineActionService.updateCandidateStatus(
       session,
       Number(pipelineId),
       Number(candidateId),
@@ -216,7 +218,7 @@ export class RecruiterOpeningPipelineController {
     @Param('candidateId') candidateId: string,
     @Body() body: { labels: AgencyLabelEntity[] },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.updateCandidateLabels(
+    await this.recruiterOpeningPipelineActionService.updateCandidateLabels(
       session,
       Number(pipelineId),
       Number(candidateId),
@@ -234,7 +236,7 @@ export class RecruiterOpeningPipelineController {
     @Param('candidateId') candidateId: string,
     @Body() body: { groups: AgencyTalentGroupEntity[] },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.updateCandidateGroups(
+    await this.recruiterOpeningPipelineActionService.updateCandidateGroups(
       session,
       Number(pipelineId),
       Number(candidateId),
@@ -253,7 +255,7 @@ export class RecruiterOpeningPipelineController {
     @Body() body: { note: string; send_email: boolean },
   ): Promise<MessageDto> {
     const { note } =
-      await this.recruiterOpeningPipelineService.addCandidateNote(
+      await this.recruiterOpeningPipelineActionService.addCandidateNote(
         session,
         Number(pipelineId),
         Number(candidateId),
@@ -273,7 +275,7 @@ export class RecruiterOpeningPipelineController {
     @Param('noteId') noteId: string,
     @UploadedFiles() files: Array<any>,
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.uploadCandidateNoteFile(
+    await this.recruiterOpeningPipelineActionService.uploadCandidateNoteFile(
       session,
       Number(pipelineId),
       Number(candidateId),
@@ -298,7 +300,7 @@ export class RecruiterOpeningPipelineController {
       assessment_id?: number;
     },
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.addCandidateSchedule(
+    await this.recruiterOpeningPipelineActionService.addCandidateSchedule(
       session,
       Number(pipelineId),
       Number(candidateId),
@@ -316,7 +318,7 @@ export class RecruiterOpeningPipelineController {
     @Param('candidateId') candidateId: string,
     @Param('scheduleId') scheduleId: string,
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.cancelCandidateSchedule(
+    await this.recruiterOpeningPipelineActionService.cancelCandidateSchedule(
       session,
       Number(pipelineId),
       Number(candidateId),
@@ -334,7 +336,7 @@ export class RecruiterOpeningPipelineController {
     @Param('candidateId') candidateId: string,
     @Param('scheduleId') scheduleId: string,
   ): Promise<MessageDto> {
-    await this.recruiterOpeningPipelineService.finishCandidateSchedule(
+    await this.recruiterOpeningPipelineActionService.finishCandidateSchedule(
       session,
       Number(pipelineId),
       Number(candidateId),

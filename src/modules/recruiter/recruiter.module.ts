@@ -39,6 +39,7 @@ import { RecruiterAgencyController } from './agency/recruiter-agency.controller'
 import { RecruiterAgencyService } from './agency/recruiter-agency.service';
 import { GoogleService } from 'src/services/google.service';
 import { GithubService } from 'src/services/github.service';
+import { RecruiterOpeningPipelineActionService } from './opening-pipeline/recruiter-opening-pipeline-action.service';
 
 const ENTITIES = [
   UserEntity,
@@ -71,6 +72,7 @@ const SERVICES = [
   RecruiterTalentGroupService,
   RecruiterAssessmentService,
   RecruiterOpeningPipelineService,
+  RecruiterOpeningPipelineActionService,
 ];
 const ADD_ONS = [
   EntityTransactionService,
