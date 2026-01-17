@@ -48,19 +48,19 @@ export class CacheService {
     // L1: Check app-level cache first (handles parallel requests)
     const l1Cached = this.appCache.get<T>(key);
     if (l1Cached) {
-      if (options?.logContext) {
-        console.log(`[L1 Cache HIT - ${options.logContext}] ${key}`);
-      }
+      //   if (options?.logContext) {
+      //     console.log(`[L1 Cache HIT - ${options.logContext}] ${key}`);
+      //   }
       return l1Cached;
     }
 
     // L2: Check request-level cache and execute factory if needed
     return this.requestCache.getOrSet(key, async () => {
-      if (options?.logContext) {
-        console.log(
-          `[L1 Cache MISS - ${options.logContext}] ${key} - querying database`,
-        );
-      }
+      //   if (options?.logContext) {
+      //     console.log(
+      //       `[L1 Cache MISS - ${options.logContext}] ${key} - querying database`,
+      //     );
+      //   }
 
       const result = await factory();
 
