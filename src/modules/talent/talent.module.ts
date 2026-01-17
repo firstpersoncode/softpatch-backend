@@ -23,6 +23,7 @@ import { TalentAssessmentService } from './assessment/talent-assessment.service'
 import { TalentOpeningController } from './opening/talent-opening.controller';
 import { openingEntities, openingRepositories } from 'src/entities/opening';
 import { TalentOpeningService } from './opening/talent-opening.service';
+import { RequestContextService } from 'src/services/request-context.service';
 
 const ENTITIES = [
   UserEntity,
@@ -51,6 +52,7 @@ const ADD_ONS = [
   ResendService,
   JWTService,
   S3UploaderService,
+  RequestContextService,
 ];
 
 @Module({

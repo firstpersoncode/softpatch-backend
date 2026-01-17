@@ -10,6 +10,7 @@ import { USER_COOKIE_NAME } from 'src/utils/const';
 import { TokenRepository } from 'src/entities/token.entity';
 import { MoreThan } from 'typeorm';
 import { Reflector } from '@nestjs/core';
+import { RequestContextService } from 'src/services/request-context.service';
 
 export const SessionGuardKey = Reflector.createDecorator<{
   key: string;
@@ -22,6 +23,7 @@ export class SessionGuard implements CanActivate {
     private readonly tokenRepository: TokenRepository,
     private reflector: Reflector,
     private readonly jwtService: JWTService,
+    private readonly requestContext: RequestContextService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -47,19 +49,23 @@ export class SessionGuard implements CanActivate {
     if (!_token?.payload)
       throw new UnauthorizedException(sessionKey.onError || 'Token not found.');
 
-    const session = await this.tokenRepository.findOne({
-      where: {
-        id: _token.payload.sub,
-        expired_at: MoreThan(new Date()),
-        user: {
-          active: true,
-          entity_role: _token.payload.role as any,
+    // Use request-scoped cache to avoid duplicate token queries
+    const cacheKey = `token:${_token.payload.sub}:${_token.payload.role}`;
+    const session = await this.requestContext.getOrSet(cacheKey, () =>
+      this.tokenRepository.findOne({
+        where: {
+          id: _token.payload.sub,
+          expired_at: MoreThan(new Date()),
+          user: {
+            active: true,
+            entity_role: _token.payload.role as any,
+          },
         },
-      },
-      relations: {
-        user: true,
-      },
-    });
+        relations: {
+          user: true,
+        },
+      }),
+    );
 
     if (!session?.user)
       throw new UnauthorizedException(

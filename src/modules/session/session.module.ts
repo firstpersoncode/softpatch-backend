@@ -12,6 +12,7 @@ import { GoogleService } from 'src/services/google.service';
 import { GithubService } from 'src/services/github.service';
 import { SessionGithubService } from './session-github.service';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
+import { RequestContextService } from 'src/services/request-context.service';
 
 const ENTITIES = [UserEntity, TokenEntity, ...agencyEntities];
 const REPOSITORIES = [UserRepository, TokenRepository, ...agencyRepositories];
@@ -22,6 +23,7 @@ const ADD_ONS = [
   JWTService,
   GoogleService,
   GithubService,
+  RequestContextService,
 ];
 
 @Module({

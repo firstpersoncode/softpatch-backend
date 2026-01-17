@@ -95,10 +95,12 @@ export class RequestContextService {
   async getOrSet<T>(key: string, factory: () => Promise<T>): Promise<T> {
     // Check if already cached
     if (this.cache.has(key)) {
+      console.log(`[Cache HIT] ${key}`);
       return this.cache.get(key);
     }
 
     // Compute value
+    console.log(`[Cache MISS] ${key} - fetching from database`);
     const value = await factory();
 
     // Cache for this request

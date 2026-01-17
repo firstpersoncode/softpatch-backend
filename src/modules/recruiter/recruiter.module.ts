@@ -40,6 +40,7 @@ import { RecruiterAgencyService } from './agency/recruiter-agency.service';
 import { GoogleService } from 'src/services/google.service';
 import { GithubService } from 'src/services/github.service';
 import { RecruiterOpeningPipelineActionService } from './opening-pipeline/recruiter-opening-pipeline-action.service';
+import { RequestContextService } from 'src/services/request-context.service';
 
 const ENTITIES = [
   UserEntity,
@@ -81,6 +82,7 @@ const ADD_ONS = [
   S3UploaderService,
   GoogleService,
   GithubService,
+  RequestContextService,
 ];
 
 @Module({

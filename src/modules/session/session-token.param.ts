@@ -7,12 +7,14 @@ import {
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { JWTService } from 'src/services/jwt.service';
 import { MoreThan } from 'typeorm';
+import { RequestContextService } from 'src/services/request-context.service';
 
 @Injectable()
 class ParseSessionTokenPipe implements PipeTransform {
   constructor(
     private readonly tokenRepository: TokenRepository,
     private readonly jwtService: JWTService,
+    private readonly requestContext: RequestContextService,
   ) {}
 
   async transform(token: any): Promise<TokenEntity> {
@@ -22,17 +24,23 @@ class ParseSessionTokenPipe implements PipeTransform {
       role: string;
     }>(token);
     if (!_token?.payload) return null;
-    const session = await this.tokenRepository.findOne({
-      where: {
-        id: _token.payload.sub,
-        expired_at: MoreThan(new Date()),
-        user: {
-          active: true,
-          entity_role: _token.payload.role as any,
+    
+    // Use request-scoped cache to avoid duplicate token queries
+    // Same cache key as SessionGuard to ensure both use the same cached value
+    const cacheKey = `token:${_token.payload.sub}:${_token.payload.role}`;
+    const session = await this.requestContext.getOrSet(cacheKey, () =>
+      this.tokenRepository.findOne({
+        where: {
+          id: _token.payload.sub,
+          expired_at: MoreThan(new Date()),
+          user: {
+            active: true,
+            entity_role: _token.payload.role as any,
+          },
         },
-      },
-      relations: { user: true },
-    });
+        relations: { user: true },
+      }),
+    );
 
     if (!session?.user) {
       return null;

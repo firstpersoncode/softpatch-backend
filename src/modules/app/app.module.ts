@@ -13,6 +13,7 @@ import { RecruiterModule } from '../recruiter/recruiter.module';
 import { OpeningModule } from '../opening/opening.module';
 import { AssessmentModule } from '../assessment/assessment.module';
 import { NotificationModule } from '../notification/notification.module';
+import { RequestContextService } from 'src/services/request-context.service';
 
 @Module({
   imports: [
@@ -42,12 +43,14 @@ import { NotificationModule } from '../notification/notification.module';
     // ]),
   ],
   controllers: [AppController, HealthController],
-  // providers: [
-  //   // Global rate limiting guard
-  //   {
-  //     provide: APP_GUARD,
-  //     useClass: ThrottlerGuard,
-  //   },
-  // ],
+  providers: [
+    // Global request-scoped cache service
+    RequestContextService,
+    //   // Global rate limiting guard
+    //   {
+    //     provide: APP_GUARD,
+    //     useClass: ThrottlerGuard,
+    //   },
+  ],
 })
 export class AppModule {}

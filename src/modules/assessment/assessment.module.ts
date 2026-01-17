@@ -13,6 +13,7 @@ import {
 } from 'src/entities/assessment';
 import { GithubService } from 'src/services/github.service';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
+import { RequestContextService } from 'src/services/request-context.service';
 
 const ENTITIES = [
   TokenEntity,
@@ -32,6 +33,7 @@ const ADD_ONS = [
   ResendService,
   JWTService,
   GithubService,
+  RequestContextService,
 ];
 
 @Module({
