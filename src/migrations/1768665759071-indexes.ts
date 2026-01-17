@@ -4,17 +4,6 @@ export class Indexes1768665759071 implements MigrationInterface {
     name = 'Indexes1768665759071'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_candidate_notes_candidate_type"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_candidate_notes_created_at"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_candidate_notes_candidate_type_created"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_candidate_schedules_start_date"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_candidate_schedules_end_date"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_candidate_schedules_status"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_candidate_schedules_candidate_id"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_candidate_schedules_dates_status"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_opening_candidates_pipeline_status"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_opening_candidates_pipeline_id"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "public"."idx_opening_candidates_status"`);
         await queryRunner.query(`CREATE INDEX "IDX_08532f8095192b5f564ff78cbf" ON "talent_experiences" ("talentId") `);
         await queryRunner.query(`CREATE INDEX "IDX_bbad494a979c2bb1a40d345fd5" ON "talent_projects" ("talentId") `);
         await queryRunner.query(`CREATE INDEX "IDX_c906bbf30e3f5fc58ba720121b" ON "talent_skills" ("talentId") `);
@@ -40,17 +29,6 @@ export class Indexes1768665759071 implements MigrationInterface {
         await queryRunner.query(`DROP INDEX "public"."IDX_c906bbf30e3f5fc58ba720121b"`);
         await queryRunner.query(`DROP INDEX "public"."IDX_bbad494a979c2bb1a40d345fd5"`);
         await queryRunner.query(`DROP INDEX "public"."IDX_08532f8095192b5f564ff78cbf"`);
-        await queryRunner.query(`CREATE INDEX "idx_opening_candidates_status" ON "opening_candidates" ("status") `);
-        await queryRunner.query(`CREATE INDEX "idx_opening_candidates_pipeline_id" ON "opening_candidates" ("pipelineId") `);
-        await queryRunner.query(`CREATE INDEX "idx_opening_candidates_pipeline_status" ON "opening_candidates" ("pipelineId", "status") `);
-        await queryRunner.query(`CREATE INDEX "idx_candidate_schedules_dates_status" ON "opening_candidate_schedules" ("end_date", "start_date", "status") `);
-        await queryRunner.query(`CREATE INDEX "idx_candidate_schedules_candidate_id" ON "opening_candidate_schedules" ("candidateId") `);
-        await queryRunner.query(`CREATE INDEX "idx_candidate_schedules_status" ON "opening_candidate_schedules" ("status") `);
-        await queryRunner.query(`CREATE INDEX "idx_candidate_schedules_end_date" ON "opening_candidate_schedules" ("end_date") `);
-        await queryRunner.query(`CREATE INDEX "idx_candidate_schedules_start_date" ON "opening_candidate_schedules" ("start_date") `);
-        await queryRunner.query(`CREATE INDEX "idx_candidate_notes_candidate_type_created" ON "opening_candidate_notes" ("candidateId", "created_at", "type") `);
-        await queryRunner.query(`CREATE INDEX "idx_candidate_notes_created_at" ON "opening_candidate_notes" ("created_at") `);
-        await queryRunner.query(`CREATE INDEX "idx_candidate_notes_candidate_type" ON "opening_candidate_notes" ("candidateId", "type") `);
     }
 
 }
