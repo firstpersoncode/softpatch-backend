@@ -7,10 +7,11 @@ import { NestFactory } from '@nestjs/core';
 import * as cookieParser from 'cookie-parser';
 import * as bodyParser from 'body-parser';
 import { AppModule } from './modules/app/app.module';
+import { isProduction } from './utils/helper';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger: ['prod', 'production'].includes(process.env.BUILD_ENV)
+    logger: isProduction()
       ? ['error', 'warn']
       : ['error', 'warn', 'log', 'debug'],
   });

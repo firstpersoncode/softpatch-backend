@@ -1,5 +1,6 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { isProduction, isNotDev } from './src/utils/helper';
+import { DatabaseQueryLogger } from './src/utils/database-logger';
 
 export const ORMConfig: TypeOrmModuleOptions = {
   type: 'postgres',
@@ -32,8 +33,13 @@ export const ORMConfig: TypeOrmModuleOptions = {
   // Connection retry configuration
   retryAttempts: isProduction() ? 5 : 3,
   retryDelay: isProduction() ? 1000 : 3000,
-  // Enable query logging in development
-  logging: !isProduction() ? ['error', 'warn', 'log'] : ['error', 'warn'],
+  // Enable query logging with custom logger
+  logging: !isProduction()
+    ? ['error', 'warn', 'log', 'query']
+    : ['error', 'warn', 'query'],
+  logger: new DatabaseQueryLogger(),
+  // Track slow queries (in milliseconds)
+  maxQueryExecutionTime: isProduction() ? 2000 : 1000, // Log queries taking longer than 1s (dev) or 2s (prod)
   // Connection pooling
   poolSize: isProduction() ? 25 : 15,
 };
