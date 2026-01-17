@@ -268,9 +268,9 @@ Fix N+1 patterns and add pagination:
 ## **🟡 MEDIUM (Items 7-10) - Optimizations**
 Further reduce query overhead:
 
-7. **Optimize recruiter loading** - Use select/loadRelationIds
-8. **App-level cache for reference data** - Cache frameworks, labels
-9. **Cache FrameworkController.getFrameworks** - Called frequently
+7. ~~**Optimize recruiter loading**~~ - Skipped (broke frontend - profile data needed)
+8. ✅ **App-level cache for frameworks** - 5-minute TTL, shared across all requests
+9. ✅ **Cache FrameworkController.getFrameworks** - Uses app-level service cache
 10. **Reduce unnecessary joins** - Audit and remove unused relations
 
 ## **🟢 LOW (Items 11-12) - Future Improvements**

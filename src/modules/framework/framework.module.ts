@@ -5,10 +5,12 @@ import {
   FrameworkEntity,
   FrameworkRepository,
 } from 'src/entities/framework.entity';
+import { FrameworkService } from './framework.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FrameworkEntity])],
   controllers: [FrameworkController],
-  providers: [FrameworkRepository],
+  providers: [FrameworkRepository, FrameworkService],
+  exports: [FrameworkService], // Export service so other modules can use it
 })
 export class FrameworkModule {}
