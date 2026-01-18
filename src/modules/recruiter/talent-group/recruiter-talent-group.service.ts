@@ -634,6 +634,7 @@ export class RecruiterTalentGroupService {
     });
 
     try {
+      await this.rabbitMqService.connect();
       await this.rabbitMqService.publish('email.send', {
         subject: 'You are invited!',
         to: userTalent.email,

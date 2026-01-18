@@ -68,6 +68,7 @@ export class UserService {
     });
 
     try {
+      await this.rabbitMqService.connect();
       await this.rabbitMqService.publish('email.send', {
         subject: 'Request new password',
         to: user.email,
@@ -236,6 +237,7 @@ export class UserService {
     });
 
     try {
+      await this.rabbitMqService.connect();
       await this.rabbitMqService.publish('email.send', {
         subject: 'Verify your email address',
         to: user.email,

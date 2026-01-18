@@ -74,6 +74,7 @@ export class SessionService {
       );
 
       try {
+        await this.rabbitMqService.connect();
         await this.rabbitMqService.publish('email.send', {
           subject: 'Verify your email address',
           to: user.email,

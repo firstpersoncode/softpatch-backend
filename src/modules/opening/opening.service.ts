@@ -460,6 +460,8 @@ ${application.coverLetter}
           .map((r) => r.user.email)
           .filter(Boolean);
 
+        await this.rabbitMqService.connect();
+
         await this.rabbitMqService.publish('email.send', {
           subject: `Application Received for ${pipeline.opening.title}`,
           to: user.email,
