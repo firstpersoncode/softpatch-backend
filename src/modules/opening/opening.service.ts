@@ -17,6 +17,7 @@ import { IsNull } from 'typeorm';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { OpeningCandidateNoteFileEntity } from 'src/entities/opening/opening_candidate_note_file.entity';
 import { TalentResumeEntity } from 'src/entities/talent/talent_resume.entity';
+import { format } from 'date-fns';
 
 export class OpeningFiltersDto {
   page?: number;
@@ -456,6 +457,7 @@ ${application.coverLetter}
       },
       relations: {
         notes: true,
+        talent: { profile: true },
       },
       order: {
         notes: {
@@ -479,7 +481,8 @@ ${application.coverLetter}
         OpeningCandidateNoteFileEntity,
       );
 
-      // TODO: format resume file name
+      const filename = `${format(new Date(), 'dd-MMM-yyyy')}_${candidate.talent?.profile?.name?.split(' ').join('_') || session.user.email.split('@')[0].replace(/\./g, '_')}_Resume`;
+      resume.originalname = filename;
 
       try {
         const fileLocation = await this.s3UploaderService.uploadFile(resume);

@@ -17,6 +17,7 @@ import { TalentProjectEntity } from 'src/entities/talent/talent_project.entity';
 import { TalentSkillEntity } from 'src/entities/talent/talent_skill.entity';
 import { TalentService } from './talent.service';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
+import { format } from 'date-fns';
 
 export class ExperienceDto {
   id?: number;
@@ -181,6 +182,9 @@ export class TalentProfileService {
         entityManager.getRepository(TalentResumeEntity);
 
       try {
+        const filename = `${format(new Date(), 'dd-MMM-yyyy')}_${talent.profile?.name?.split(' ').join('_') || user.email.split('@')[0].replace(/\./g, '_')}_Resume`;
+        file.originalname = filename;
+
         const fileLocation = await this.s3UploaderService.uploadFile(file);
 
         // in case we have duplicates, remove them first

@@ -27,6 +27,7 @@ import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { JWTService } from 'src/services/jwt.service';
 import { ResendService } from 'src/services/resend.service';
 import { THEME_PRIMARY_COLOR } from 'src/utils/const';
+import { format } from 'date-fns';
 
 export class TalentGroupDto {
   id?: number;
@@ -663,6 +664,10 @@ export class RecruiterTalentGroupService {
       where: {
         id: talentId,
       },
+      relations: {
+        profile: true,
+        user: true,
+      },
     });
 
     if (!talent) {
@@ -674,6 +679,9 @@ export class RecruiterTalentGroupService {
         entityManager.getRepository(TalentResumeEntity);
 
       try {
+        const filename = `${format(new Date(), 'dd-MMM-yyyy')}_${talent?.profile?.name?.split(' ').join('_') || talent.user.email.split('@')[0].replace(/\./g, '_')}_Resume`;
+        file.originalname = filename;
+
         const fileLocation = await this.s3UploaderService.uploadFile(file);
 
         await talentResumeRepository.save({
