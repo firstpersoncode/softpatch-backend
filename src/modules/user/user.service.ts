@@ -8,8 +8,8 @@ import { JWTService } from 'src/services/jwt.service';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
 import { generateOTP } from 'src/utils/helper';
 import { TokenEntity } from 'src/entities/token.entity';
-import { ResendService } from 'src/services/resend.service';
 import { encodePassword } from 'src/utils/bcrypt';
+import { RabbitMQService } from 'src/services/rabbitmq.service';
 
 @Injectable()
 export class UserService {
@@ -17,7 +17,7 @@ export class UserService {
     private readonly userRepository: UserRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
-    private readonly resendService: ResendService,
+    private readonly rabbitMqService: RabbitMQService,
   ) {}
 
   async requestChangePassword(
@@ -67,9 +67,8 @@ export class UserService {
       );
     });
 
-    // TODO: Move email sending to a queue worker
     try {
-      await this.resendService.send({
+      await this.rabbitMqService.publish('email.send', {
         subject: 'Request new password',
         to: user.email,
         html: {
@@ -236,21 +235,18 @@ export class UserService {
       );
     });
 
-    // TODO: Move email sending to a queue worker
-    const emailTemplate = {
-      subject: 'Verify your email address',
-      to: user.email,
-      html: {
-        header: 'Verify your email address using this OTP.',
-        body: `<p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join(
-          '',
-        )}</p>`,
-        banner: 'request_password.png',
-      },
-    };
-
     try {
-      await this.resendService.send(emailTemplate);
+      await this.rabbitMqService.publish('email.send', {
+        subject: 'Verify your email address',
+        to: user.email,
+        html: {
+          header: 'Verify your email address using this OTP.',
+          body: `<p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join(
+            '',
+          )}</p>`,
+          banner: 'request_password.png',
+        },
+      });
     } catch (err) {
       throw new InternalServerErrorException(
         'Failed to send verification code email.',

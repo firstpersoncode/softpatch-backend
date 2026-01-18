@@ -3,7 +3,7 @@ import { UserEntity } from 'src/entities/user.entity';
 import { RabbitMQService } from 'src/services/rabbitmq.service';
 import { ResendService } from 'src/services/resend.service';
 import { THEME_PRIMARY_COLOR } from 'src/utils/const';
-import { getDelayUntilNextMonday, sleep } from 'src/worker/libs/utils';
+import { getDelayUntilNextMonday } from 'src/worker/libs/utils';
 import { DataSource } from 'typeorm';
 import { getProfileScore } from './utils';
 
@@ -108,6 +108,8 @@ const profileCheckerHandler = async (dataSource: DataSource) => {
     return;
   }
 
+  const messages = [];
+
   for (const user of users) {
     const score = getProfileScore(user.talent);
     if (score >= 80) continue; // Only notify if profile score is below 80
@@ -116,29 +118,35 @@ const profileCheckerHandler = async (dataSource: DataSource) => {
       `👋!Sending Profile checker notification to user: ${user.email} (ID: ${user.id})`,
     );
 
-    try {
-      await resendService.send({
+    messages.push({
+      to: user.email,
+      score,
+    });
+  }
+
+  try {
+    await resendService.batchSend(
+      messages.map((m) => ({
         subject: 'Improve your profile',
-        to: user.email,
+        to: m.to,
         html: {
           header: 'Improve your profile to get more opportunities!',
           body: `<div style="text-align: center;">
-          <p style="text-align: center; font-size: 24px; font-weight: 600;">Your Profile Score is ${score}%!</p>
-          <p style="text-align: center; font-size: 18px;">Enhance your profile to attract more opportunities and stand out to potential employers!</p>
-            <div style="text-align: center; margin-top: 20px;">
-                <a href="${process.env.APP_FRONTEND_URI}/talent/profile" target="_blank">
-                    <button style="min-width: 200px; padding: 12px; background-color: ${THEME_PRIMARY_COLOR}; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Improve My Profile</button>
-                </a>
-            </div>
-          </div>`,
+            <p style="text-align: center; font-size: 24px; font-weight: 600;">Your Profile Score is ${m.score}%!</p>
+            <p style="text-align: center; font-size: 18px;">Enhance your profile to attract more opportunities and stand out to potential employers!</p>
+              <div style="text-align: center; margin-top: 20px;">
+                  <a href="${process.env.APP_FRONTEND_URI}/talent/profile" target="_blank">
+                      <button style="min-width: 200px; padding: 12px; background-color: ${THEME_PRIMARY_COLOR}; color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Improve My Profile</button>
+                  </a>
+              </div>
+            </div>`,
           banner: 'invited.png',
         },
-      });
-    } catch (err) {
-      console.error('Error sending notification to', user.email, err);
-    }
-
-    await sleep(100);
+      })),
+    );
+    console.log('✅ All Profile checker notifications sent successfully!');
+  } catch (err) {
+    console.error('Error sending Profile checker notification', err);
   }
 };
 

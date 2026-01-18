@@ -33,6 +33,7 @@ import { AgencyTalentEntity } from 'src/entities/agency/agency_talent.entity';
 import { RecruiterCalendarEntity } from 'src/entities/recruiter/recruiter_calendar.entity';
 import { GoogleService } from 'src/services/google.service';
 import { GithubService } from 'src/services/github.service';
+import { RabbitMQService } from 'src/services/rabbitmq.service';
 
 @Injectable()
 export class RecruiterOpeningPipelineActionService {
@@ -47,6 +48,7 @@ export class RecruiterOpeningPipelineActionService {
     private readonly s3UploaderService: S3UploaderService,
     private readonly googleService: GoogleService,
     private readonly githubService: GithubService,
+    private readonly rabbitMQService: RabbitMQService,
   ) {}
 
   async createOpeningPipeline(
@@ -153,8 +155,6 @@ export class RecruiterOpeningPipelineActionService {
         finished_at: new Date(),
       },
     );
-
-    // TODO: Notify talents about pipeline completion, those who were not selected, send rejection email.
   }
 
   async updateOpeningPipelineDates(
@@ -415,12 +415,8 @@ export class RecruiterOpeningPipelineActionService {
           },
           owner: session.user,
         });
-
-        // candidatesAccepted.push(candidate);
       }
     });
-
-    // TODO: Send email notification to accepted candidates, but only to candidates that are self applied.
   }
 
   async rejectCandidatesPipeline(
@@ -498,8 +494,6 @@ export class RecruiterOpeningPipelineActionService {
         });
       }
     });
-
-    // TODO: Send email notification to rejected candidates, but only to candidates that are self applied.
   }
 
   async updateCandidateStatus(
@@ -811,6 +805,7 @@ export class RecruiterOpeningPipelineActionService {
         },
         finished_at: IsNull(),
       },
+      relations: { opening: true },
     });
 
     if (!activePipeline) {
@@ -819,6 +814,7 @@ export class RecruiterOpeningPipelineActionService {
 
     const candidate = await this.openingCandidateRepository.findOne({
       where: { id: candidateId },
+      relations: { talent: { user: true, profile: true } },
     });
 
     if (!candidate) {
@@ -833,7 +829,27 @@ export class RecruiterOpeningPipelineActionService {
       owner: { id: session.user.id },
     });
 
-    // TODO: Send email notification to candidate if send_email is true.
+    if (data.send_email) {
+      try {
+        await this.rabbitMQService.publish('email.send', {
+          subject: `New Message for Application: ${activePipeline.opening.title}`,
+          to: candidate.talent.user.email,
+          html: {
+            body: `
+            <p>Dear ${candidate.talent.profile?.name || candidate.talent.user.email},</p>
+            <p>A new note has been added to your application for the position of <strong>${activePipeline.opening.title}</strong>.</p>
+            <div style="padding: 15px; border: 1px solid #ddd; background-color: #f9f9f9; margin: 20px 0;">
+              <p><strong>Recruiter's Note:</strong></p>
+              ${data.note}
+            </div>
+            `,
+          },
+        });
+      } catch (err) {
+        // Handle error if needed
+        console.error('Failed to send email notification:', err);
+      }
+    }
 
     return { note: note.id };
   }

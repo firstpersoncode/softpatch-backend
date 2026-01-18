@@ -1,11 +1,22 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as amqp from 'amqplib';
 
 @Injectable()
-export class RabbitMQService {
+export class RabbitMQService implements OnModuleInit {
   private readonly logger = new Logger(RabbitMQService.name);
   private conn?: amqp.ChannelModel;
   private channel?: amqp.Channel;
+
+  async onModuleInit() {
+    // Automatically connect when NestJS module initializes
+    try {
+      await this.connect();
+      this.logger.log('✅ RabbitMQ initialized on module startup');
+    } catch (error) {
+      this.logger.error('Failed to initialize RabbitMQ on startup', error);
+      // Don't throw - allow app to start even if RabbitMQ is down
+    }
+  }
 
   async connect(url?: string) {
     if (this.conn && this.channel) return;

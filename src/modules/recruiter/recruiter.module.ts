@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserEntity, UserRepository } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import { ResendService } from 'src/services/resend.service';
 import { RecruiterController } from './recruiter.controller';
 import { RecruiterService } from './recruiter.service';
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
@@ -42,6 +41,7 @@ import { GithubService } from 'src/services/github.service';
 import { RecruiterOpeningPipelineActionService } from './opening-pipeline/recruiter-opening-pipeline-action.service';
 import { CacheModule } from 'src/services/cache.module';
 import { SessionModule } from '../session/session.module';
+import { RabbitMQService } from 'src/services/rabbitmq.service';
 
 const ENTITIES = [
   UserEntity,
@@ -78,7 +78,7 @@ const SERVICES = [
 ];
 const ADD_ONS = [
   EntityTransactionService,
-  ResendService,
+  RabbitMQService,
   JWTService,
   S3UploaderService,
   GoogleService,

@@ -18,6 +18,8 @@ import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { OpeningCandidateNoteFileEntity } from 'src/entities/opening/opening_candidate_note_file.entity';
 import { TalentResumeEntity } from 'src/entities/talent/talent_resume.entity';
 import { format } from 'date-fns';
+import { RabbitMQService } from 'src/services/rabbitmq.service';
+import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
 
 export class OpeningFiltersDto {
   page?: number;
@@ -56,6 +58,7 @@ export class OpeningService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
     private readonly s3UploaderService: S3UploaderService,
+    private readonly rabbitMqService: RabbitMQService,
   ) {}
 
   async getOpenings(filters: OpeningFiltersDto) {
@@ -264,7 +267,10 @@ export class OpeningService {
     const pipeline = await this.openingPipelineRepository.findOne({
       where: { id: application.pipeline_id, finished_at: IsNull() },
       relations: {
-        opening: true,
+        opening: {
+          company: { profile: true },
+          agency: { profile: true },
+        },
         candidates: {
           talent: true,
         },
@@ -364,11 +370,7 @@ export class OpeningService {
         owner: user,
       });
 
-      const candidateNote = await openingPipelineCandidateNoteRepository.save({
-        candidate,
-        owner: user,
-        data: {
-          message: `
+      const applicationDetails = `
 Application Details
 
 - Notice Period: ${application.notice_period_number} ${application.notice_period_label}
@@ -391,7 +393,13 @@ ${application.coverLetter}
 `
     : ''
 }
-          `,
+          `;
+
+      const candidateNote = await openingPipelineCandidateNoteRepository.save({
+        candidate,
+        owner: user,
+        data: {
+          message: applicationDetails,
         },
       });
 
@@ -435,7 +443,40 @@ ${application.coverLetter}
         maxAge,
       );
 
-      // TODO: send email to talent about successful application
+      try {
+        const recruiterRepository =
+          entityManager.getRepository(RecruiterEntity);
+
+        const recruiters = await recruiterRepository.find({
+          where: {
+            agencies: { id: pipeline.opening.agency.id },
+          },
+          relations: {
+            user: true,
+          },
+        });
+
+        const recruiterEmails = recruiters
+          .map((r) => r.user.email)
+          .filter(Boolean);
+
+        await this.rabbitMqService.publish('email.send', {
+          subject: `Application Received for ${pipeline.opening.title}`,
+          to: user.email,
+          cc: [pipeline.opening.company.profile.email],
+          bcc: recruiterEmails,
+          html: {
+            body: `
+              <p>Dear ${talent.profile?.name || user.email},</p>
+              <p>Thank you for applying to the position of <strong>${pipeline.opening.title}</strong> at <strong>${pipeline.opening.company.profile.name}</strong>.</p>
+              <p>We have received your application and our recruitment team will review it shortly. You can expect to hear back from us within the next few weeks.</p>
+              <p>Best regards,<br/>The ${pipeline.opening.agency.profile.name} Team</p>
+            `,
+          },
+        });
+      } catch (err) {
+        console.error(err);
+      }
 
       return {
         token,

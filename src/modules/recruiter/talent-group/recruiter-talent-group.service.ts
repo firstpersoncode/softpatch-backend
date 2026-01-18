@@ -25,9 +25,9 @@ import { FrameworkEntity } from 'src/entities/framework.entity';
 import { TalentResumeEntity } from 'src/entities/talent/talent_resume.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { JWTService } from 'src/services/jwt.service';
-import { ResendService } from 'src/services/resend.service';
 import { THEME_PRIMARY_COLOR } from 'src/utils/const';
 import { format } from 'date-fns';
+import { RabbitMQService } from 'src/services/rabbitmq.service';
 
 export class TalentGroupDto {
   id?: number;
@@ -97,7 +97,7 @@ export class RecruiterTalentGroupService {
     private readonly userRepository: UserRepository,
     private readonly s3UploaderService: S3UploaderService,
     private readonly jwtService: JWTService,
-    private readonly resendService: ResendService,
+    private readonly rabbitMqService: RabbitMQService,
   ) {}
 
   async searchTalents(session: TokenEntity, filters: TalentFiltersDto) {
@@ -633,9 +633,8 @@ export class RecruiterTalentGroupService {
       );
     });
 
-    // TODO: Move email sending to a queue worker
     try {
-      await this.resendService.send({
+      await this.rabbitMqService.publish('email.send', {
         subject: 'You are invited!',
         to: userTalent.email,
         html: {

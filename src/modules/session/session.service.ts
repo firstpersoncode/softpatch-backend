@@ -7,13 +7,13 @@ import { TalentEntity } from 'src/entities/talent/talent.entity';
 import { TokenEntity, TokenRepository } from 'src/entities/token.entity';
 import { MoreThan } from 'typeorm';
 import { generateOTP } from 'src/utils/helper';
-import { ResendService } from 'src/services/resend.service';
 import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
 import { AgencyEntity } from 'src/entities/agency/agency.entity';
 import { AgencyMemberEntity } from 'src/entities/agency/agency_member.entity';
 import { AgencyProfileEntity } from 'src/entities/agency/agency_profile.entity';
 import { CompanyEntity } from 'src/entities/company/company.entity';
 import { CompanyProfileEntity } from 'src/entities/company/company_profile.entity';
+import { RabbitMQService } from 'src/services/rabbitmq.service';
 
 @Injectable()
 export class SessionService {
@@ -22,7 +22,7 @@ export class SessionService {
     private readonly userRepository: UserRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
-    private readonly resendService: ResendService,
+    private readonly rabbitMqService: RabbitMQService,
   ) {}
 
   async getAndVerifyUser(session: TokenEntity) {
@@ -73,21 +73,18 @@ export class SessionService {
         maxAge,
       );
 
-      // TODO: Move email sending to a queue worker
-      const emailTemplate = {
-        subject: 'Verify your email address',
-        to: user.email,
-        html: {
-          header: 'Verify your email address using this OTP.',
-          body: `<p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join(
-            '',
-          )}</p>`,
-          banner: 'request_password.png',
-        },
-      };
-
       try {
-        await this.resendService.send(emailTemplate);
+        await this.rabbitMqService.publish('email.send', {
+          subject: 'Verify your email address',
+          to: user.email,
+          html: {
+            header: 'Verify your email address using this OTP.',
+            body: `<p style="text-align: center; font-size: 32px; font-weight: 600;">${otp.join(
+              '',
+            )}</p>`,
+            banner: 'request_password.png',
+          },
+        });
       } catch (err) {
         console.error(err.message);
       }

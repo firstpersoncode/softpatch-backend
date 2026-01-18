@@ -4,7 +4,7 @@ import { UserEntity } from 'src/entities/user.entity';
 import { RabbitMQService } from 'src/services/rabbitmq.service';
 import { ResendService } from 'src/services/resend.service';
 import { THEME_PRIMARY_COLOR } from 'src/utils/const';
-import { getDelayUntilNextFriday, sleep } from 'src/worker/libs/utils';
+import { getDelayUntilNextFriday } from 'src/worker/libs/utils';
 import { DataSource, IsNull, LessThanOrEqual, MoreThan, Or } from 'typeorm';
 import { getProfileScore } from './utils';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
@@ -236,6 +236,8 @@ const openingMatcherHandler = async (dataSource: DataSource) => {
     return;
   }
 
+  const messages = [];
+
   for (const user of users) {
     const score = getProfileScore(user.talent);
     if (score < 80) continue; // Only notify if profile score is above 80
@@ -246,35 +248,34 @@ const openingMatcherHandler = async (dataSource: DataSource) => {
       `👋!Sending Opening matcher notification to user: ${user.email} (ID: ${user.id})`,
     );
 
-    try {
-      const renderInfo = (opening: OpeningEntity) => {
-        const info = [];
-        if (opening.location) {
-          info.push({
-            icon: '📍',
-            text: opening.location,
-          });
-        }
+    const renderInfo = (opening: OpeningEntity) => {
+      const info = [];
+      if (opening.location) {
+        info.push({
+          icon: '📍',
+          text: opening.location,
+        });
+      }
 
-        if (opening.work_setup) {
-          info.push({
-            icon: '🏢',
-            text: opening.work_setup,
-          });
-        }
+      if (opening.work_setup) {
+        info.push({
+          icon: '🏢',
+          text: opening.work_setup,
+        });
+      }
 
-        if (opening.job_arrangement) {
-          info.push({
-            icon: '💼',
-            text: opening.job_arrangement,
-          });
-        }
+      if (opening.job_arrangement) {
+        info.push({
+          icon: '💼',
+          text: opening.job_arrangement,
+        });
+      }
 
-        if (info.length === 0) {
-          return '';
-        }
+      if (info.length === 0) {
+        return '';
+      }
 
-        return `<div style="margin-top: 8px; margin-bottom: 8px;">
+      return `<div style="margin-top: 8px; margin-bottom: 8px;">
           ${info
             .map(
               (item) =>
@@ -282,11 +283,11 @@ const openingMatcherHandler = async (dataSource: DataSource) => {
             )
             .join('')}
         </div>`;
-      };
+    };
 
-      const openingsListHtml = matchedOpenings
-        .map(
-          (opening) => `
+    const openingsListHtml = matchedOpenings
+      .map(
+        (opening) => `
         <div style="border: 1px solid #eee; border-radius: 8px; padding: 16px; margin-bottom: 12px;">
           <h2 style="margin: 0 0 8px 0; font-size: 20px;">${opening.title}</h2>
           <p style="margin: 0 0 8px 0; color: #555;">${
@@ -300,19 +301,24 @@ const openingMatcherHandler = async (dataSource: DataSource) => {
           </a>
         </div>
       `,
-        )
-        .join('');
+      )
+      .join('');
 
-      await resendService.send({
+    messages.push({ to: user.email, openingsListHtml });
+  }
+
+  try {
+    await resendService.batchSend(
+      messages.map((m) => ({
         subject: 'Openings matched!',
-        to: user.email,
+        to: m.to,
         html: {
           header: 'Openings matched for you!',
           body: `<div style="text-align: center;">
           <p style="text-align: center; font-size: 24px; font-weight: 600;">We found some openings that match your profile</p>
           <p style="text-align: center; font-size: 18px;">These openings might be a great fit for your new journey!</p>
           <div style="text-align: left; max-width: 600px; margin: 12px auto;">
-            ${openingsListHtml}
+            ${m.openingsListHtml}
           </div>
             <div style="text-align: center; margin-top: 20px;">
                 <a href="${process.env.APP_FRONTEND_URI}/openings" target="_blank">
@@ -322,12 +328,10 @@ const openingMatcherHandler = async (dataSource: DataSource) => {
           </div>`,
           // banner: 'invited.png',
         },
-      });
-    } catch (err) {
-      console.error('Error sending notification to', user.email, err);
-    }
-
-    await sleep(100);
+      })),
+    );
+  } catch (err) {
+    console.error('Error sending Opening matcher notification', err);
   }
 };
 

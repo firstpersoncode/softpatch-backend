@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Resend } from 'resend';
 import { APP_NAME } from 'src/utils/const';
+import { sleep } from 'src/worker/libs/utils';
 
 interface HtmlLayout {
   header: string;
@@ -53,7 +54,41 @@ export class ResendService {
     }
   }
 
-  // Optional: Add method for sending to multiple recipients
+  async batchSend(mails: ResendEmailData[]): Promise<any> {
+    if (!process.env.RESEND_VALID_SENDER) {
+      throw new Error('Valid sender not found');
+    }
+
+    const batches = [];
+    for (let i = 0; i < mails.length; i += 100) {
+      batches.push(mails.slice(i, i + 100));
+    }
+
+    try {
+      for (const batch of batches) {
+        const templates = batch.map((m: any) => ({
+          from: `${APP_NAME} <${process.env.RESEND_VALID_SENDER}>`,
+          to: Array.isArray(m.to) ? m.to : [m.to],
+          cc: m.cc,
+          bcc: m.bcc,
+          subject: m.subject,
+          html: this.htmlLayout(m.html),
+          text: m.text || '',
+        }));
+
+        const response = await this.resend.batch.send(templates);
+        if (response.error) {
+          throw response.error;
+        }
+
+        await sleep(1000); // To avoid rate limiting
+      }
+    } catch (error) {
+      console.error('Resend batch send error:', error);
+      throw error;
+    }
+  }
+
   async sendToMultiple(
     emails: string[],
     mail: Omit<ResendEmailData, 'to'>,
@@ -85,7 +120,7 @@ export class ResendService {
 
     return `
       ${logo}
-      <p style="text-align:center;font-size:24px;font-weight:600;">${html.header}</p>
+      ${html.header ? `<p style="text-align:center;font-size:24px;font-weight:600;">${html.header}</p>` : ''}
       ${banner}
       <div style="margin-top: 20px;">
         ${html.body}
