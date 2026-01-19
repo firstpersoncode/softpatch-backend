@@ -12,7 +12,6 @@ import { GithubService } from 'src/services/github.service';
 import { SessionGithubService } from './session-github.service';
 import { agencyEntities, agencyRepositories } from 'src/entities/agency';
 import { CacheModule } from 'src/services/cache.module';
-import { AppCacheService } from 'src/services/app-cache.service';
 import { RabbitMQService } from 'src/services/rabbitmq.service';
 
 const ENTITIES = [UserEntity, TokenEntity, ...agencyEntities];
@@ -24,13 +23,11 @@ const ADD_ONS = [
   JWTService,
   GoogleService,
   GithubService,
-  AppCacheService, // Singleton app-level cache
 ];
 
 @Module({
   controllers: [SessionController],
   imports: [TypeOrmModule.forFeature(ENTITIES), CacheModule],
   providers: [...REPOSITORIES, ...SERVICES, ...ADD_ONS],
-  exports: [AppCacheService], // Export so other modules can use it
 })
 export class SessionModule {}

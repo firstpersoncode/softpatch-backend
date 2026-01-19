@@ -14,6 +14,8 @@ import {
   CompanyProfileEntity,
   CompanyProfileRepository,
 } from 'src/entities/company/company_profile.entity';
+import { recruiterCompanyCacheKey, tokenCacheKey } from 'src/utils/cacheKeys';
+import { CacheService } from 'src/services/cache.service';
 
 export class CompanyDto {
   id?: number;
@@ -32,6 +34,7 @@ export class RecruiterCompanyService {
     private readonly companyProfileRepository: CompanyProfileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly tokenRepository: TokenRepository,
+    private readonly cacheService: CacheService,
   ) {}
 
   async getCompanies(session: TokenEntity) {
@@ -86,6 +89,9 @@ export class RecruiterCompanyService {
       tokenState.companyId = company.id;
 
       await tokenRepository.update({ id: session.id }, { state: tokenState });
+
+      const cacheKey = tokenCacheKey(session.id);
+      this.cacheService.invalidate(cacheKey);
     });
   }
 
@@ -135,6 +141,9 @@ export class RecruiterCompanyService {
         },
       );
     }
+
+    const cacheKey = recruiterCompanyCacheKey(recruiter.id);
+    this.cacheService.invalidate(cacheKey);
   }
 
   async deleteCompany(session: TokenEntity, companyId: number) {
@@ -161,6 +170,9 @@ export class RecruiterCompanyService {
       tokenState.companyId = null;
 
       await tokenRepository.update({ id: session.id }, { state: tokenState });
+
+      const cacheKey = tokenCacheKey(session.id);
+      this.cacheService.invalidate(cacheKey);
     });
   }
 
@@ -187,5 +199,8 @@ export class RecruiterCompanyService {
       { id: session.id },
       { state: tokenState },
     );
+
+    const cacheKey = tokenCacheKey(session.id);
+    this.cacheService.invalidate(cacheKey);
   }
 }

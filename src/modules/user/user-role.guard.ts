@@ -41,29 +41,23 @@ export class UserRoleGuard implements CanActivate {
     }>(token as string);
     if (!_token?.payload) throw new UnauthorizedException('Session not found.');
 
-    // Two-tier caching strategy
-    const cacheKey = tokenCacheKey(_token.payload.sub, _token.payload.role);
+    const cacheKey = tokenCacheKey(_token.payload.sub);
 
-    // Unified cache service handles L1 → L2 → DB automatically
-    const session = await this.cacheService.getOrSet(
-      cacheKey,
-      async () => {
-        const token = await this.tokenRepository.findOne({
-          where: {
-            id: _token.payload.sub,
-            expired_at: MoreThan(new Date()),
-            user: {
-              active: true,
-              entity_role: _token.payload.role as any,
-            },
+    const session = await this.cacheService.getOrSet(cacheKey, async () => {
+      const token = await this.tokenRepository.findOne({
+        where: {
+          id: _token.payload.sub,
+          expired_at: MoreThan(new Date()),
+          user: {
+            active: true,
+            entity_role: _token.payload.role as any,
           },
-          relations: { user: true },
-        });
+        },
+        relations: { user: true },
+      });
 
-        return token;
-      },
-      { logContext: 'Token - Role Guard' },
-    );
+      return token;
+    });
 
     if (!session?.user) throw new UnauthorizedException('Unauthorized role.');
 

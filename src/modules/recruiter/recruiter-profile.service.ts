@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { RecruiterService } from './recruiter.service';
 import { RecruiterProfileRepository } from 'src/entities/recruiter/recruiter_profile.entity';
 import { TokenEntity } from 'src/entities/token.entity';
+import { recruiterEntityCacheKey } from 'src/utils/cacheKeys';
+import { CacheService } from 'src/services/cache.service';
 
 export class ProfileDto {
   name: string;
@@ -14,6 +16,7 @@ export class RecruiterProfileService {
   constructor(
     private readonly recruiterService: RecruiterService,
     private readonly recruiterProfileRepository: RecruiterProfileRepository,
+    private readonly cacheService: CacheService,
   ) {}
 
   async saveProfile(session: TokenEntity, profile: ProfileDto): Promise<void> {
@@ -37,5 +40,8 @@ export class RecruiterProfileService {
         _profile,
       );
     }
+
+    const recruiterCacheKey = recruiterEntityCacheKey(session.user.id);
+    this.cacheService.invalidate(recruiterCacheKey);
   }
 }

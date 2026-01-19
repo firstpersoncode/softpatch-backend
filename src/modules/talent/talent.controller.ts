@@ -37,7 +37,7 @@ export class TalentController {
   async getEntity(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
   ): Promise<TalentEntity> {
-    return this.talentService.getEntity(session.user);
+    return this.talentService.getEntity(session);
   }
 
   @UserRole('talent')
@@ -48,7 +48,7 @@ export class TalentController {
     @Body()
     profile: ProfileDto,
   ): Promise<MessageDto> {
-    await this.talentProfileService.saveProfile(session.user, profile);
+    await this.talentProfileService.saveProfile(session, profile);
     return { message: 'Profile saved successfully.' };
   }
 
@@ -60,7 +60,7 @@ export class TalentController {
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
     @UploadedFiles() files: Array<any>,
   ): Promise<MessageDto> {
-    await this.talentProfileService.uploadResume(session.user, files[0]);
+    await this.talentProfileService.uploadResume(session, files[0]);
     return { message: 'Resume file uploaded successfully' };
   }
 
@@ -72,7 +72,7 @@ export class TalentController {
     @Body()
     experiences: ExperienceDto[],
   ): Promise<MessageDto> {
-    await this.talentProfileService.saveExperiences(session.user, experiences);
+    await this.talentProfileService.saveExperiences(session, experiences);
     return { message: 'Profile saved successfully.' };
   }
 
@@ -84,7 +84,7 @@ export class TalentController {
     @Body()
     projects: ProjectDto[],
   ): Promise<MessageDto> {
-    await this.talentProfileService.saveProjects(session.user, projects);
+    await this.talentProfileService.saveProjects(session, projects);
     return { message: 'Profile saved successfully.' };
   }
 
@@ -96,7 +96,7 @@ export class TalentController {
     @Body()
     skills: SkillDto[],
   ): Promise<MessageDto> {
-    await this.talentProfileService.saveSkills(session.user, skills);
+    await this.talentProfileService.saveSkills(session, skills);
     return { message: 'Profile saved successfully.' };
   }
 }

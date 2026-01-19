@@ -6,6 +6,7 @@ import {
   EMAIL_VERIFICATION_COOKIE_NAME,
   REQUEST_CHANGE_PASSWORD_COOKIE_NAME,
   REQUEST_CHANGE_PASSWORD_VERIFIED_COOKIE_NAME,
+  USER_COOKIE_NAME,
 } from 'src/utils/const';
 import { UserService } from './user.service';
 import { SessionToken } from 'src/modules/session/session-token.param';
@@ -104,6 +105,7 @@ export class UserController {
   @UseGuards(SessionGuard)
   @Post('email/verification')
   async emailVerification(
+    @SessionToken(USER_COOKIE_NAME) userSession: TokenEntity,
     @SessionToken(EMAIL_VERIFICATION_COOKIE_NAME)
     session: TokenEntity,
     @Body()
@@ -112,7 +114,7 @@ export class UserController {
     },
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageDto> {
-    await this.userService.emailVerification(session, body.otp);
+    await this.userService.emailVerification(userSession, session, body.otp);
 
     res.clearCookie(EMAIL_VERIFICATION_COOKIE_NAME);
 

@@ -9,6 +9,8 @@ import { AgencyMemberRepository } from 'src/entities/agency/agency_member.entity
 import { AgencyRepository } from 'src/entities/agency/agency.entity';
 import { AgencyLabelRepository } from 'src/entities/agency/agency_label.entity';
 import { AgencyProfileRepository } from 'src/entities/agency/agency_profile.entity';
+import { recruiterAgencyCacheKey, tokenCacheKey } from 'src/utils/cacheKeys';
+import { CacheService } from 'src/services/cache.service';
 
 export class AgencyDto {
   id?: number;
@@ -28,6 +30,7 @@ export class RecruiterAgencyService {
     private readonly agencyMemberRepository: AgencyMemberRepository,
     private readonly agencyLabelRepository: AgencyLabelRepository,
     private readonly tokenRepository: TokenRepository,
+    private readonly cacheService: CacheService,
   ) {}
 
   async getAgencies(session: TokenEntity) {
@@ -78,7 +81,8 @@ export class RecruiterAgencyService {
       );
     }
 
-    // await this.agencyRepository.update({ id: selectedAgency.id }, agencyData);
+    const cacheKey = recruiterAgencyCacheKey(recruiter.id);
+    this.cacheService.invalidate(cacheKey);
   }
 
   async selectAgency(session: TokenEntity, agencyId: number) {
@@ -113,6 +117,9 @@ export class RecruiterAgencyService {
       { id: session.id },
       { state: tokenState },
     );
+
+    const cacheKey = tokenCacheKey(session.id);
+    this.cacheService.invalidate(cacheKey);
   }
 
   async getAgencyLabels(session: TokenEntity) {
@@ -156,6 +163,9 @@ export class RecruiterAgencyService {
         github_access_token: githubDto.github_access_token,
       },
     );
+
+    const cacheKey = recruiterAgencyCacheKey(recruiter.id);
+    this.cacheService.invalidate(cacheKey);
   }
 
   // async inviteMember(

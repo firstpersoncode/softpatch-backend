@@ -4,9 +4,9 @@ import {
   AssessmentRepository,
 } from 'src/entities/assessment/assessment.entity';
 import { TalentService } from '../talent.service';
-import { UserEntity } from 'src/entities/user.entity';
 import { FrameworkRepository } from 'src/entities/framework.entity';
 import { In, Not } from 'typeorm';
+import { TokenEntity } from 'src/entities/token.entity';
 
 @Injectable()
 export class TalentAssessmentService {
@@ -17,7 +17,7 @@ export class TalentAssessmentService {
   ) {}
 
   async getRandomAssessment(
-    user: UserEntity,
+    session: TokenEntity,
     frameworkId: number,
   ): Promise<AssessmentEntity> {
     const selectedFramework = await this.frameworkRepository.findOne({
@@ -26,7 +26,7 @@ export class TalentAssessmentService {
 
     if (!selectedFramework) throw new NotFoundException('Framework not found.');
 
-    const entity = await this.talentService.getEntity(user);
+    const entity = await this.talentService.getEntity(session);
     const selectedSkill = entity.skills.find((skill) =>
       skill.frameworks.some(
         (framework) => framework.id === selectedFramework.id,

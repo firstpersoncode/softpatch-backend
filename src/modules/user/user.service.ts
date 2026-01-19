@@ -10,6 +10,8 @@ import { generateOTP } from 'src/utils/helper';
 import { TokenEntity } from 'src/entities/token.entity';
 import { encodePassword } from 'src/utils/bcrypt';
 import { RabbitMQService } from 'src/services/rabbitmq.service';
+import { tokenCacheKey } from 'src/utils/cacheKeys';
+import { CacheService } from 'src/services/cache.service';
 
 @Injectable()
 export class UserService {
@@ -18,6 +20,7 @@ export class UserService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
     private readonly rabbitMqService: RabbitMQService,
+    private readonly cacheService: CacheService,
   ) {}
 
   async requestChangePassword(
@@ -168,7 +171,11 @@ export class UserService {
 
   // TODO: Add email verification checker
 
-  async emailVerification(session: TokenEntity, otp: string): Promise<void> {
+  async emailVerification(
+    userSession: TokenEntity,
+    session: TokenEntity,
+    otp: string,
+  ): Promise<void> {
     if (!otp) throw new UnauthorizedException('OTP required');
     if (!session?.state?.otp)
       throw new UnauthorizedException('Session expired');
@@ -186,6 +193,9 @@ export class UserService {
         { id: session.user.id },
         { email_verified: true },
       );
+
+      const cacheKey = tokenCacheKey(userSession.id);
+      this.cacheService.invalidate(cacheKey);
     });
   }
 

@@ -21,7 +21,7 @@ export class TalentAssessmentController {
     @Query('framework') framework: string,
   ): Promise<AssessmentEntity> {
     return this.talentAssessmentService.getRandomAssessment(
-      session.user,
+      session,
       Number(framework),
     );
   }

@@ -1,10 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { UserEntity } from 'src/entities/user.entity';
 import { EntityTransactionService } from 'src/services/entity-transaction.service';
-import {
-  TalentProfileEntity,
-  TalentProfileRepository,
-} from 'src/entities/talent/talent_profile.entity';
+import { TalentProfileEntity } from 'src/entities/talent/talent_profile.entity';
 import { TalentResumeEntity } from 'src/entities/talent/talent_resume.entity';
 import { S3UploaderService } from 'src/services/s3-uploader.service';
 import { TalentExperienceEntity } from 'src/entities/talent/talent_experience.entity';
@@ -18,6 +14,9 @@ import { TalentSkillEntity } from 'src/entities/talent/talent_skill.entity';
 import { TalentService } from './talent.service';
 import { TalentEntity } from 'src/entities/talent/talent.entity';
 import { format } from 'date-fns';
+import { TokenEntity } from 'src/entities/token.entity';
+import { talentEntityCacheKey } from 'src/utils/cacheKeys';
+import { CacheService } from 'src/services/cache.service';
 
 export class ExperienceDto {
   id?: number;
@@ -63,14 +62,14 @@ export class ProfileDto {
 export class TalentProfileService {
   constructor(
     private readonly talentService: TalentService,
-    private readonly talentProfileRepository: TalentProfileRepository,
     private readonly entityTransactionService: EntityTransactionService,
     private readonly s3UploaderService: S3UploaderService,
     private readonly frameworkRepository: FrameworkRepository,
+    private readonly cacheService: CacheService,
   ) {}
 
-  async saveProfile(user: UserEntity, profile: ProfileDto): Promise<void> {
-    const talent = await this.talentService.getEntity(user);
+  async saveProfile(session: TokenEntity, profile: ProfileDto): Promise<void> {
+    const talent = await this.talentService.getEntity(session);
 
     const currentProfile = talent.profile;
     const _profile = {
@@ -167,22 +166,25 @@ export class TalentProfileService {
           this._skill,
         );
       }
+
+      const talentCacheKey = talentEntityCacheKey(session.user.id);
+      this.cacheService.invalidate(talentCacheKey);
     });
   }
 
-  async uploadResume(user: UserEntity, file: any): Promise<void> {
+  async uploadResume(session: TokenEntity, file: any): Promise<void> {
     if (!file) {
       throw new ForbiddenException('No file provided.');
     }
 
-    const talent = await this.talentService.getEntity(user);
+    const talent = await this.talentService.getEntity(session);
 
     await this.entityTransactionService.transaction(async (entityManager) => {
       const talentResumeRepository =
         entityManager.getRepository(TalentResumeEntity);
 
       try {
-        const filename = `${format(new Date(), 'dd-MMM-yyyy')}_${talent.profile?.name?.split(' ').join('_') || user.email.split('@')[0].replace(/\./g, '_')}_Resume`;
+        const filename = `${format(new Date(), 'dd-MMM-yyyy')}_${talent.profile?.name?.split(' ').join('_') || session.user.email.split('@')[0].replace(/\./g, '_')}_Resume`;
         file.originalname = filename;
 
         const fileLocation = await this.s3UploaderService.uploadFile(file);
@@ -198,6 +200,9 @@ export class TalentProfileService {
           location: fileLocation,
           talent,
         });
+
+        const talentCacheKey = talentEntityCacheKey(session.user.id);
+        this.cacheService.invalidate(talentCacheKey);
       } catch (err) {
         console.error(err);
       }
@@ -205,14 +210,14 @@ export class TalentProfileService {
   }
 
   async saveExperiences(
-    user: UserEntity,
+    session: TokenEntity,
     experiences: ExperienceDto[],
   ): Promise<void> {
     if (!experiences || experiences.length === 0) {
       throw new ForbiddenException('No experiences provided.');
     }
 
-    const talent = await this.talentService.getEntity(user);
+    const talent = await this.talentService.getEntity(session);
 
     const newExperiences = experiences.filter((exp) => !exp.id);
     const updatedExperiences = experiences.filter((exp) => exp.id);
@@ -235,15 +240,21 @@ export class TalentProfileService {
         talentExperienceRepository,
         this._experience,
       );
+
+      const talentCacheKey = talentEntityCacheKey(session.user.id);
+      this.cacheService.invalidate(talentCacheKey);
     });
   }
 
-  async saveProjects(user: UserEntity, projects: ProjectDto[]): Promise<void> {
+  async saveProjects(
+    session: TokenEntity,
+    projects: ProjectDto[],
+  ): Promise<void> {
     if (!projects || projects.length === 0) {
       throw new ForbiddenException('No projects provided.');
     }
 
-    const talent = await this.talentService.getEntity(user);
+    const talent = await this.talentService.getEntity(session);
 
     const newProjects = projects.filter((proj) => !proj.id);
     const updatedProjects = projects.filter((proj) => proj.id);
@@ -265,15 +276,18 @@ export class TalentProfileService {
         talentProjectRepository,
         this._project,
       );
+
+      const talentCacheKey = talentEntityCacheKey(session.user.id);
+      this.cacheService.invalidate(talentCacheKey);
     });
   }
 
-  async saveSkills(user: UserEntity, skills: SkillDto[]): Promise<void> {
+  async saveSkills(session: TokenEntity, skills: SkillDto[]): Promise<void> {
     if (!skills || skills.length === 0) {
       throw new ForbiddenException('No skills provided.');
     }
 
-    const talent = await this.talentService.getEntity(user);
+    const talent = await this.talentService.getEntity(session);
 
     const newSkills = skills.filter((skill) => !skill.id);
     const updatedSkills = skills.filter((skill) => skill.id);
@@ -295,6 +309,9 @@ export class TalentProfileService {
         talentSkillRepository,
         this._skill,
       );
+
+      const talentCacheKey = talentEntityCacheKey(session.user.id);
+      this.cacheService.invalidate(talentCacheKey);
     });
   }
 

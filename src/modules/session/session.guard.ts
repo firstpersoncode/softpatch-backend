@@ -53,30 +53,26 @@ export class SessionGuard implements CanActivate {
     // Two-tier caching strategy:
     // L1: App-level cache (singleton, shared across all requests, 60s TTL)
     // L2: Request-level cache (per-request, auto-cleared after request)
-    const cacheKey = tokenCacheKey(_token.payload.sub, _token.payload.role);
+    const cacheKey = tokenCacheKey(_token.payload.sub);
 
     // Unified cache service handles L1 → L2 → DB automatically
-    const session = await this.cacheService.getOrSet(
-      cacheKey,
-      async () => {
-        const token = await this.tokenRepository.findOne({
-          where: {
-            id: _token.payload.sub,
-            expired_at: MoreThan(new Date()),
-            user: {
-              active: true,
-              entity_role: _token.payload.role as any,
-            },
+    const session = await this.cacheService.getOrSet(cacheKey, async () => {
+      const token = await this.tokenRepository.findOne({
+        where: {
+          id: _token.payload.sub,
+          expired_at: MoreThan(new Date()),
+          user: {
+            active: true,
+            entity_role: _token.payload.role as any,
           },
-          relations: {
-            user: true,
-          },
-        });
+        },
+        relations: {
+          user: true,
+        },
+      });
 
-        return token;
-      },
-      { logContext: 'Token' },
-    );
+      return token;
+    });
 
     if (!session?.user)
       throw new UnauthorizedException(

@@ -6,33 +6,31 @@
 /**
  * Generate cache key for token/session data
  */
-export const tokenCacheKey = (tokenId: number, role: string): string => {
-  return `token:${tokenId}:${role}`;
+export const tokenCacheKey = (ref: any): string => {
+  return `token:${ref}`;
 };
 
 /**
  * Generate cache key for recruiter entity (with agency and company)
  */
-export const recruiterEntityCacheKey = (userId: number): string => {
-  return `recruiter:entity:${userId}`;
+export const recruiterEntityCacheKey = (ref: any): string => {
+  return `recruiter:entity:${ref}`;
 };
 
 /**
  * Generate cache key for selected agency with membership
  */
-export const recruiterAgencyCacheKey = (
-  agencyId: number,
-  recruiterId: number,
-): string => {
-  return `recruiter:agency:${agencyId}:${recruiterId}`;
+export const recruiterAgencyCacheKey = (ref: any): string => {
+  return `recruiter:agency:${ref}`;
 };
 
 /**
  * Generate cache key for selected company
  */
-export const recruiterCompanyCacheKey = (
-  companyId: number,
-  agencyId: number,
-): string => {
-  return `recruiter:company:${companyId}:${agencyId}`;
+export const recruiterCompanyCacheKey = (ref: any): string => {
+  return `recruiter:company:${ref}`;
+};
+
+export const talentEntityCacheKey = (ref: any): string => {
+  return `talent:entity:${ref}`;
 };

@@ -27,28 +27,24 @@ class ParseSessionTokenPipe implements PipeTransform {
     if (!_token?.payload) return null;
 
     // Two-tier caching strategy (same as SessionGuard)
-    const cacheKey = tokenCacheKey(_token.payload.sub, _token.payload.role);
+    const cacheKey = tokenCacheKey(_token.payload.sub);
 
     // Unified cache service handles L1 → L2 → DB automatically
-    const session = await this.cacheService.getOrSet(
-      cacheKey,
-      async () => {
-        const token = await this.tokenRepository.findOne({
-          where: {
-            id: _token.payload.sub,
-            expired_at: MoreThan(new Date()),
-            user: {
-              active: true,
-              entity_role: _token.payload.role as any,
-            },
+    const session = await this.cacheService.getOrSet(cacheKey, async () => {
+      const token = await this.tokenRepository.findOne({
+        where: {
+          id: _token.payload.sub,
+          expired_at: MoreThan(new Date()),
+          user: {
+            active: true,
+            entity_role: _token.payload.role as any,
           },
-          relations: { user: true },
-        });
+        },
+        relations: { user: true },
+      });
 
-        return token;
-      },
-      { logContext: 'Token - Param' },
-    );
+      return token;
+    });
 
     if (!session?.user) {
       return null;

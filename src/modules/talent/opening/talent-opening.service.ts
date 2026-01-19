@@ -25,7 +25,7 @@ export class TalentOpeningService {
     const page = Number(filters.page || 1);
     const limit = Number(filters.limit || 10);
 
-    const talent = await this.talentService.getEntity(session.user);
+    const talent = await this.talentService.getEntity(session);
 
     const candidates = await this.openingCandidateRepository.find({
       where: {
@@ -79,7 +79,7 @@ export class TalentOpeningService {
   }
 
   async countOpenings(session: TokenEntity) {
-    const talent = await this.talentService.getEntity(session.user);
+    const talent = await this.talentService.getEntity(session);
 
     const count = await this.openingCandidateRepository.count({
       where: {

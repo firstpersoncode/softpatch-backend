@@ -20,6 +20,7 @@ import { TalentResumeEntity } from 'src/entities/talent/talent_resume.entity';
 import { format } from 'date-fns';
 import { RabbitMQService } from 'src/services/rabbitmq.service';
 import { RecruiterEntity } from 'src/entities/recruiter/recruiter.entity';
+import { CacheService } from 'src/services/cache.service';
 
 export class OpeningFiltersDto {
   page?: number;
@@ -59,175 +60,201 @@ export class OpeningService {
     private readonly jwtService: JWTService,
     private readonly s3UploaderService: S3UploaderService,
     private readonly rabbitMqService: RabbitMQService,
+    private readonly cacheService: CacheService,
   ) {}
 
   async getOpenings(filters: OpeningFiltersDto) {
     const page = filters.page || 1;
     const limit = filters.limit || 10;
+    const filterFrameworks = filters.frameworks;
+    const filterWorkSetup = filters.work_setup;
+    const filterJobArrangement = filters.job_arrangement;
+    const filterLocation = filters.location;
+    const filterSearch = filters.search;
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const queryBuilder = this.openingRepository
-      .createQueryBuilder('opening')
-      .leftJoinAndSelect('opening.frameworks', 'frameworks')
-      .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
-      .leftJoinAndSelect('opening.company', 'company')
-      .leftJoinAndSelect('company.profile', 'company_profile')
-      .leftJoinAndSelect('opening.pipelines', 'pipelines')
-      .where('pipelines.id IS NOT NULL')
-      .andWhere('pipelines.finished_at IS NULL')
-      .andWhere('pipelines.start_date <= :today', { today })
-      .andWhere('(pipelines.end_date IS NULL OR pipelines.end_date > :today)', {
-        today,
-      });
+    const cacheKey = `openings:${page}:${limit}:${filterFrameworks || 'all'}:${filterWorkSetup || 'all'}:${filterJobArrangement || 'all'}:${filterLocation || 'all'}:${filterSearch || 'all'}:${today.toISOString()}`;
 
-    if (filters.frameworks) {
-      const frameworkIds = filters.frameworks.split(',').map(Number);
-      queryBuilder
-        .innerJoin(
-          'opening.frameworks',
-          'filterFrameworks',
-          'filterFrameworks.id IN (:...frameworkIds)',
-          { frameworkIds },
-        )
-        .orWhere((qb) => {
-          const subQuery = qb
-            .subQuery()
-            .select('1')
-            .from('openings_optional_frameworks_frameworks', 'oof')
-            .where('oof.openingsId = opening.id')
-            .andWhere('oof.frameworksId IN (:...frameworkIds)')
-            .getQuery();
-          return `EXISTS ${subQuery}`;
+    return this.cacheService.getOrSet(cacheKey, async () => {
+      const queryBuilder = this.openingRepository
+        .createQueryBuilder('opening')
+        .leftJoinAndSelect('opening.frameworks', 'frameworks')
+        .leftJoinAndSelect('opening.optional_frameworks', 'optional_frameworks')
+        .leftJoinAndSelect('opening.company', 'company')
+        .leftJoinAndSelect('company.profile', 'company_profile')
+        .leftJoinAndSelect('opening.pipelines', 'pipelines')
+        .where('pipelines.id IS NOT NULL')
+        .andWhere('pipelines.finished_at IS NULL')
+        .andWhere('pipelines.start_date <= :today', { today })
+        .andWhere(
+          '(pipelines.end_date IS NULL OR pipelines.end_date > :today)',
+          {
+            today,
+          },
+        );
+
+      if (filterFrameworks) {
+        const frameworkIds = filterFrameworks.split(',').map(Number);
+        queryBuilder
+          .innerJoin(
+            'opening.frameworks',
+            'filterFrameworks',
+            'filterFrameworks.id IN (:...frameworkIds)',
+            { frameworkIds },
+          )
+          .orWhere((qb) => {
+            const subQuery = qb
+              .subQuery()
+              .select('1')
+              .from('openings_optional_frameworks_frameworks', 'oof')
+              .where('oof.openingsId = opening.id')
+              .andWhere('oof.frameworksId IN (:...frameworkIds)')
+              .getQuery();
+            return `EXISTS ${subQuery}`;
+          });
+      }
+
+      if (filterWorkSetup) {
+        queryBuilder.andWhere('opening.work_setup IN (:...work_setup)', {
+          work_setup: filterWorkSetup.split(','),
         });
-    }
+      }
 
-    if (filters.work_setup) {
-      queryBuilder.andWhere('opening.work_setup IN (:...work_setup)', {
-        work_setup: filters.work_setup.split(','),
+      if (filterJobArrangement) {
+        queryBuilder.andWhere(
+          'opening.job_arrangement IN (:...job_arrangement)',
+          {
+            job_arrangement: filterJobArrangement.split(','),
+          },
+        );
+      }
+
+      if (filterLocation) {
+        queryBuilder.andWhere('opening.location IN (:...location)', {
+          location: filterLocation.split(','),
+        });
+      }
+
+      if (filterSearch) {
+        queryBuilder.andWhere(
+          '(opening.title ILIKE :search OR company_profile.name ILIKE :search OR frameworks.name ILIKE :search OR optional_frameworks.name ILIKE :search)',
+          {
+            search: `%${filterSearch}%`,
+          },
+        );
+      }
+
+      queryBuilder
+        .addOrderBy('pipelines.created_at', 'DESC')
+        .addSelect((subQuery) => {
+          return subQuery
+            .select('op.start_date')
+            .from('opening_pipelines', 'op')
+            .where('op.openingId = opening.id')
+            .limit(1);
+        }, 'latest_start_date')
+        .orderBy('latest_start_date', 'DESC');
+
+      queryBuilder.skip((page - 1) * limit).take(limit);
+
+      const { entities: openings } = await queryBuilder.getRawAndEntities();
+
+      openings.forEach((opening) => {
+        const currentPipeline = opening.pipelines.find(
+          (pipeline) => !pipeline.finished_at,
+        );
+        opening.pipelines = currentPipeline ? [currentPipeline] : [];
       });
-    }
 
-    if (filters.job_arrangement) {
-      queryBuilder.andWhere(
-        'opening.job_arrangement IN (:...job_arrangement)',
-        {
-          job_arrangement: filters.job_arrangement.split(','),
-        },
-      );
-    }
-
-    if (filters.location) {
-      queryBuilder.andWhere('opening.location IN (:...location)', {
-        location: filters.location.split(','),
-      });
-    }
-
-    if (filters.search) {
-      queryBuilder.andWhere(
-        '(opening.title ILIKE :search OR company_profile.name ILIKE :search OR frameworks.name ILIKE :search OR optional_frameworks.name ILIKE :search)',
-        {
-          search: `%${filters.search}%`,
-        },
-      );
-    }
-
-    queryBuilder
-      .addOrderBy('pipelines.created_at', 'DESC')
-      .addSelect((subQuery) => {
-        return subQuery
-          .select('op.start_date')
-          .from('opening_pipelines', 'op')
-          .where('op.openingId = opening.id')
-          .limit(1);
-      }, 'latest_start_date')
-      .orderBy('latest_start_date', 'DESC');
-
-    queryBuilder.skip((page - 1) * limit).take(limit);
-
-    const { entities: openings } = await queryBuilder.getRawAndEntities();
-
-    openings.forEach((opening) => {
-      const currentPipeline = opening.pipelines.find(
-        (pipeline) => !pipeline.finished_at,
-      );
-      opening.pipelines = currentPipeline ? [currentPipeline] : [];
+      return openings;
     });
-
-    return openings;
   }
 
   async countOpenings(filters: OpeningFiltersDto) {
+    const filterFrameworks = filters.frameworks;
+    const filterWorkSetup = filters.work_setup;
+    const filterJobArrangement = filters.job_arrangement;
+    const filterLocation = filters.location;
+    const filterSearch = filters.search;
+
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const queryBuilder = this.openingRepository
-      .createQueryBuilder('opening')
-      .leftJoin('opening.company', 'company')
-      .leftJoin('company.profile', 'company_profile')
-      .leftJoin('opening.pipelines', 'pipelines')
-      .where('pipelines.id IS NOT NULL')
-      .andWhere('pipelines.finished_at IS NULL')
-      .andWhere('pipelines.start_date <= :today', { today })
-      .andWhere('(pipelines.end_date IS NULL OR pipelines.end_date > :today)', {
-        today,
-      });
+    const cacheKey = `openings_count:${filterFrameworks || 'all'}:${filterWorkSetup || 'all'}:${filterJobArrangement || 'all'}:${filterLocation || 'all'}:${filterSearch || 'all'}:${today.toISOString()}`;
 
-    if (filters.frameworks) {
-      const frameworkIds = filters.frameworks.split(',').map(Number);
-      queryBuilder
-        .innerJoin(
-          'opening.frameworks',
-          'filterFrameworks',
-          'filterFrameworks.id IN (:...frameworkIds)',
-          { frameworkIds },
-        )
-        .orWhere((qb) => {
-          const subQuery = qb
-            .subQuery()
-            .select('1')
-            .from('openings_optional_frameworks_frameworks', 'oof')
-            .where('oof.openingsId = opening.id')
-            .andWhere('oof.frameworksId IN (:...frameworkIds)')
-            .getQuery();
-          return `EXISTS ${subQuery}`;
+    return this.cacheService.getOrSet<number>(cacheKey, async () => {
+      const queryBuilder = this.openingRepository
+        .createQueryBuilder('opening')
+        .leftJoin('opening.company', 'company')
+        .leftJoin('company.profile', 'company_profile')
+        .leftJoin('opening.pipelines', 'pipelines')
+        .where('pipelines.id IS NOT NULL')
+        .andWhere('pipelines.finished_at IS NULL')
+        .andWhere('pipelines.start_date <= :today', { today })
+        .andWhere(
+          '(pipelines.end_date IS NULL OR pipelines.end_date > :today)',
+          {
+            today,
+          },
+        );
+
+      if (filterFrameworks) {
+        const frameworkIds = filterFrameworks.split(',').map(Number);
+        queryBuilder
+          .innerJoin(
+            'opening.frameworks',
+            'filterFrameworks',
+            'filterFrameworks.id IN (:...frameworkIds)',
+            { frameworkIds },
+          )
+          .orWhere((qb) => {
+            const subQuery = qb
+              .subQuery()
+              .select('1')
+              .from('openings_optional_frameworks_frameworks', 'oof')
+              .where('oof.openingsId = opening.id')
+              .andWhere('oof.frameworksId IN (:...frameworkIds)')
+              .getQuery();
+            return `EXISTS ${subQuery}`;
+          });
+      }
+
+      if (filterWorkSetup) {
+        queryBuilder.andWhere('opening.work_setup IN (:...work_setup)', {
+          work_setup: filterWorkSetup.split(','),
         });
-    }
+      }
 
-    if (filters.work_setup) {
-      queryBuilder.andWhere('opening.work_setup IN (:...work_setup)', {
-        work_setup: filters.work_setup.split(','),
-      });
-    }
+      if (filterJobArrangement) {
+        queryBuilder.andWhere(
+          'opening.job_arrangement IN (:...job_arrangement)',
+          {
+            job_arrangement: filterJobArrangement.split(','),
+          },
+        );
+      }
 
-    if (filters.job_arrangement) {
-      queryBuilder.andWhere(
-        'opening.job_arrangement IN (:...job_arrangement)',
-        {
-          job_arrangement: filters.job_arrangement.split(','),
-        },
-      );
-    }
+      if (filterLocation) {
+        queryBuilder.andWhere('opening.location IN (:...location)', {
+          location: filterLocation.split(','),
+        });
+      }
 
-    if (filters.location) {
-      queryBuilder.andWhere('opening.location IN (:...location)', {
-        location: filters.location.split(','),
-      });
-    }
+      if (filterSearch) {
+        queryBuilder.andWhere(
+          '(opening.title ILIKE :search OR company_profile.name ILIKE :search OR frameworks.name ILIKE :search OR optional_frameworks.name ILIKE :search)',
+          {
+            search: `%${filterSearch}%`,
+          },
+        );
+      }
 
-    if (filters.search) {
-      queryBuilder.andWhere(
-        '(opening.title ILIKE :search OR company_profile.name ILIKE :search OR frameworks.name ILIKE :search OR optional_frameworks.name ILIKE :search)',
-        {
-          search: `%${filters.search}%`,
-        },
-      );
-    }
+      const count = await queryBuilder.getCount();
 
-    const count = await queryBuilder.getCount();
-
-    return count;
+      return count;
+    });
   }
 
   async getOpeningBySlug(slug: string) {

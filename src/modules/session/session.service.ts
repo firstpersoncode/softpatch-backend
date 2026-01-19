@@ -14,6 +14,8 @@ import { AgencyProfileEntity } from 'src/entities/agency/agency_profile.entity';
 import { CompanyEntity } from 'src/entities/company/company.entity';
 import { CompanyProfileEntity } from 'src/entities/company/company_profile.entity';
 import { RabbitMQService } from 'src/services/rabbitmq.service';
+import { CacheService } from 'src/services/cache.service';
+import { tokenCacheKey } from 'src/utils/cacheKeys';
 
 @Injectable()
 export class SessionService {
@@ -23,6 +25,7 @@ export class SessionService {
     private readonly entityTransactionService: EntityTransactionService,
     private readonly jwtService: JWTService,
     private readonly rabbitMqService: RabbitMQService,
+    private readonly cacheService: CacheService,
   ) {}
 
   async getAndVerifyUser(session: TokenEntity) {
@@ -282,5 +285,7 @@ export class SessionService {
 
   async signOut(session: TokenEntity): Promise<void> {
     await this.tokenRepository.delete({ id: session.id });
+    const cacheKey = tokenCacheKey(session.id);
+    this.cacheService.invalidate(cacheKey);
   }
 }
