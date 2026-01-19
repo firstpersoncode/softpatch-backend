@@ -66,7 +66,8 @@ export class RecruiterCompanyController {
   async getSelectedCompany(
     @SessionToken(USER_COOKIE_NAME) session: TokenEntity,
   ): Promise<CompanyEntity> {
-    return this.recruiterService.getSelectedCompany(session);
+    const agency = await this.recruiterService.getSelectedAgency(session);
+    return this.recruiterService.getSelectedCompany(session, agency);
   }
 
   @UserRole('recruiter')
